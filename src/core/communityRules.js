@@ -548,7 +548,7 @@ export const applyUnitRounding = (amount, roundingRule = 'floor100') => {
  * Calculates full multi-round expense breakdown, sponsorships, golden bell,
  * payer reimbursements, and per-participant net transfer amounts.
  */
-export const calculateMeetingSettlement = (meeting) => {
+export const calculateMeetingSettlement = (meeting, validMembers = null) => {
   if (!meeting) {
     return {
       totalGrossCost: 0,
@@ -559,6 +559,13 @@ export const calculateMeetingSettlement = (meeting) => {
       participantRows: []
     };
   }
+
+  const validMemberUidSet =
+    Array.isArray(validMembers) && validMembers.length > 0
+      ? new Set(validMembers.map((m) => m?.uid).filter(Boolean))
+      : null;
+  const isValidUid = (uid) =>
+    Boolean(uid) && (!validMemberUidSet || validMemberUidSet.has(uid));
 
   const rounds = Array.isArray(meeting.rounds) ? meeting.rounds : [];
   const sponsorships = Array.isArray(meeting.sponsorships)
@@ -575,11 +582,28 @@ export const calculateMeetingSettlement = (meeting) => {
   const safeReturns = meeting.safeReturns || {};
   const roundingRule = meeting.roundingRule || 'floor100';
 
-  // Collect all unique participant UIDs across meeting.applicants and round.participants
-  const participantSet = new Set(meeting.applicants || []);
-  for (const r of rounds) {
-    for (const uid of r.participants || []) {
+  const isSettledWithConfirmed =
+    meeting.status === 'settled' &&
+    Array.isArray(meeting.confirmedParticipants) &&
+    meeting.confirmedParticipants.length > 0;
+  const confirmedSet = isSettledWithConfirmed
+    ? new Set(meeting.confirmedParticipants.filter(isValidUid))
+    : null;
+
+  // Collect all unique valid participant UIDs
+  const participantSet = new Set();
+  if (confirmedSet) {
+    for (const uid of confirmedSet) {
       participantSet.add(uid);
+    }
+  } else {
+    for (const uid of meeting.applicants || []) {
+      if (isValidUid(uid)) participantSet.add(uid);
+    }
+    for (const r of rounds) {
+      for (const uid of r.participants || []) {
+        if (isValidUid(uid)) participantSet.add(uid);
+      }
     }
   }
   const allParticipantUids = Array.from(participantSet);
@@ -594,13 +618,19 @@ export const calculateMeetingSettlement = (meeting) => {
     0
   );
 
-  // Per-round calculation
+  // Per-round calculation (deduplicated & filtered against orphan/unconfirmed UIDs)
   let totalGrossCost = 0;
   let totalGoldenBellCost = 0;
 
   const roundSummaries = rounds.map((r, idx) => {
     const cost = Number(r.cost) || 0;
-    const rParticipants = Array.isArray(r.participants) ? r.participants : [];
+    const rParticipants = Array.from(
+      new Set(
+        (Array.isArray(r.participants) ? r.participants : []).filter(
+          (uid) => isValidUid(uid) && (!confirmedSet || confirmedSet.has(uid))
+        )
+      )
+    );
     const count = rParticipants.length;
     const isGoldenBell = Boolean(r.isGoldenBell);
 
@@ -614,6 +644,7 @@ export const calculateMeetingSettlement = (meeting) => {
 
     return {
       ...r,
+      participants: rParticipants,
       roundNumber: idx + 1,
       cost,
       participantCount: count,

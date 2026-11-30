@@ -813,7 +813,7 @@ export default function MeetingDetailPage({
   const comments = Array.isArray(meeting.comments) ? meeting.comments : [];
   const isLiked = currentUser ? likes.includes(currentUser.uid) : false;
 
-  const settlement = calculateMeetingSettlement(meeting);
+  const settlement = calculateMeetingSettlement(meeting, members);
   const mySettlementRow = settlement.participantRows.find(
     (r) => r.uid === currentUser?.uid
   );

@@ -303,6 +303,15 @@ settlementNotes: {
 ### (3) 대기실 목록(`HomePage.jsx`)의 마감 벙 배지 정합성
 * 홈 화면의 오픈 벙대기실 목록에서 마감된 모임(`status === 'settled'`) 열람 시, 참가자 본인이라 하더라도 진행 중인 방으로 착각하지 않도록 **`[참석 중]` 배지를 노출하지 않고 `[마감]` 배지만 단독 표출**합니다 (`m.status !== 'settled' && isAttendee`).
 
+---
+
+## 13. Participant Deduplication & Orphan UID Filtering (정산 인원 정합성)
+* **`calculateMeetingSettlement(meeting, validMembers)`**:
+  * 각 차수(`rounds[].participants`)의 중복 UID를 `Set`으로 제거하여 차수 분담 인원(`participantCount`)이 부풀려지지 않도록 보장합니다.
+  * `validMembers`가 전달된 경우, 탈퇴·삭제·계정 승계 등으로 `members` 목록에 존재하지 않는 고아 UID(`orphanAttendeeUids`)를 정산 대상에서 제외해 화면 총인원(`displayAttendeeUids`)과 정산 인원을 일치시킵니다.
+  * 모임이 정산 완료(`status === 'settled'`) 상태이고 `confirmedParticipants`가 존재하는 경우, 확정 참석자 목록을 기준으로 정산 인원을 계산합니다.
+
+
 
 
 

@@ -135,7 +135,7 @@ export default function ProfilePage({
 
   if (currentUser) {
     for (const mtg of meetings) {
-      const settlement = calculateMeetingSettlement(mtg);
+      const settlement = calculateMeetingSettlement(mtg, members);
       const myRow = settlement.participantRows.find(
         (r) => r.uid === currentUser.uid
       );

@@ -36,7 +36,7 @@ export default function ReportsPage({
 
   if (targetMember) {
     for (const mtg of meetings) {
-      const settlement = calculateMeetingSettlement(mtg);
+      const settlement = calculateMeetingSettlement(mtg, members);
       const myRow = settlement.participantRows.find(
         (r) => r.uid === targetMember.uid
       );
@@ -71,7 +71,7 @@ export default function ReportsPage({
   }
 
   const handleCopyMeetingReport = async (mtg) => {
-    const settlement = calculateMeetingSettlement(mtg);
+    const settlement = calculateMeetingSettlement(mtg, members);
     const hostMember = members.find((m) => m.uid === mtg.hostUid);
     const treasurerUid = mtg.treasurerUid || mtg.hostUid;
     const treasurerMember =
@@ -170,7 +170,7 @@ export default function ReportsPage({
       {subTab === 'meeting' && (
         <div className="list-container">
           {filteredMeetings.map((mtg) => {
-            const settlement = calculateMeetingSettlement(mtg);
+            const settlement = calculateMeetingSettlement(mtg, members);
             const treasurerUid = mtg.treasurerUid || mtg.hostUid;
             const treasurerMember = members.find((m) => m.uid === treasurerUid);
 
