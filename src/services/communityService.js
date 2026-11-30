@@ -1,4 +1,5 @@
 import {
+  arrayUnion,
   collection,
   deleteDoc,
   doc,
@@ -786,6 +787,42 @@ export const updateMeetingDetails = async (meetingId, patch) => {
 };
 
 /**
+ * Atomically records a member's visit to the meeting lounge using Firestore arrayUnion
+ * so concurrent entries or stale local caches never overwrite other visitors.
+ */
+export const recordLoungeVisitor = async (meetingId, uid) => {
+  if (!meetingId || !uid) return;
+  const targetStr = String(meetingId);
+  const { meetings } = getLocalState();
+  let changed = false;
+  const nextMeetings = meetings.map((m) => {
+    if (String(m.id) !== targetStr) return m;
+    const current = Array.isArray(m.loungeVisitors) ? m.loungeVisitors : [];
+    if (current.includes(uid)) return m;
+    changed = true;
+    return {
+      ...m,
+      loungeVisitors: [...current, uid]
+    };
+  });
+
+  if (changed) {
+    writeLocalJson(STORAGE_KEYS.meetings, nextMeetings);
+    notifyLocalListeners();
+  }
+
+  if (isFirebaseConfigured && db) {
+    try {
+      await updateDoc(doc(db, 'meetings', targetStr), {
+        loungeVisitors: arrayUnion(uid)
+      });
+    } catch (err) {
+      console.warn('Firestore write fallback (recordLoungeVisitor):', err.code);
+    }
+  }
+};
+
+/**
  * Deletes a meeting from Firestore and local storage.
  */
 export const deleteMeeting = async (meetingId) => {
@@ -898,7 +935,10 @@ export const adminSaveFullMeeting = async (meetingInput) => {
     settlement: meetingInput.settlement || existing?.settlement || null,
     likes: existing?.likes || [],
     comments: existing?.comments || [],
-    album: existing?.album || []
+    album: existing?.album || [],
+    loungeVisitors: Array.isArray(existing?.loungeVisitors)
+      ? existing.loungeVisitors
+      : []
   };
 
   const nextMeetings = isEditing

@@ -413,6 +413,7 @@ export default function MeetingDetailPage({
   onShareMeeting,
   onToggleApplyMeeting,
   onUpdateMeeting,
+  onRecordLoungeVisitor,
   onAdminSaveMeeting,
   onDeleteMeeting,
   onUpdateMemberProfile,
@@ -434,15 +435,23 @@ export default function MeetingDetailPage({
     }
   }, [initialSubView, isBungMeeting]);
 
+  const recordMyLoungeVisit = () => {
+    if (!currentUser?.uid || !meeting?.id) return;
+    const currentVisitors = meeting.loungeVisitors || [];
+    if (currentVisitors.includes(currentUser.uid)) return;
+    if (onRecordLoungeVisitor) {
+      onRecordLoungeVisitor(meeting.id, currentUser.uid);
+    } else if (onUpdateMeeting) {
+      onUpdateMeeting(meeting.id, {
+        loungeVisitors: [...currentVisitors, currentUser.uid]
+      });
+    }
+  };
+
   const handleNavigateView = (nextView) => {
     setViewMode(nextView);
-    if (nextView === 'lounge' && currentUser?.uid && onUpdateMeeting && meeting?.id) {
-      const currentVisitors = meeting.loungeVisitors || [];
-      if (!currentVisitors.includes(currentUser.uid)) {
-        onUpdateMeeting(meeting.id, {
-          loungeVisitors: [...currentVisitors, currentUser.uid]
-        });
-      }
+    if (nextView === 'lounge') {
+      recordMyLoungeVisit();
     }
     if (onUpdateSubView) {
       onUpdateSubView(nextView === 'lounge' ? 'lounge' : null);
@@ -452,23 +461,27 @@ export default function MeetingDetailPage({
     }
   };
 
-  // Auto-record lounge visitor when in lounge view
-  const hasAutoRecordedLoungeRef = useRef(false);
+  // Auto-record lounge visitor atomically when in lounge view (re-checks after snapshot updates)
+  const lastLoungeRecordAttemptRef = useRef({ key: '', ts: 0 });
   useEffect(() => {
-    if (viewMode === 'lounge' && currentUser?.uid && onUpdateMeeting && meeting?.id) {
-      if (!hasAutoRecordedLoungeRef.current) {
-        hasAutoRecordedLoungeRef.current = true;
-        const currentVisitors = meeting.loungeVisitors || [];
-        if (!currentVisitors.includes(currentUser.uid)) {
-          onUpdateMeeting(meeting.id, {
-            loungeVisitors: [...currentVisitors, currentUser.uid]
-          });
-        }
-      }
-    } else if (viewMode !== 'lounge') {
-      hasAutoRecordedLoungeRef.current = false;
+    if (viewMode !== 'lounge' || !currentUser?.uid || !meeting?.id) {
+      lastLoungeRecordAttemptRef.current = { key: '', ts: 0 };
+      return;
     }
-  }, [viewMode, currentUser?.uid, meeting?.id]);
+    const currentVisitors = meeting.loungeVisitors || [];
+    if (currentVisitors.includes(currentUser.uid)) return;
+
+    const attemptKey = `${meeting.id}:${currentUser.uid}`;
+    const now = Date.now();
+    if (
+      lastLoungeRecordAttemptRef.current.key === attemptKey &&
+      now - lastLoungeRecordAttemptRef.current.ts < 5000
+    ) {
+      return;
+    }
+    lastLoungeRecordAttemptRef.current = { key: attemptKey, ts: now };
+    recordMyLoungeVisit();
+  }, [viewMode, currentUser?.uid, meeting?.id, meeting?.loungeVisitors]);
 
   const handleDeleteThisMeeting = async () => {
     if (!onDeleteMeeting) return;

@@ -121,6 +121,7 @@ export default function MeetingsPage({
   onToggleApplyMeeting,
   onCreateMeeting,
   onUpdateMeeting,
+  onRecordLoungeVisitor,
   onAdminSaveMeeting,
   onDeleteMeeting,
   onUpdateMemberProfile,
@@ -353,6 +354,7 @@ export default function MeetingsPage({
           onShareMeeting={onShareMeeting}
           onToggleApplyMeeting={onToggleApplyMeeting}
           onUpdateMeeting={onUpdateMeeting}
+          onRecordLoungeVisitor={onRecordLoungeVisitor}
           onAdminSaveMeeting={onAdminSaveMeeting}
           onDeleteMeeting={onDeleteMeeting}
           onUpdateMemberProfile={onUpdateMemberProfile}

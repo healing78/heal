@@ -39,6 +39,7 @@ import {
   reassignMemberUid,
   recalculateAndApplyAllBungScores,
   recalculateSingleMemberScore,
+  recordLoungeVisitor,
   resettleMeetingRegion,
   updateMeetingRegionOnly,
   recordKakaoLogin,
@@ -261,6 +262,10 @@ export default function App() {
 
   const handleReassignMemberUid = async (oldUid, newUid) => {
     await reassignMemberUid(oldUid, newUid);
+  };
+
+  const handleRecordLoungeVisitor = async (meetingId, uid) => {
+    await recordLoungeVisitor(meetingId, uid);
   };
 
   const handleSelectMeetingId = (meetingId, subView = null) => {
@@ -550,6 +555,7 @@ export default function App() {
           onToggleApplyMeeting={handleToggleApplyMeeting}
           onCreateMeeting={handleCreateMeeting}
           onUpdateMeeting={handleUpdateMeeting}
+          onRecordLoungeVisitor={handleRecordLoungeVisitor}
           onAdminSaveMeeting={handleAdminSaveMeeting}
           onDeleteMeeting={handleDeleteMeeting}
           onSettleMeeting={handleSettleMeeting}
