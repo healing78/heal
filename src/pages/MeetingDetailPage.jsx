@@ -976,7 +976,8 @@ export default function MeetingDetailPage({
     });
   };
 
-  // Attendee & Absentee Lists for Chat Accordion (Scoped strictly to this meeting's attendees!)
+  // Attendee & Absentee Lists for Chat Accordion (Scoped strictly to valid registered attendees!)
+  const memberUidSetForLounge = new Set((members || []).map((m) => m.uid));
   const allMeetingAttendeeUids = Array.from(
     new Set(
       [
@@ -984,7 +985,7 @@ export default function MeetingDetailPage({
         treasurerUid,
         ...(meeting.confirmedParticipants || []),
         ...(meeting.applicants || [])
-      ].filter(Boolean)
+      ].filter((uid) => Boolean(uid) && memberUidSetForLounge.has(uid))
     )
   );
   const loungeVisitorUids = meeting.loungeVisitors || [];
