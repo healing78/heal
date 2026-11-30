@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
+import React, { Suspense, lazy, useState, useMemo, useRef, useEffect } from 'react';
 import {
   canCreateMeeting,
   REGION_GROUPS,
@@ -6,9 +6,10 @@ import {
   cleanScheduleLocation,
   detectRegionFromText
 } from '../core/communityRules';
-import MeetingDetailPage from './MeetingDetailPage';
 import BungRecordsTab from '../components/BungRecordsTab';
 import ErrorBoundary from '../components/ErrorBoundary';
+
+const MeetingDetailPage = lazy(() => import('./MeetingDetailPage'));
 
 const WEEKDAY_SHORT_KO = ['일', '월', '화', '수', '목', '금', '토'];
 const WEEKDAY_FULL_KO = [
@@ -342,7 +343,21 @@ export default function MeetingsPage({
   if (activeMeeting) {
     return (
       <ErrorBoundary onReset={() => onSelectMeetingId(null)}>
-        <MeetingDetailPage
+        <Suspense
+          fallback={
+            <div
+              style={{
+                padding: '40px 16px',
+                textAlign: 'center',
+                color: 'var(--text-muted, #64748b)',
+                fontSize: '14px'
+              }}
+            >
+              모임 상세 화면을 불러오는 중...
+            </div>
+          }
+        >
+          <MeetingDetailPage
           meeting={activeMeeting}
           allMeetings={meetings}
           currentUser={currentUser}
@@ -363,6 +378,7 @@ export default function MeetingsPage({
           onResettleMeetingRegion={onResettleMeetingRegion}
           onNavigateTab={onNavigateTab}
         />
+        </Suspense>
       </ErrorBoundary>
     );
   }

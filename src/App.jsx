@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import AppLayout from './components/layout/AppLayout';
 import ErrorBoundary from './components/ErrorBoundary';
 import {
@@ -61,14 +61,15 @@ import LoginOnboardingPage from './pages/LoginOnboardingPage';
 import PendingApprovalPage from './pages/PendingApprovalPage';
 import HomePage from './pages/HomePage';
 import MeetingsPage from './pages/MeetingsPage';
-import ReportsPage from './pages/ReportsPage';
 import FriendsPage from './pages/FriendsPage';
 import MemberProfilePage from './pages/MemberProfilePage';
 import RankingPage from './pages/RankingPage';
 import NicknamePage from './pages/NicknamePage';
 import ProfilePage from './pages/ProfilePage';
-import AdminPage from './pages/AdminPage';
-import SuperAdminPage from './pages/SuperAdminPage';
+
+const ReportsPage = lazy(() => import('./pages/ReportsPage'));
+const AdminPage = lazy(() => import('./pages/AdminPage'));
+const SuperAdminPage = lazy(() => import('./pages/SuperAdminPage'));
 
 export default function App() {
   const [members, setMembers] = useState(INITIAL_MEMBERS);
@@ -100,6 +101,7 @@ export default function App() {
   const [friendsSearchQuery, setFriendsSearchQuery] = useState('');
   const [memberUidList, setMemberUidList] = useState([]);
   const [shareToast, setShareToast] = useState('');
+  const [syncError, setSyncError] = useState('');
   const [theme, setTheme] = useState(() => getSavedTheme());
   const [isOnboardingSimulation, setIsOnboardingSimulation] = useState(
     () => initialRoute.debugMode === 'onboarding'
@@ -389,45 +391,81 @@ export default function App() {
     }
   };
 
+  const showSyncError = (err, fallbackMsg = '서버 저장에 실패했습니다. 잠시 후 다시 시도해 주세요.') => {
+    const msg = err?.message || fallbackMsg;
+    setSyncError(msg);
+    setTimeout(() => setSyncError(''), 4500);
+  };
+
   const handleToggleApplyMeeting = async (meetingId) => {
     if (!currentUser) return;
-    await toggleMeetingApplicant(meetingId, currentUser.uid);
+    try {
+      await toggleMeetingApplicant(meetingId, currentUser.uid);
+    } catch (err) {
+      showSyncError(err, '모임 신청 저장에 실패했습니다.');
+    }
   };
 
   const handleCreateMeeting = async (meetingInput) => {
     if (!currentUser) return null;
-    return await createMeeting(currentUser.uid, meetingInput);
+    try {
+      return await createMeeting(currentUser.uid, meetingInput);
+    } catch (err) {
+      showSyncError(err, '모임 생성 저장에 실패했습니다.');
+      return null;
+    }
   };
 
   const handleSettleMeeting = async (meetingId, confirmedUids, overrideLocation = '') => {
-    await settleMeetingWithScores(
-      meetingId,
-      confirmedUids,
-      members,
-      meetings,
-      overrideLocation
-    );
+    try {
+      await settleMeetingWithScores(
+        meetingId,
+        confirmedUids,
+        members,
+        meetings,
+        overrideLocation
+      );
+    } catch (err) {
+      showSyncError(err, '정산 결과 저장에 실패했습니다.');
+    }
   };
 
   const handleRollbackMeeting = async (meetingId) => {
-    await rollbackMeetingSettlement(
-      meetingId,
-      members,
-      meetings
-    );
+    try {
+      await rollbackMeetingSettlement(
+        meetingId,
+        members,
+        meetings
+      );
+    } catch (err) {
+      showSyncError(err, '정산 롤백 저장에 실패했습니다.');
+    }
   };
 
   const handleUpdateMeeting = async (meetingId, patch) => {
-    await updateMeetingDetails(meetingId, patch);
+    try {
+      await updateMeetingDetails(meetingId, patch);
+    } catch (err) {
+      showSyncError(err, '모임 정보 저장에 실패했습니다.');
+    }
   };
 
   const handleAdminSaveMeeting = async (meetingInput) => {
-    return await adminSaveFullMeeting(meetingInput);
+    try {
+      return await adminSaveFullMeeting(meetingInput);
+    } catch (err) {
+      showSyncError(err, '모임 저장에 실패했습니다.');
+      return null;
+    }
   };
 
   const handleDeleteMeeting = async (meetingId) => {
-    await deleteMeeting(meetingId);
-    handleSelectMeetingId(null);
+    try {
+      await deleteMeeting(meetingId);
+      handleSelectMeetingId(null);
+    } catch (err) {
+      showSyncError(err, '모임 삭제에 실패했습니다.');
+    }
   };
 
   const handleUpdateProfile = async (updatedFields) => {
@@ -747,6 +785,29 @@ export default function App() {
 
   return (
     <>
+      {syncError && (
+        <div
+          role="alert"
+          style={{
+            position: 'fixed',
+            top: '16px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 9999,
+            background: '#dc2626',
+            color: '#ffffff',
+            padding: '10px 18px',
+            borderRadius: '10px',
+            fontSize: '13px',
+            fontWeight: 600,
+            boxShadow: '0 4px 16px rgba(0, 0, 0, 0.25)',
+            maxWidth: '90vw',
+            textAlign: 'center'
+          }}
+        >
+          ⚠️ {syncError}
+        </div>
+      )}
       {impersonatedUid && (
         <aside
           role="status"
@@ -806,7 +867,22 @@ export default function App() {
         isMasterTabEnabled={isMasterTabEnabled}
       >
         <ErrorBoundary onReset={() => handleSelectMeetingId(null)}>
-          {renderPageBody()}
+          <Suspense
+            fallback={
+              <div
+                style={{
+                  padding: '40px 16px',
+                  textAlign: 'center',
+                  color: 'var(--text-muted, #64748b)',
+                  fontSize: '14px'
+                }}
+              >
+                화면을 불러오는 중...
+              </div>
+            }
+          >
+            {renderPageBody()}
+          </Suspense>
         </ErrorBoundary>
       </AppLayout>
     </>

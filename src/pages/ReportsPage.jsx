@@ -3,6 +3,7 @@ import {
   calculateMeetingScoreForMember,
   calculateMeetingSettlement,
   formatMemberNickname,
+  getMeetingConfirmedUids,
   ROLE_META
 } from '../core/communityRules';
 
@@ -55,7 +56,9 @@ export default function ReportsPage({
         totalMyOutOfPocket += myRow.paidOutOfPocket;
         const scoreInfo = calculateMeetingScoreForMember(
           targetMember,
-          mtg.location
+          mtg.location,
+          {},
+          { participantCount: getMeetingConfirmedUids(mtg).length }
         );
         personalMeetingRows.push({
           meeting: mtg,

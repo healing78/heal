@@ -7,9 +7,11 @@ import {
   detectMeetingRegion,
   detectRegionFromText,
   formatMemberNickname,
+  getMeetingConfirmedUids,
   getMemberTotalScore,
   getTierBadgeByScore,
   isAdminUser,
+  isMeetingEligibleForBungScore,
   REGION_GROUPS
 } from '../core/communityRules';
 import {
@@ -286,8 +288,14 @@ const getMeetingDateTimeSortKey = (m) => {
 export const getHistoricalScoreInfo = (member, currentMeeting, allMeetings, location) => {
   if (!member) return null;
   const isSettled = currentMeeting?.status === 'settled';
-  const scoreInfo = calculateMeetingScoreForMember(member, location || currentMeeting?.location);
-  const earned = Number(scoreInfo.total || scoreInfo.score || 1);
+  const participantCount = getMeetingConfirmedUids(currentMeeting).length;
+  const scoreInfo = calculateMeetingScoreForMember(
+    member,
+    location || currentMeeting?.location,
+    {},
+    { participantCount }
+  );
+  const earned = Number(scoreInfo.total ?? scoreInfo.score ?? 1);
 
   // 1. Saved Snapshot in meeting record (highest priority if previously stored)
   if (currentMeeting?.memberScoreSnapshots?.[member.uid]) {
@@ -303,7 +311,7 @@ export const getHistoricalScoreInfo = (member, currentMeeting, allMeetings, loca
     return {
       beforeScore: snap.beforeScore,
       afterScore: snap.afterScore,
-      earned: snap.earned || earned,
+      earned: snap.earned ?? earned,
       beforeBadge,
       afterBadge,
       isBadgePromoted,
@@ -321,16 +329,19 @@ export const getHistoricalScoreInfo = (member, currentMeeting, allMeetings, loca
 
     for (const otherM of allMeetings) {
       if (!otherM || otherM.status !== 'settled' || String(otherM.id) === currentId) continue;
-      const participants = otherM.confirmedParticipants || [];
+      const participants = getMeetingConfirmedUids(otherM);
       if (!participants.includes(member.uid)) continue;
 
       const otherKey = getMeetingDateTimeSortKey(otherM);
       if (otherKey < currentKey) {
+        priorCount++;
+        if (!isMeetingEligibleForBungScore(participants.length)) continue;
         const otherDet = detectMeetingRegion(otherM);
         const otherLoc = resolveMeetingRegionLocation(otherM, otherDet);
-        const otherScoreInfo = calculateMeetingScoreForMember(member, otherLoc);
-        priorScore += Number(otherScoreInfo.total || otherScoreInfo.score || 1);
-        priorCount++;
+        const otherScoreInfo = calculateMeetingScoreForMember(member, otherLoc, {}, {
+          participantCount: participants.length
+        });
+        priorScore += Number(otherScoreInfo.total ?? otherScoreInfo.score ?? 1);
       }
     }
 

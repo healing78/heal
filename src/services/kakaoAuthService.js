@@ -93,8 +93,9 @@ export const loginWithKakao = async () => {
       if (result?.data?.token) {
         await signInWithCustomToken(auth, result.data.token);
       }
-    } catch {
+    } catch (err) {
       // Spark (free) plan without Cloud Functions deployed: proceed with verified Kakao UID
+      console.warn('Firebase kakaoCustomAuth fallback (Auth 세션 미생성):', err?.code || err?.message);
     }
   }
 

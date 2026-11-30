@@ -3,8 +3,10 @@ import {
   formatMemberNickname,
   ROLE_META,
   calculateMeetingScoreForMember,
+  getMeetingConfirmedUids,
   getMemberTotalScore,
   getTierBadgeByScore,
+  isMeetingEligibleForBungScore,
   BUNG_TIER_BADGES
 } from '../core/communityRules';
 
@@ -76,12 +78,15 @@ export default function RankingPage({
     });
 
     currentMonthMeetings.forEach((mtg) => {
-      const attendees = mtg.confirmedParticipants || mtg.applicants || [];
+      const attendees = getMeetingConfirmedUids(mtg);
+      if (!isMeetingEligibleForBungScore(attendees.length)) return;
       attendees.forEach((uid) => {
         const mem = members.find((m) => m.uid === uid);
         if (!mem) return;
-        const calc = calculateMeetingScoreForMember(mem, mtg.location);
-        const earned = mtg.memberScoreSnapshots?.[uid]?.earned || calc.total;
+        const calc = calculateMeetingScoreForMember(mem, mtg.location, {}, {
+          participantCount: attendees.length
+        });
+        const earned = mtg.memberScoreSnapshots?.[uid]?.earned ?? calc.total;
         map.set(uid, (map.get(uid) || 0) + earned);
       });
     });
@@ -212,7 +217,17 @@ export default function RankingPage({
 
       if (isAttended) {
         recordedMeetingIds.add(String(mtg.id));
-        const scoreCalc = calculateMeetingScoreForMember(currentUser, mtg.location);
+        const participantCount = Math.max(
+          getMeetingConfirmedUids(mtg).length,
+          Array.isArray(mtg.attendees) ? mtg.attendees.length : 0,
+          Array.isArray(mtg.attendeeNames) ? mtg.attendeeNames.length : 0
+        );
+        const scoreCalc = calculateMeetingScoreForMember(
+          currentUser,
+          mtg.location,
+          {},
+          { participantCount }
+        );
         const isHost =
           mtg.creatorUid === currentUser.uid ||
           mtg.hostUid === currentUser.uid ||

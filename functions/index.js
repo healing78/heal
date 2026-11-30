@@ -28,12 +28,14 @@ exports.kakaoCustomAuth = functions.https.onCall(async (data, context) => {
 
     const kakaoUser = kakaoUserResponse.data;
     const uid = `kakao:${kakaoUser.id}`;
+    const profile = kakaoUser.kakao_account?.profile || {};
+    const props = kakaoUser.properties || {};
 
     // 2. Prepare Firebase user record
     const userRecord = {
       uid: uid,
-      displayName: kakaoUser.kakao_account.profile.nickname,
-      photoURL: kakaoUser.kakao_account.profile.thumbnail_image_url,
+      displayName: profile.nickname || props.nickname || "회원",
+      photoURL: profile.thumbnail_image_url || props.thumbnail_image || undefined,
     };
 
     // 3. Create or update user in Firebase Auth

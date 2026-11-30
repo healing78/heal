@@ -8,6 +8,10 @@
 ### 1. Firebase Hosting SPA Routing Architecture
 - Vite 프로덕션 빌드(`npm run build`)가 생성하는 정적 에셋 디렉토리(`dist/`)를 Firebase Hosting의 `public` 루트로 배포합니다.
 - 모든 경로 요청(`**`)을 `/index.html`로 리라이트(`rewrites`)하여 클라이언트 사이드 라우팅 및 새로고침 시 404 에러가 발생하지 않도록 보장합니다.
+- **캐시 제어 및 구버전 코드 방지 (`firebase.json` `headers`)**:
+  - `**/*.html`: `Cache-Control: no-cache, no-store, must-revalidate`를 적용해 인앱 브라우저·PWA 환경에서도 항상 최신 `index.html`을 확인합니다.
+  - `/assets/**`: 해시가 포함된 JS/CSS 정적 에셋은 `Cache-Control: public, max-age=31536000, immutable`로 장기 캐시합니다.
+- **코드 스플리팅 (`React.lazy` + `Suspense`)**: `MeetingDetailPage`, `AdminPage`, `SuperAdminPage`, `ReportsPage`를 지연 로딩 청크로 분리해 초기 번들 크기를 최적화합니다.
 - 모든 트래픽은 Firebase Hosting이 기본 제공하는 무료 SSL 인증서를 통해 **HTTPS**로 서비스됩니다.
 
 ### 2. KakaoTalk Link Preview (Open Graph Metadata & Sub-Route Static HTML)

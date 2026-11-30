@@ -391,11 +391,62 @@ export const canSettleMeeting = (member, meeting, communityConfig = {}) => {
   return canManageMeeting(member, meeting, communityConfig);
 };
 
+export const MIN_BUNG_SCORE_PARTICIPANTS = 3;
+
+/**
+ * Returns deduplicated participant UIDs for a meeting
+ * (confirmedParticipants if non-empty, otherwise applicants).
+ */
+export const getMeetingConfirmedUids = (meeting) => {
+  if (!meeting) return [];
+  const raw =
+    Array.isArray(meeting.confirmedParticipants) &&
+    meeting.confirmedParticipants.length > 0
+      ? meeting.confirmedParticipants
+      : Array.isArray(meeting.applicants)
+        ? meeting.applicants
+        : [];
+  return Array.from(new Set(raw.filter(Boolean)));
+};
+
+/**
+ * Bung scores are only awarded when a meeting has at least 3 participants.
+ */
+export const isMeetingEligibleForBungScore = (meetingOrCount) => {
+  const count =
+    typeof meetingOrCount === 'number'
+      ? meetingOrCount
+      : getMeetingConfirmedUids(meetingOrCount).length;
+  return count >= MIN_BUNG_SCORE_PARTICIPANTS;
+};
+
 /**
  * Calculates base (+1), domestic expedition (+1 if different province group 1~6),
  * and overseas (+2 if either member or meeting is in group 7 '해외').
+ * Returns 0 points when options.participantCount is provided and < MIN_BUNG_SCORE_PARTICIPANTS.
  */
-export const calculateMeetingScoreForMember = (member, meetingLocation, customAliases = {}) => {
+export const calculateMeetingScoreForMember = (
+  member,
+  meetingLocation,
+  customAliases = {},
+  options = {}
+) => {
+  const { participantCount } = options || {};
+  if (
+    typeof participantCount === 'number' &&
+    participantCount < MIN_BUNG_SCORE_PARTICIPANTS
+  ) {
+    return {
+      base: 0,
+      expedition: 0,
+      total: 0,
+      isExpedition: false,
+      isOverseas: false,
+      isEligible: false,
+      label: '2인 이하 미산정'
+    };
+  }
+
   const base = 1;
   const rawCity = (member?.city || '').trim();
   const rawHomeCity = (member?.homeCity || '').trim();
@@ -408,6 +459,7 @@ export const calculateMeetingScoreForMember = (member, meetingLocation, customAl
       total: base,
       isExpedition: false,
       isOverseas: false,
+      isEligible: true,
       label: '기본 참석'
     };
   }
@@ -425,6 +477,7 @@ export const calculateMeetingScoreForMember = (member, meetingLocation, customAl
       total: base + 2,
       isExpedition: true,
       isOverseas: true,
+      isEligible: true,
       label: '해외 원정 +2점'
     };
   }
@@ -439,6 +492,7 @@ export const calculateMeetingScoreForMember = (member, meetingLocation, customAl
     total: base + expedition,
     isExpedition: isDiffRegion,
     isOverseas: false,
+    isEligible: true,
     label: isDiffRegion
       ? `원정 +1점 (${memberGroup.name}→${meetingGroup.name})`
       : '기본 참석'

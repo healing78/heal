@@ -5,6 +5,7 @@ import {
   doc,
   getDocs,
   onSnapshot,
+  runTransaction,
   setDoc,
   updateDoc,
   writeBatch
@@ -16,7 +17,9 @@ import {
   detectMeetingRegion,
   detectRegionFromText,
   generateMeetingId,
+  getMeetingConfirmedUids,
   getMemberTotalScore,
+  isMeetingEligibleForBungScore,
   REGION_GROUPS,
   resolveMemberBadge,
   resolveRegionGroup
@@ -574,24 +577,19 @@ export const updateMemberProfile = async (uid, updatedFields) => {
 /**
  * Toggles meeting attendance application for a member (and syncs 1차 round participation).
  */
-export const toggleMeetingApplicant = async (meetingId, uid) => {
-  const { meetings, members } = getLocalState();
-  const target = meetings.find((m) => String(m.id) === String(meetingId));
-  if (!target || target.status !== 'open') return;
-
-  const currentMember = members.find((m) => m.uid === uid);
-  if (!currentMember || currentMember.approvalStatus === 'pending' || currentMember.approvalStatus === 'rejected') {
-    console.warn(`Meeting application blocked for unapproved member: ${uid}`);
-    return;
-  }
-
-  const exists = (target.applicants || []).includes(uid);
+const buildToggleApplicantPatch = (meetingData, uid) => {
+  const applicants = Array.isArray(meetingData?.applicants)
+    ? meetingData.applicants
+    : [];
+  const exists = applicants.includes(uid);
   const nextApplicants = exists
-    ? target.applicants.filter((id) => id !== uid)
-    : [...(target.applicants || []), uid];
+    ? applicants.filter((id) => id !== uid)
+    : [...applicants, uid];
 
   // Also sync 1st round participants by default when applying/cancelling
-  const currentRounds = Array.isArray(target.rounds) ? target.rounds : [];
+  const currentRounds = Array.isArray(meetingData?.rounds)
+    ? meetingData.rounds
+    : [];
   const nextRounds = currentRounds.map((r, idx) => {
     const rParts = Array.isArray(r.participants) ? r.participants : [];
     if (exists) {
@@ -603,24 +601,50 @@ export const toggleMeetingApplicant = async (meetingId, uid) => {
     return r;
   });
 
-  const patch = {
+  return {
     applicants: nextApplicants,
     rounds: nextRounds
   };
+};
 
-  const nextMeetings = meetings.map((m) =>
-    String(m.id) === String(meetingId) ? { ...m, ...patch } : m
-  );
-  writeLocalJson(STORAGE_KEYS.meetings, nextMeetings);
-  notifyLocalListeners();
+export const toggleMeetingApplicant = async (meetingId, uid) => {
+  const { meetings, members } = getLocalState();
+  const target = meetings.find((m) => String(m.id) === String(meetingId));
+  if (!target || target.status !== 'open') return;
+
+  const currentMember = members.find((m) => m.uid === uid);
+  if (!currentMember || currentMember.approvalStatus === 'pending' || currentMember.approvalStatus === 'rejected') {
+    console.warn(`Meeting application blocked for unapproved member: ${uid}`);
+    return;
+  }
+
+  let appliedPatch = buildToggleApplicantPatch(target, uid);
 
   if (isFirebaseConfigured && db) {
     try {
-      await updateDoc(doc(db, 'meetings', String(meetingId)), patch);
+      const meetingRef = doc(db, 'meetings', String(meetingId));
+      const txPatch = await runTransaction(db, async (tx) => {
+        const snap = await tx.get(meetingRef);
+        if (!snap.exists()) return null;
+        const serverData = snap.data();
+        if (serverData?.status !== 'open') return null;
+        const nextPatch = buildToggleApplicantPatch(serverData, uid);
+        tx.update(meetingRef, nextPatch);
+        return nextPatch;
+      });
+      if (!txPatch) return;
+      appliedPatch = txPatch;
     } catch (err) {
-      console.warn('Firestore write fallback (toggleMeetingApplicant):', err.code);
+      console.warn('Firestore transaction failed (toggleMeetingApplicant):', err.code || err.message);
+      throw new Error('모임 신청 저장에 실패했습니다. 네트워크 상태를 확인 후 다시 시도해 주세요.');
     }
   }
+
+  const nextMeetings = meetings.map((m) =>
+    String(m.id) === String(meetingId) ? { ...m, ...appliedPatch } : m
+  );
+  writeLocalJson(STORAGE_KEYS.meetings, nextMeetings);
+  notifyLocalListeners();
 };
 
 /**
@@ -753,16 +777,17 @@ export const createMeeting = async (hostUid, meetingInput) => {
     writeLocalJson(STORAGE_KEYS.deletedMeetingIds, Array.from(deletedSetForCreate));
   }
 
-  writeLocalJson(STORAGE_KEYS.meetings, [created, ...meetings]);
-  notifyLocalListeners();
-
   if (isFirebaseConfigured && db) {
     try {
       await setDoc(doc(db, 'meetings', created.id), created);
     } catch (err) {
-      console.warn('Firestore write fallback (createMeeting):', err.code);
+      console.warn('Firestore write failed (createMeeting):', err.code || err.message);
+      throw new Error('모임 생성 저장에 실패했습니다. 네트워크 상태를 확인 후 다시 시도해 주세요.');
     }
   }
+
+  writeLocalJson(STORAGE_KEYS.meetings, [created, ...meetings]);
+  notifyLocalListeners();
   return created;
 };
 
@@ -999,32 +1024,38 @@ export const settleMeetingWithScores = async (
     nextDepositStatuses[uid] = { paid: true, confirmed: true };
   });
 
+  const uniqueConfirmedUids = Array.from(new Set((confirmedUids || []).filter(Boolean)));
+  const isScoreEligible = isMeetingEligibleForBungScore(uniqueConfirmedUids.length);
+
   const updatedMembers = currentMembers.map((member) => {
-    if (!confirmedUids.includes(member.uid)) return member;
+    if (!uniqueConfirmedUids.includes(member.uid)) return member;
     const calc = calculateMeetingScoreForMember(
       member,
       resolvedLocation,
-      regionAliases
+      regionAliases,
+      { participantCount: uniqueConfirmedUids.length }
     );
 
-    newLogs.push({
-      id: `log-${Date.now()}-${member.uid}`,
-      meetingId: meetingId,
-      uid: member.uid,
-      type: 'meeting',
-      title: `${targetMeeting.title} 참석 확정${
-        calc.isOverseas
-          ? ' (해외 원정 +2점)'
-          : calc.isExpedition
-            ? ` (${calc.label})`
-            : ''
-      }`,
-      baseDelta: calc.base,
-      expeditionDelta: calc.expedition,
-      eventDelta: 0,
-      totalDelta: calc.total,
-      date: todayStr
-    });
+    if (isScoreEligible) {
+      newLogs.push({
+        id: `log-${Date.now()}-${member.uid}`,
+        meetingId: meetingId,
+        uid: member.uid,
+        type: 'meeting',
+        title: `${targetMeeting.title} 참석 확정${
+          calc.isOverseas
+            ? ' (해외 원정 +2점)'
+            : calc.isExpedition
+              ? ` (${calc.label})`
+              : ''
+        }`,
+        baseDelta: calc.base,
+        expeditionDelta: calc.expedition,
+        eventDelta: 0,
+        totalDelta: calc.total,
+        date: todayStr
+      });
+    }
 
     const isSpecialRole = [
       'Leader',
@@ -1051,11 +1082,16 @@ export const settleMeetingWithScores = async (
   });
 
   const memberScoreSnapshots = {};
-  for (const uid of confirmedUids) {
+  for (const uid of uniqueConfirmedUids) {
     const mem = currentMembers.find((m) => m.uid === uid);
     if (!mem) continue;
-    const calc = calculateMeetingScoreForMember(mem, resolvedLocation, regionAliases);
-    const earned = Number(calc.total || calc.score || 1);
+    const calc = calculateMeetingScoreForMember(
+      mem,
+      resolvedLocation,
+      regionAliases,
+      { participantCount: uniqueConfirmedUids.length }
+    );
+    const earned = isScoreEligible ? Number(calc.total ?? calc.score ?? 1) : 0;
     const beforeScore = getMemberTotalScore(mem);
     const afterScore = beforeScore + earned;
     const isSpecial = ['Leader', 'Deputy', 'VIP', 'OnLeave', 'Withdrawn', 'Wanderer', 'Expelled'].includes(mem.role);
@@ -1109,11 +1145,6 @@ export const settleMeetingWithScores = async (
   );
   const { scoreLogs } = getLocalState();
 
-  writeLocalJson(STORAGE_KEYS.members, updatedMembers);
-  writeLocalJson(STORAGE_KEYS.meetings, nextMeetings);
-  writeLocalJson(STORAGE_KEYS.scoreLogs, [...newLogs, ...scoreLogs]);
-  notifyLocalListeners();
-
   if (isFirebaseConfigured && db) {
     try {
       const batch = writeBatch(db);
@@ -1142,9 +1173,15 @@ export const settleMeetingWithScores = async (
 
       await batch.commit();
     } catch (err) {
-      console.warn('Firestore write fallback (settleMeetingWithScores):', err.code);
+      console.warn('Firestore write failed (settleMeetingWithScores):', err.code || err.message);
+      throw new Error('정산 결과 저장에 실패했습니다. 네트워크 상태를 확인 후 다시 시도해 주세요.');
     }
   }
+
+  writeLocalJson(STORAGE_KEYS.members, updatedMembers);
+  writeLocalJson(STORAGE_KEYS.meetings, nextMeetings);
+  writeLocalJson(STORAGE_KEYS.scoreLogs, [...newLogs, ...scoreLogs]);
+  notifyLocalListeners();
 };
 
 /**
@@ -1178,9 +1215,18 @@ export const rollbackMeetingSettlement = async (
     memberDeltas[l.uid].total += (l.totalDelta || 0);
   });
 
+  const wasScoreEligible = isMeetingEligibleForBungScore(
+    Array.from(new Set(confirmedUids.filter(Boolean))).length
+  );
+
   const updatedMembers = currentMembers.map((member) => {
     if (!confirmedUids.includes(member.uid)) return member;
-    const delta = memberDeltas[member.uid] || { base: 1, expedition: 0, total: 1 };
+    const snapEarned = targetMeeting.memberScoreSnapshots?.[member.uid]?.earned;
+    const defaultDelta =
+      snapEarned === 0 || !wasScoreEligible
+        ? { base: 0, expedition: 0, total: 0 }
+        : { base: 1, expedition: 0, total: 1 };
+    const delta = memberDeltas[member.uid] || defaultDelta;
     const nextAttCount = Math.max(0, member.attendanceCount - 1);
     // If attendee was promoted from Rookie and now has 0 attendance, revert to Rookie
     const nextRole = (nextAttCount === 0 && member.role === 'Member') ? 'Rookie' : member.role;
@@ -1209,11 +1255,6 @@ export const rollbackMeetingSettlement = async (
       : m
   );
 
-  writeLocalJson(STORAGE_KEYS.members, updatedMembers);
-  writeLocalJson(STORAGE_KEYS.meetings, nextMeetings);
-  writeLocalJson(STORAGE_KEYS.scoreLogs, remainingLogs);
-  notifyLocalListeners();
-
   if (isFirebaseConfigured && db) {
     try {
       const batch = writeBatch(db);
@@ -1233,9 +1274,15 @@ export const rollbackMeetingSettlement = async (
 
       await batch.commit();
     } catch (err) {
-      console.warn('Firestore write fallback (rollbackMeetingSettlement):', err.code);
+      console.warn('Firestore write failed (rollbackMeetingSettlement):', err.code || err.message);
+      throw new Error('정산 롤백 저장에 실패했습니다. 네트워크 상태를 확인 후 다시 시도해 주세요.');
     }
   }
+
+  writeLocalJson(STORAGE_KEYS.members, updatedMembers);
+  writeLocalJson(STORAGE_KEYS.meetings, nextMeetings);
+  writeLocalJson(STORAGE_KEYS.scoreLogs, remainingLogs);
+  notifyLocalListeners();
 };
 
 /**
@@ -1992,21 +2039,33 @@ export const addMeetingMediaItem = async (meetingId, mediaItem) => {
   if (!target) return;
 
   const currentAlbum = Array.isArray(target.album) ? target.album : [];
-  const nextAlbum = [mediaItem, ...currentAlbum];
+  let nextAlbum = [mediaItem, ...currentAlbum.filter((item) => item.id !== mediaItem?.id)];
+
+  if (isFirebaseConfigured && db) {
+    try {
+      const meetingRef = doc(db, 'meetings', String(meetingId));
+      const txAlbum = await runTransaction(db, async (tx) => {
+        const snap = await tx.get(meetingRef);
+        if (!snap.exists()) return null;
+        const serverAlbum = Array.isArray(snap.data()?.album) ? snap.data().album : [];
+        const merged = [mediaItem, ...serverAlbum.filter((item) => item.id !== mediaItem?.id)];
+        tx.update(meetingRef, { album: merged });
+        return merged;
+      });
+      if (txAlbum) {
+        nextAlbum = txAlbum;
+      }
+    } catch (err) {
+      console.warn('Firestore transaction failed (addMeetingMediaItem):', err.code || err.message);
+      throw new Error('앨범 사진 저장에 실패했습니다. 네트워크 상태를 확인 후 다시 시도해 주세요.');
+    }
+  }
 
   const nextMeetings = meetings.map((m) =>
     String(m.id) === String(meetingId) ? { ...m, album: nextAlbum } : m
   );
   writeLocalJson(STORAGE_KEYS.meetings, nextMeetings);
   notifyLocalListeners();
-
-  if (isFirebaseConfigured && db) {
-    try {
-      await updateDoc(doc(db, 'meetings', String(meetingId)), { album: nextAlbum });
-    } catch (err) {
-      console.warn('Firestore write fallback (addMeetingMediaItem):', err.code);
-    }
-  }
 };
 
 /**
@@ -2018,21 +2077,33 @@ export const deleteMeetingMediaItem = async (meetingId, mediaId) => {
   if (!target) return;
 
   const currentAlbum = Array.isArray(target.album) ? target.album : [];
-  const nextAlbum = currentAlbum.filter((item) => item.id !== mediaId);
+  let nextAlbum = currentAlbum.filter((item) => item.id !== mediaId);
+
+  if (isFirebaseConfigured && db) {
+    try {
+      const meetingRef = doc(db, 'meetings', String(meetingId));
+      const txAlbum = await runTransaction(db, async (tx) => {
+        const snap = await tx.get(meetingRef);
+        if (!snap.exists()) return null;
+        const serverAlbum = Array.isArray(snap.data()?.album) ? snap.data().album : [];
+        const filtered = serverAlbum.filter((item) => item.id !== mediaId);
+        tx.update(meetingRef, { album: filtered });
+        return filtered;
+      });
+      if (txAlbum) {
+        nextAlbum = txAlbum;
+      }
+    } catch (err) {
+      console.warn('Firestore transaction failed (deleteMeetingMediaItem):', err.code || err.message);
+      throw new Error('앨범 사진 삭제에 실패했습니다. 네트워크 상태를 확인 후 다시 시도해 주세요.');
+    }
+  }
 
   const nextMeetings = meetings.map((m) =>
     String(m.id) === String(meetingId) ? { ...m, album: nextAlbum } : m
   );
   writeLocalJson(STORAGE_KEYS.meetings, nextMeetings);
   notifyLocalListeners();
-
-  if (isFirebaseConfigured && db) {
-    try {
-      await updateDoc(doc(db, 'meetings', String(meetingId)), { album: nextAlbum });
-    } catch (err) {
-      console.warn('Firestore write fallback (deleteMeetingMediaItem):', err.code);
-    }
-  }
 };
 
 /**
@@ -2223,15 +2294,15 @@ export const validateAndAuditBungScores = ({
     if (mtg.hostUid && statsMap[mtg.hostUid]) {
       statsMap[mtg.hostUid].hostCount += 1;
     }
-    const attendees =
-      mtg.confirmedParticipants && mtg.confirmedParticipants.length > 0
-        ? mtg.confirmedParticipants
-        : mtg.applicants || [];
+    const uniqueUids = getMeetingConfirmedUids(mtg);
+    const isScoreEligible = isMeetingEligibleForBungScore(uniqueUids.length);
 
-    const uniqueUids = Array.from(new Set(attendees));
     uniqueUids.forEach((uid) => {
       const m = members.find((mem) => mem.uid === uid);
       if (!m || !statsMap[uid]) return;
+      statsMap[uid].attendanceCount += 1;
+      if (!isScoreEligible) return;
+
       const regInfo = detectMeetingRegion(mtg, regionAliases);
       const resolvedLoc =
         mtg.region ||
@@ -2240,15 +2311,16 @@ export const validateAndAuditBungScores = ({
           : null) ||
         mtg.location ||
         '';
-      const scoreCalc = calculateMeetingScoreForMember(m, resolvedLoc, regionAliases);
-      statsMap[uid].baseScore += scoreCalc.base || 1;
-      statsMap[uid].expeditionScore += scoreCalc.expedition || 0;
-      statsMap[uid].attendanceCount += 1;
+      const scoreCalc = calculateMeetingScoreForMember(m, resolvedLoc, regionAliases, {
+        participantCount: uniqueUids.length
+      });
+      statsMap[uid].baseScore += scoreCalc.base ?? 1;
+      statsMap[uid].expeditionScore += scoreCalc.expedition ?? 0;
       statsMap[uid].attendedMeetings.push({
         id: mtg.id,
         title: mtg.title,
         date: mtg.date,
-        scoreEarned: scoreCalc.total || 1,
+        scoreEarned: scoreCalc.total ?? 1,
         isExpedition: scoreCalc.isExpedition
       });
     });
@@ -2421,12 +2493,12 @@ export const recalculateSingleMemberScore = async (targetUid) => {
     if (mtg.hostUid === targetUid) {
       hostCount += 1;
     }
-    const attendees =
-      mtg.confirmedParticipants && mtg.confirmedParticipants.length > 0
-        ? mtg.confirmedParticipants
-        : mtg.applicants || [];
+    const uniqueUids = getMeetingConfirmedUids(mtg);
 
-    if (attendees.includes(targetUid)) {
+    if (uniqueUids.includes(targetUid)) {
+      attendanceCount += 1;
+      if (!isMeetingEligibleForBungScore(uniqueUids.length)) return;
+
       const regInfo = detectMeetingRegion(mtg, regionAliases);
       const resolvedLoc =
         mtg.region ||
@@ -2435,10 +2507,11 @@ export const recalculateSingleMemberScore = async (targetUid) => {
           : null) ||
         mtg.location ||
         '';
-      const calc = calculateMeetingScoreForMember(targetMember, resolvedLoc, regionAliases);
-      baseScore += calc.base || 1;
-      expeditionScore += calc.expedition || 0;
-      attendanceCount += 1;
+      const calc = calculateMeetingScoreForMember(targetMember, resolvedLoc, regionAliases, {
+        participantCount: uniqueUids.length
+      });
+      baseScore += calc.base ?? 1;
+      expeditionScore += calc.expedition ?? 0;
       attendedMeetings.push({
         id: mtg.id,
         title: mtg.title,
@@ -2563,12 +2636,8 @@ export const resettleMeetingRegion = async (meetingId, newRegionName) => {
   if (!cleanRegion) throw new Error('변경할 권역을 선택해 주세요.');
 
   // 1. 참석자 목록 추출
-  const attendees =
-    targetMeeting.confirmedParticipants &&
-    targetMeeting.confirmedParticipants.length > 0
-      ? targetMeeting.confirmedParticipants
-      : targetMeeting.applicants || [];
-  const uniqueUids = Array.from(new Set(attendees));
+  const uniqueUids = getMeetingConfirmedUids(targetMeeting);
+  const isScoreEligible = isMeetingEligibleForBungScore(uniqueUids.length);
 
   // 2. 각 참석자의 기존 점수 vs 새 권역 기준 점수 재계산
   const oldSnapshots = targetMeeting.memberScoreSnapshots || {};
@@ -2579,9 +2648,11 @@ export const resettleMeetingRegion = async (meetingId, newRegionName) => {
     const mem = members.find((m) => m.uid === uid);
     if (!mem) return;
 
-    const newCalc = calculateMeetingScoreForMember(mem, cleanRegion, regionAliases);
-    const newEarned = Number(newCalc.total || newCalc.score || 1);
-    const oldEarned = Number(oldSnapshots[uid]?.earned || 1);
+    const newCalc = calculateMeetingScoreForMember(mem, cleanRegion, regionAliases, {
+      participantCount: uniqueUids.length
+    });
+    const newEarned = isScoreEligible ? Number(newCalc.total ?? newCalc.score ?? 1) : 0;
+    const oldEarned = Number(oldSnapshots[uid]?.earned ?? (isScoreEligible ? 1 : 0));
     const delta = newEarned - oldEarned;
     memberDeltas[uid] = {
       delta,

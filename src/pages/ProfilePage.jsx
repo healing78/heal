@@ -7,6 +7,7 @@ import {
   calculateMeetingSettlement,
   canCreateMeeting,
   formatMemberNickname,
+  getMeetingConfirmedUids,
   isSuperAdmin,
   MASTER_ADMIN_SECRET,
   resolveMemberBadge,
@@ -153,7 +154,9 @@ export default function ProfilePage({
         totalMyOutOfPocket += myRow.paidOutOfPocket;
         const scoreInfo = calculateMeetingScoreForMember(
           currentUser,
-          mtg.location
+          mtg.location,
+          {},
+          { participantCount: getMeetingConfirmedUids(mtg).length }
         );
         personalMeetingRows.push({
           meeting: mtg,
