@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  buildSubUidToPrimaryMap,
   calculateMeetingScoreForMember,
   calculateMeetingSettlement,
   canManageMeeting,
@@ -12,6 +13,7 @@ import {
   getTierBadgeByScore,
   isAdminUser,
   isMeetingEligibleForBungScore,
+  reconcileMeetingMemberUids,
   REGION_GROUPS
 } from '../core/communityRules';
 import {
@@ -927,9 +929,37 @@ export default function MeetingDetailPage({
     setTreasurerSearchQuery('');
   };
 
-  // Admin: Toggle Attendee (참석 / 미참석; 벙주는 항상 참석 고정, 유령 계정은 클릭 시 즉시 제거)
+  // Admin: Toggle Attendee (참석 / 미참석; 벙주는 항상 참석 고정, 유령/구계정은 클릭 시 복원 또는 제거)
   const handleAdminToggleAttendee = async (targetUid) => {
     if (!onUpdateMeeting || !adminUser || !targetUid) return;
+
+    if (orphanAttendeeUids.includes(targetUid)) {
+      const { subToPrimary } = buildSubUidToPrimaryMap(members);
+      const restoredUid = subToPrimary.get(targetUid) || '';
+      const replaceOrRemove = (arr = []) =>
+        Array.from(
+          new Set(
+            arr
+              .map((u) => (u === targetUid ? restoredUid : u))
+              .filter(Boolean)
+          )
+        );
+      const patch = {
+        applicants: replaceOrRemove(meeting.applicants || []),
+        confirmedParticipants: replaceOrRemove(meeting.confirmedParticipants || []),
+        rounds: rounds.map((r) => ({
+          ...r,
+          participants: replaceOrRemove(r.participants || []),
+          ...(r.payerUid === targetUid ? { payerUid: restoredUid } : {}),
+          ...(r.goldenBellUid === targetUid ? { goldenBellUid: restoredUid } : {})
+        })),
+        ...(meeting.hostUid === targetUid ? { hostUid: restoredUid } : {}),
+        ...(meeting.treasurerUid === targetUid ? { treasurerUid: restoredUid } : {})
+      };
+      await onUpdateMeeting(meeting.id, patch);
+      return;
+    }
+
     if (targetUid === meeting.hostUid) return; // 벙주는 항상 참석 고정
 
     const currentList = Array.from(
@@ -1906,18 +1936,10 @@ export default function MeetingDetailPage({
 
   const handleCleanAllOrphanUids = async () => {
     if (!adminUser || !onUpdateMeeting || !orphanAttendeeUids.length) return;
-    const orphanSet = new Set(orphanAttendeeUids);
-    const nextApplicants = (meeting.applicants || []).filter((uid) => !orphanSet.has(uid));
-    const nextConfirmed = (meeting.confirmedParticipants || []).filter((uid) => !orphanSet.has(uid));
-    const nextRounds = (meeting.rounds || []).map((r) => ({
-      ...r,
-      participants: (r.participants || []).filter((uid) => !orphanSet.has(uid))
-    }));
-    await onUpdateMeeting(meeting.id, {
-      applicants: nextApplicants,
-      confirmedParticipants: nextConfirmed,
-      rounds: nextRounds
-    });
+    const { patch, changed } = reconcileMeetingMemberUids(meeting, members);
+    if (changed) {
+      await onUpdateMeeting(meeting.id, patch);
+    }
   };
 
   // 마감탭 전용 정렬: 1순위 본인, 2순위 운영진, 3순위 가나다순
@@ -2863,29 +2885,49 @@ export default function MeetingDetailPage({
                       );
                     })}
 
-                    {/* 2. Orphan UIDs (deleted/unregistered members) shown as red warning chips */}
-                    {orphanAttendeeUids.map((uid) => (
-                      <button
-                        key={uid}
-                        type="button"
-                        className="admin-edit-member-chip"
-                        style={{
-                          background: '#fef2f2',
-                          borderColor: '#fca5a5',
-                          color: '#dc2626'
-                        }}
-                        onClick={() => handleAdminToggleAttendee(uid)}
-                        title="회원 DB에 없는 삭제된 계정입니다. 클릭 시 명단에서 즉시 영구 삭제됩니다."
-                      >
-                        <span>⚠️ 미확인 ({String(uid).slice(0, 14)})</span>
-                        <span
-                          className="admin-edit-role-tag"
-                          style={{ background: '#dc2626', color: '#ffffff' }}
-                        >
-                          정리 ✕
-                        </span>
-                      </button>
-                    ))}
+                    {/* 2. Orphan / legacy linked UIDs shown as action chips */}
+                    {(() => {
+                      const { subToPrimary } = buildSubUidToPrimaryMap(members);
+                      return orphanAttendeeUids.map((uid) => {
+                        const primaryUid = subToPrimary.get(uid);
+                        const primaryMember = primaryUid
+                          ? members.find((m) => m.uid === primaryUid)
+                          : null;
+                        return (
+                          <button
+                            key={uid}
+                            type="button"
+                            className="admin-edit-member-chip"
+                            style={{
+                              background: primaryMember ? '#fffbeb' : '#fef2f2',
+                              borderColor: primaryMember ? '#fcd34d' : '#fca5a5',
+                              color: primaryMember ? '#b45309' : '#dc2626'
+                            }}
+                            onClick={() => handleAdminToggleAttendee(uid)}
+                            title={
+                              primaryMember
+                                ? `${primaryMember.realName} 님의 계정 연계 전 구 UID입니다. 클릭 시 현재 본계정으로 복원됩니다.`
+                                : '회원 DB에 없는 삭제된 계정입니다. 클릭 시 명단에서 즉시 영구 삭제됩니다.'
+                            }
+                          >
+                            <span>
+                              {primaryMember
+                                ? `🔄 구계정 (${primaryMember.realName})`
+                                : `⚠️ 미확인 (${String(uid).slice(0, 14)})`}
+                            </span>
+                            <span
+                              className="admin-edit-role-tag"
+                              style={{
+                                background: primaryMember ? '#d97706' : '#dc2626',
+                                color: '#ffffff'
+                              }}
+                            >
+                              {primaryMember ? '복원 ↻' : '정리 ✕'}
+                            </span>
+                          </button>
+                        );
+                      });
+                    })()}
                   </div>
 
                   {/* Add Attendee Search Box */}

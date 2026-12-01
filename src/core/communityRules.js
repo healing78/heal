@@ -421,6 +421,174 @@ export const isMeetingEligibleForBungScore = (meetingOrCount) => {
 };
 
 /**
+ * Builds a lookup map from any secondary/legacy UID (subUids) to its primary member UID.
+ */
+export const buildSubUidToPrimaryMap = (members = []) => {
+  const validUidSet = new Set(
+    (members || []).map((m) => m?.uid).filter(Boolean)
+  );
+  const subToPrimary = new Map();
+  for (const m of members || []) {
+    if (!m?.uid || !Array.isArray(m.subUids)) continue;
+    for (const sub of m.subUids) {
+      if (sub && sub !== m.uid && !validUidSet.has(sub)) {
+        subToPrimary.set(sub, m.uid);
+      }
+    }
+  }
+  return { validUidSet, subToPrimary };
+};
+
+/**
+ * Reconciles all member UID references in a meeting:
+ * - Restores legacy/linked UIDs found in members[].subUids to their primary UID
+ * - Removes true orphan UIDs that exist in neither members[].uid nor members[].subUids
+ * Returns { patch, changed, restoredCount, removedCount }.
+ */
+export const reconcileMeetingMemberUids = (meeting, members = []) => {
+  if (!meeting) {
+    return { patch: {}, changed: false, restoredCount: 0, removedCount: 0 };
+  }
+
+  const { validUidSet, subToPrimary } = buildSubUidToPrimaryMap(members);
+  let restoredCount = 0;
+  let removedCount = 0;
+
+  const resolveUid = (uid) => {
+    if (!uid) return '';
+    if (validUidSet.has(uid)) return uid;
+    if (subToPrimary.has(uid)) {
+      restoredCount += 1;
+      return subToPrimary.get(uid);
+    }
+    removedCount += 1;
+    return '';
+  };
+
+  const reconcileArray = (arr) => {
+    if (!Array.isArray(arr)) return [];
+    const next = [];
+    const seen = new Set();
+    for (const uid of arr) {
+      const resolved = resolveUid(uid);
+      if (resolved && !seen.has(resolved)) {
+        seen.add(resolved);
+        next.push(resolved);
+      }
+    }
+    return next;
+  };
+
+  const arraysEqual = (a = [], b = []) =>
+    a.length === b.length && a.every((v, i) => v === b[i]);
+
+  const patch = {};
+  let changed = false;
+
+  if (meeting.hostUid) {
+    const nextHost = resolveUid(meeting.hostUid);
+    if (nextHost !== meeting.hostUid) {
+      patch.hostUid = nextHost;
+      changed = true;
+    }
+  }
+
+  if (meeting.treasurerUid) {
+    const nextTreasurer = resolveUid(meeting.treasurerUid);
+    if (nextTreasurer !== meeting.treasurerUid) {
+      patch.treasurerUid = nextTreasurer;
+      changed = true;
+    }
+  }
+
+  if (Array.isArray(meeting.applicants)) {
+    const nextApplicants = reconcileArray(meeting.applicants);
+    if (!arraysEqual(nextApplicants, meeting.applicants)) {
+      patch.applicants = nextApplicants;
+      changed = true;
+    }
+  }
+
+  if (Array.isArray(meeting.confirmedParticipants)) {
+    const nextConfirmed = reconcileArray(meeting.confirmedParticipants);
+    if (!arraysEqual(nextConfirmed, meeting.confirmedParticipants)) {
+      patch.confirmedParticipants = nextConfirmed;
+      changed = true;
+    }
+  }
+
+  if (Array.isArray(meeting.loungeVisitors)) {
+    const nextVisitors = reconcileArray(meeting.loungeVisitors);
+    if (!arraysEqual(nextVisitors, meeting.loungeVisitors)) {
+      patch.loungeVisitors = nextVisitors;
+      changed = true;
+    }
+  }
+
+  if (Array.isArray(meeting.rounds)) {
+    let roundsChanged = false;
+    const nextRounds = meeting.rounds.map((r) => {
+      let rChanged = false;
+      const nextR = { ...r };
+      if (Array.isArray(r.participants)) {
+        const nextParts = reconcileArray(r.participants);
+        if (!arraysEqual(nextParts, r.participants)) {
+          nextR.participants = nextParts;
+          rChanged = true;
+        }
+      }
+      if (r.payerUid) {
+        const nextPayer = resolveUid(r.payerUid);
+        if (nextPayer !== r.payerUid) {
+          nextR.payerUid = nextPayer;
+          rChanged = true;
+        }
+      }
+      if (r.goldenBellUid) {
+        const nextBell = resolveUid(r.goldenBellUid);
+        if (nextBell !== r.goldenBellUid) {
+          nextR.goldenBellUid = nextBell;
+          rChanged = true;
+        }
+      }
+      if (rChanged) roundsChanged = true;
+      return rChanged ? nextR : r;
+    });
+    if (roundsChanged) {
+      patch.rounds = nextRounds;
+      changed = true;
+    }
+  }
+
+  if (
+    meeting.memberScoreSnapshots &&
+    typeof meeting.memberScoreSnapshots === 'object'
+  ) {
+    let snapChanged = false;
+    const nextSnaps = {};
+    for (const [uid, val] of Object.entries(meeting.memberScoreSnapshots)) {
+      const resolved = resolveUid(uid);
+      if (!resolved) {
+        snapChanged = true;
+        continue;
+      }
+      if (resolved !== uid) {
+        snapChanged = true;
+      }
+      if (!nextSnaps[resolved]) {
+        nextSnaps[resolved] = val;
+      }
+    }
+    if (snapChanged) {
+      patch.memberScoreSnapshots = nextSnaps;
+      changed = true;
+    }
+  }
+
+  return { patch, changed, restoredCount, removedCount };
+};
+
+/**
  * Calculates base (+1), domestic expedition (+1 if different province group 1~6),
  * and overseas (+2 if either member or meeting is in group 7 '해외').
  * Returns 0 points when options.participantCount is provided and < MIN_BUNG_SCORE_PARTICIPANTS.

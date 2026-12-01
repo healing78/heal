@@ -20,6 +20,7 @@ import {
   getMeetingConfirmedUids,
   getMemberTotalScore,
   isMeetingEligibleForBungScore,
+  reconcileMeetingMemberUids,
   REGION_GROUPS,
   resolveMemberBadge,
   resolveRegionGroup
@@ -1724,7 +1725,7 @@ export const rejectAccountLinkRequest = async (applicantUid, reason = '') => {
  * and optional alias to aliases.
  */
 export const approveSubPhoneRequest = async (applicantUid, primaryUid, subName = '') => {
-  const { members } = getLocalState();
+  const { members, meetings } = getLocalState();
   const primary = members.find((m) => m.uid === primaryUid);
   const applicant = members.find((m) => m.uid === applicantUid);
   if (!primary || !applicant) return;
@@ -1943,50 +1944,20 @@ export const cleanupSimulationMembers = async () => {
  */
 export const cleanOrphanMeetingAttendees = async () => {
   const { members, meetings } = getLocalState();
-  const memberUidSet = new Set((members || []).map((m) => m.uid));
   let totalOrphansRemoved = 0;
+  let totalRestored = 0;
   const changedMeetings = [];
 
   const nextMeetings = (meetings || []).map((mtg) => {
-    let changed = false;
-    let nextMtg = { ...mtg };
-    if (Array.isArray(nextMtg.applicants)) {
-      const filtered = nextMtg.applicants.filter((u) => memberUidSet.has(u));
-      if (filtered.length !== nextMtg.applicants.length) {
-        totalOrphansRemoved += nextMtg.applicants.length - filtered.length;
-        nextMtg.applicants = filtered;
-        changed = true;
-      }
-    }
-    if (Array.isArray(nextMtg.confirmedParticipants)) {
-      const filtered = nextMtg.confirmedParticipants.filter((u) => memberUidSet.has(u));
-      if (filtered.length !== nextMtg.confirmedParticipants.length) {
-        totalOrphansRemoved += nextMtg.confirmedParticipants.length - filtered.length;
-        nextMtg.confirmedParticipants = filtered;
-        changed = true;
-      }
-    }
-    if (Array.isArray(nextMtg.rounds)) {
-      let roundsChanged = false;
-      const nextRounds = nextMtg.rounds.map((r) => {
-        if (Array.isArray(r.participants)) {
-          const filtered = r.participants.filter((u) => memberUidSet.has(u));
-          if (filtered.length !== r.participants.length) {
-            roundsChanged = true;
-            return { ...r, participants: filtered };
-          }
-        }
-        return r;
-      });
-      if (roundsChanged) {
-        nextMtg.rounds = nextRounds;
-        changed = true;
-      }
-    }
-    if (changed) {
-      changedMeetings.push(nextMtg);
-    }
-    return changed ? nextMtg : mtg;
+    const { patch, changed, restoredCount, removedCount } =
+      reconcileMeetingMemberUids(mtg, members);
+    if (!changed) return mtg;
+
+    totalRestored += restoredCount;
+    totalOrphansRemoved += removedCount;
+    const nextMtg = { ...mtg, ...patch };
+    changedMeetings.push(nextMtg);
+    return nextMtg;
   });
 
   if (changedMeetings.length > 0) {
@@ -1999,7 +1970,7 @@ export const cleanOrphanMeetingAttendees = async () => {
           const chunk = changedMeetings.slice(i, i + CHUNK_SIZE);
           const batch = writeBatch(db);
           for (const mtg of chunk) {
-            batch.set(doc(db, 'meetings', String(mtg.id)), mtg, { merge: true });
+            batch.set(doc(db, 'meetings', String(mtg._docId || mtg.id)), mtg, { merge: true });
           }
           await batch.commit();
         }
@@ -2009,7 +1980,11 @@ export const cleanOrphanMeetingAttendees = async () => {
     }
   }
 
-  return { totalOrphansRemoved, changedMeetingsCount: changedMeetings.length };
+  return {
+    totalOrphansRemoved,
+    totalRestored,
+    changedMeetingsCount: changedMeetings.length
+  };
 };
 
 /**
