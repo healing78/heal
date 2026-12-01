@@ -979,7 +979,9 @@ export default function MeetingDetailPage({
 
     const nextConfirmed =
       meeting.status === 'settled' || confirmedList.length > 0
-        ? (meeting.confirmedParticipants || []).filter((uid) => uid !== targetUid)
+        ? isCurrentlyAttending
+          ? (meeting.confirmedParticipants || []).filter((uid) => uid !== targetUid)
+          : Array.from(new Set([...(meeting.confirmedParticipants || []), targetUid]))
         : confirmedList;
 
     const nextRounds = rounds.map((r, idx) => {
