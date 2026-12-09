@@ -3,10 +3,17 @@ import { formatMemberNickname } from './communityRules.js';
 export const SITE_ORIGIN = 'https://healing78.web.app';
 export const HERO_IMAGE_PATH = '/healing78-logo.jpg';
 export const HERO_IMAGE_URL = `${SITE_ORIGIN}${HERO_IMAGE_PATH}`;
+export const NEUTRAL_ICON_PATH = '/icon.svg';
+export const NEUTRAL_ICON_URL = `${SITE_ORIGIN}${NEUTRAL_ICON_PATH}`;
 
 export const VALID_TABS = [
   'home',
+  'my',
+  'space',
+  'private',
   'meetings',
+  'albums',
+  'games',
   'friends',
   'ranking',
   'members',
@@ -20,7 +27,12 @@ export const VALID_TABS = [
 
 export const PAGE_LABELS = {
   home: '홈 · 전체 공지',
+  my: '내 모임',
+  space: '모임 공간',
+  private: '프라이빗 모임',
   meetings: '일정',
+  albums: '앨범',
+  games: '게임',
   friends: '친구 · 회원 목록',
   ranking: '랭킹 · 벙점수 순위',
   members: '프로필 · 회원 정보',
@@ -31,6 +43,35 @@ export const PAGE_LABELS = {
   master: '마스터 관리 센터',
   login: '로그인 · 신입 등록'
 };
+
+const SPACE_SUB_TABS = ['meetings', 'albums', 'games', 'friends', 'settings'];
+
+const SPACE_SUB_TAB_LABELS = {
+  join: '초대',
+  meetings: '일정',
+  albums: '앨범',
+  games: '게임',
+  friends: '멤버',
+  settings: '설정'
+};
+
+function createParsedRoute(overrides = {}) {
+  return {
+    tab: 'home',
+    meetingId: null,
+    subView: null,
+    memberUid: null,
+    memberQuery: '',
+    friendsFilter: 'ALL',
+    debugMode: null,
+    spaceId: null,
+    spaceSubTab: null,
+    inviteToken: null,
+    roomId: null,
+    rankingSubTab: null,
+    ...overrides
+  };
+}
 
 /**
  * Truncate string cleanly to around maxLen characters (default 20)
@@ -58,15 +99,11 @@ export function formatCompactDate(dateStr) {
 }
 
 /**
- * Parse current browser URL into { tab, meetingId, subView, memberQuery }
- * Supports:
- * - '/meetings/26110701' -> { tab: 'meetings', meetingId: '26110701', subView: null }
- * - '/meetings/26110701/lounge' -> { tab: 'meetings', meetingId: '26110701', subView: 'lounge' }
- * - '/meetings?id=26110701&view=lounge'
+ * Parse current browser URL into route state including space/private/game/invite context.
  */
 export function parseCurrentRoute() {
   if (typeof window === 'undefined') {
-    return { tab: 'home', meetingId: null, subView: null, memberQuery: '', friendsFilter: 'ALL', debugMode: null };
+    return createParsedRoute();
   }
 
   const rawSegments = window.location.pathname
@@ -92,7 +129,12 @@ export function parseCurrentRoute() {
   const querySubView =
     params.get('view') || (params.get('lounge') === 'true' ? 'lounge' : null);
   const memberQuery = params.get('q') || '';
-  const friendsFilter = params.get('filter') || params.get('sub') || 'ALL';
+  const friendsFilter =
+    params.get('filter') ||
+    (firstSeg !== 'ranking' ? params.get('sub') : null) ||
+    'ALL';
+  const inviteToken = params.get('invite') || null;
+  const rankingSubTab = params.get('sub') || null;
   const debugMode =
     params.get('debug') === 'onboarding' ||
     params.get('mode') === 'onboarding' ||
@@ -102,19 +144,101 @@ export function parseCurrentRoute() {
   const subView =
     thirdSeg === 'lounge' || querySubView === 'lounge' ? 'lounge' : null;
 
+  const baseParams = {
+    memberQuery,
+    friendsFilter,
+    debugMode,
+    inviteToken,
+    rankingSubTab
+  };
+
   if (!firstSeg || firstSeg === 'home') {
-    return { tab: 'home', meetingId: queryMeetingId, subView, memberQuery, friendsFilter, debugMode };
+    return createParsedRoute({
+      ...baseParams,
+      tab: 'home',
+      meetingId: queryMeetingId,
+      subView
+    });
+  }
+
+  if (firstSeg === 'my') {
+    return createParsedRoute({
+      ...baseParams,
+      tab: 'my'
+    });
+  }
+
+  if (firstSeg === 'albums') {
+    return createParsedRoute({
+      ...baseParams,
+      tab: 'albums'
+    });
+  }
+
+  if (firstSeg === 'games') {
+    return createParsedRoute({
+      ...baseParams,
+      tab: 'games',
+      roomId: secondSeg || params.get('roomId') || null
+    });
+  }
+
+  if (firstSeg === 'p') {
+    return createParsedRoute({
+      ...baseParams,
+      tab: 'private',
+      meetingId: secondSeg || queryMeetingId,
+      subView
+    });
+  }
+
+  if (firstSeg === 's') {
+    const spaceId = secondSeg || params.get('spaceId') || null;
+    if (thirdSeg === 'join') {
+      return createParsedRoute({
+        ...baseParams,
+        tab: 'space',
+        spaceId,
+        spaceSubTab: 'join'
+      });
+    }
+    if (thirdSeg === 'meetings') {
+      const spaceMeetingId = segments[3] || queryMeetingId || null;
+      const fourthSeg = (segments[4] || '').toLowerCase();
+      const spaceSubView =
+        fourthSeg === 'lounge' || querySubView === 'lounge' ? 'lounge' : null;
+      return createParsedRoute({
+        ...baseParams,
+        tab: 'space',
+        spaceId,
+        spaceSubTab: 'meetings',
+        meetingId: spaceMeetingId,
+        subView: spaceSubView
+      });
+    }
+    if (SPACE_SUB_TABS.includes(thirdSeg)) {
+      return createParsedRoute({
+        ...baseParams,
+        tab: 'space',
+        spaceId,
+        spaceSubTab: thirdSeg
+      });
+    }
+    return createParsedRoute({
+      ...baseParams,
+      tab: 'space',
+      spaceId,
+      spaceSubTab: 'home'
+    });
   }
 
   if (firstSeg === 'meetings') {
-    return {
+    return createParsedRoute({
+      ...baseParams,
       tab: 'meetings',
       meetingId: secondSeg || queryMeetingId,
-      subView,
-      memberQuery,
-      friendsFilter,
-      debugMode
-    };
+      subView
+    });
   }
 
   if (firstSeg === 'members') {
@@ -126,34 +250,44 @@ export function parseCurrentRoute() {
         // ignore
       }
     }
-    return {
+    return createParsedRoute({
+      ...baseParams,
       tab: 'members',
       memberUid: resolvedMemberUid,
       meetingId: queryMeetingId,
-      subView,
-      memberQuery,
-      friendsFilter,
-      debugMode
-    };
+      subView
+    });
   }
 
   // Also support direct '/26110701' (8-digit YYMMDDXX) URLs if shared directly
   if (/^\d{8}$/.test(firstSeg)) {
-    return {
+    return createParsedRoute({
+      ...baseParams,
       tab: 'meetings',
       meetingId: firstSeg,
-      subView: secondSeg === 'lounge' ? 'lounge' : subView,
-      memberQuery,
-      friendsFilter,
-      debugMode
-    };
+      subView: (secondSeg || '').toLowerCase() === 'lounge' ? 'lounge' : subView
+    });
+  }
+
+  if (firstSeg === 'space') {
+    return createParsedRoute({
+      ...baseParams,
+      tab: 'space',
+      spaceId: secondSeg || params.get('spaceId') || null,
+      spaceSubTab: 'home'
+    });
   }
 
   if (VALID_TABS.includes(firstSeg)) {
-    return { tab: firstSeg, meetingId: queryMeetingId, subView, memberQuery, friendsFilter, debugMode };
+    return createParsedRoute({
+      ...baseParams,
+      tab: firstSeg,
+      meetingId: queryMeetingId,
+      subView
+    });
   }
 
-  return { tab: 'home', meetingId: null, subView: null, memberQuery, friendsFilter, debugMode };
+  return createParsedRoute(baseParams);
 }
 
 /**
@@ -166,12 +300,80 @@ export function pushRouteUrl(tab, params = {}, replace = false) {
   let path = cleanTab === 'home' ? '/' : `/${cleanTab}`;
   const searchParams = new URLSearchParams();
 
-  if (cleanTab === 'meetings' && params.id) {
-    const rawId = encodeURIComponent(String(params.id).trim());
-    if (params.subView === 'lounge') {
-      path = `/meetings/${rawId}/lounge`;
+  if (cleanTab === 'meetings') {
+    if (params.id) {
+      const rawId = encodeURIComponent(String(params.id).trim());
+      path =
+        params.subView === 'lounge'
+          ? `/meetings/${rawId}/lounge`
+          : `/meetings/${rawId}`;
     } else {
-      path = `/meetings/${rawId}`;
+      path = '/meetings';
+    }
+    if (params.invite && String(params.invite).trim() !== '') {
+      searchParams.set('invite', String(params.invite).trim());
+    }
+  } else if (cleanTab === 'private') {
+    if (params.id) {
+      const rawId = encodeURIComponent(String(params.id).trim());
+      path =
+        params.subView === 'lounge'
+          ? `/p/${rawId}/lounge`
+          : `/p/${rawId}`;
+    } else {
+      path = '/p';
+    }
+    if (params.invite && String(params.invite).trim() !== '') {
+      searchParams.set('invite', String(params.invite).trim());
+    }
+  } else if (cleanTab === 'space') {
+    const rawSpaceId = params.spaceId
+      ? encodeURIComponent(String(params.spaceId).trim())
+      : '';
+    if (!rawSpaceId) {
+      path = '/s';
+    } else {
+      const subTab = params.spaceSubTab || 'home';
+      if (subTab === 'join') {
+        path = `/s/${rawSpaceId}/join`;
+        if (params.invite && String(params.invite).trim() !== '') {
+          searchParams.set('invite', String(params.invite).trim());
+        }
+      } else if (subTab === 'meetings' && params.id) {
+        const rawMtgId = encodeURIComponent(String(params.id).trim());
+        path =
+          params.subView === 'lounge'
+            ? `/s/${rawSpaceId}/meetings/${rawMtgId}/lounge`
+            : `/s/${rawSpaceId}/meetings/${rawMtgId}`;
+        if (params.invite && String(params.invite).trim() !== '') {
+          searchParams.set('invite', String(params.invite).trim());
+        }
+      } else if (SPACE_SUB_TABS.includes(subTab)) {
+        path = `/s/${rawSpaceId}/${subTab}`;
+      } else {
+        path = `/s/${rawSpaceId}`;
+        if (params.invite && String(params.invite).trim() !== '') {
+          searchParams.set('invite', String(params.invite).trim());
+        }
+      }
+    }
+  } else if (cleanTab === 'games') {
+    if (params.roomId) {
+      path = `/games/${encodeURIComponent(String(params.roomId).trim())}`;
+    } else {
+      path = '/games';
+    }
+    if (params.invite && String(params.invite).trim() !== '') {
+      searchParams.set('invite', String(params.invite).trim());
+    }
+  } else if (cleanTab === 'my') {
+    path = '/my';
+  } else if (cleanTab === 'albums') {
+    path = '/albums';
+  } else if (cleanTab === 'ranking') {
+    path = '/ranking';
+    if (params.sub && String(params.sub).trim() !== '') {
+      searchParams.set('sub', String(params.sub).trim());
     }
   } else if (cleanTab === 'members' && params.uid) {
     path = `/members/${encodeURIComponent(String(params.uid).trim())}`;
@@ -280,13 +482,233 @@ export function buildRouteMeta({
   meetingId,
   memberUid,
   subView,
+  spaceId = null,
+  spaceSubTab = 'home',
+  roomId = null,
+  rankingSubTab = null,
   meetings = [],
   members = [],
   communityConfig = {},
-  currentUser = null
+  currentUser = null,
+  activeSpace = null,
+  activePrivateMeeting = null,
+  activeGameRoom = null,
+  isHealing78Member = true
 }) {
+  const buildNeutralMeta = ({
+    headerSummary,
+    pageTitle = headerSummary,
+    shareText = headerSummary,
+    description = '',
+    sharePath = '/'
+  }) => ({
+    headerSummary,
+    pageTitle,
+    shareText,
+    description,
+    sharePath,
+    isNeutral: true
+  });
+
+  // Neutral Route: My Hub (/my)
+  if (tab === 'my') {
+    return buildNeutralMeta({
+      headerSummary: '내 모임',
+      pageTitle: '내 모임',
+      shareText: '내 모임 허브',
+      description: '프라이빗 공간 및 일회성 모임 관리',
+      sharePath: '/my'
+    });
+  }
+
+  // Neutral Route: Private Space (/s/:spaceId/...)
+  if (tab === 'space') {
+    const resolvedSpaceId =
+      activeSpace?.id || spaceId || activePrivateMeeting?.spaceId || '';
+    const encodedSpaceId = resolvedSpaceId
+      ? encodeURIComponent(String(resolvedSpaceId).trim())
+      : '';
+    const spaceName = (activeSpace?.name || '').trim();
+    const displaySpaceName = spaceName || '모임 공간';
+
+    if (activePrivateMeeting) {
+      const resolvedMtgId = activePrivateMeeting.id || meetingId || '';
+      const encodedMtgId = resolvedMtgId
+        ? encodeURIComponent(String(resolvedMtgId).trim())
+        : '';
+      const isBung = activePrivateMeeting.requestAttendance !== false;
+      const isLounge = isBung && subView === 'lounge';
+      const mtgTitle = (activePrivateMeeting.title || '일정').trim();
+      const sharePath =
+        encodedSpaceId && encodedMtgId
+          ? `/s/${encodedSpaceId}/meetings/${encodedMtgId}${isLounge ? '/lounge' : ''}`
+          : encodedSpaceId
+            ? `/s/${encodedSpaceId}/meetings`
+            : '/my';
+      const summary = `${displaySpaceName} - 일정`;
+
+      return buildNeutralMeta({
+        headerSummary: summary,
+        pageTitle: summary,
+        shareText: `${spaceName} ${mtgTitle}`.trim(),
+        description: isLounge ? `${mtgTitle} 모임 대기실` : `${mtgTitle} 일정 상세`,
+        sharePath
+      });
+    }
+
+    const subTab = spaceSubTab || 'home';
+    const subLabel = SPACE_SUB_TAB_LABELS[subTab] || '';
+    const summary = subLabel ? `${displaySpaceName} - ${subLabel}` : displaySpaceName;
+    let sharePath = encodedSpaceId ? `/s/${encodedSpaceId}` : '/my';
+    if (encodedSpaceId && subTab === 'join') {
+      const inviteQuery =
+        activeSpace?.inviteEnabled !== false && activeSpace?.inviteToken
+          ? `?invite=${encodeURIComponent(activeSpace.inviteToken)}`
+          : '';
+      sharePath = `/s/${encodedSpaceId}/join${inviteQuery}`;
+    } else if (encodedSpaceId && SPACE_SUB_TABS.includes(subTab)) {
+      sharePath = `/s/${encodedSpaceId}/${subTab}`;
+    }
+
+    const descriptionMap = {
+      join: `${displaySpaceName} 초대 링크로 참여하기`,
+      meetings: `${displaySpaceName} 모임 일정`,
+      albums: `${displaySpaceName} 모임 앨범`,
+      games: `${displaySpaceName} 게임 로비 및 순위`,
+      friends: `${displaySpaceName} 참여 멤버 목록`,
+      settings: `${displaySpaceName} 공간 설정`
+    };
+
+    return buildNeutralMeta({
+      headerSummary: summary,
+      pageTitle: summary,
+      shareText: subLabel ? `${displaySpaceName} ${subLabel}`.trim() : displaySpaceName,
+      description:
+        descriptionMap[subTab] ||
+        (activeSpace?.description || '').trim() ||
+        `${displaySpaceName} 프라이빗 모임 공간`,
+      sharePath
+    });
+  }
+
+  // Neutral Route: Standalone Private Meeting (/p/:meetingId(/lounge))
+  if (tab === 'private') {
+    const mtgTitle = (activePrivateMeeting?.title || '모임').trim();
+    const resolvedMeetingId = activePrivateMeeting?.id || meetingId || '';
+    const encodedId = resolvedMeetingId
+      ? encodeURIComponent(String(resolvedMeetingId).trim())
+      : '';
+    const isBung = activePrivateMeeting?.requestAttendance !== false;
+    const isLounge = isBung && subView === 'lounge';
+    const time =
+      activePrivateMeeting?.startTime ||
+      (activePrivateMeeting?.date ? String(activePrivateMeeting.date).slice(11, 16) : '');
+    const basePath = encodedId
+      ? `/p/${encodedId}${isLounge ? '/lounge' : ''}`
+      : '/my';
+    const inviteQuery =
+      activePrivateMeeting?.inviteEnabled !== false && activePrivateMeeting?.inviteToken
+        ? `?invite=${encodeURIComponent(activePrivateMeeting.inviteToken)}`
+        : '';
+
+    return buildNeutralMeta({
+      headerSummary: mtgTitle,
+      pageTitle: mtgTitle,
+      shareText: `${mtgTitle}${time ? ` ${time}` : ''}`.trim(),
+      description: isLounge ? `${mtgTitle} 모임 대기실` : `${mtgTitle} 모임 초대 및 일정`,
+      sharePath: `${basePath}${inviteQuery}`
+    });
+  }
+
+  // Neutral Route: Shared Game Room (/games/:roomId)
+  if (tab === 'games') {
+    const roomTitle = (activeGameRoom?.title || '').trim();
+    const resolvedRoomId = activeGameRoom?.id || roomId || '';
+    const encodedRoomId = resolvedRoomId
+      ? encodeURIComponent(String(resolvedRoomId).trim())
+      : '';
+    const inviteQuery = activeGameRoom?.inviteToken
+      ? `?invite=${encodeURIComponent(activeGameRoom.inviteToken)}`
+      : '';
+    const sharePath = encodedRoomId ? `/games/${encodedRoomId}${inviteQuery}` : '/games';
+
+    return buildNeutralMeta({
+      headerSummary: roomTitle || '게임',
+      pageTitle: roomTitle || '게임',
+      shareText: roomTitle || '게임방',
+      description: roomTitle
+        ? `${roomTitle} 실시간 모임 게임`
+        : '친구들과 함께 즐기는 실시간 모임 게임',
+      sharePath
+    });
+  }
+
+  // Context-Aware Route: Albums (/albums)
+  if (tab === 'albums') {
+    if (!isHealing78Member) {
+      return buildNeutralMeta({
+        headerSummary: '앨범',
+        pageTitle: '앨범',
+        shareText: '모임 앨범',
+        description: '모임 사진과 추억을 한곳에서 확인하세요.',
+        sharePath: '/albums'
+      });
+    }
+    return {
+      headerSummary: '힐링78 - 앨범',
+      pageTitle: '힐링78 - 앨범',
+      shareText: '힐링78 앨범',
+      description: '모임 사진과 추억을 한곳에서 확인하세요.',
+      sharePath: '/albums',
+      isNeutral: false
+    };
+  }
+
+  // External / Non-Healing78 User Protection on shared tabs
+  if (!isHealing78Member) {
+    if (tab === 'profile') {
+      const displayName =
+        (currentUser?.displayName || currentUser?.realName || '').trim();
+      return buildNeutralMeta({
+        headerSummary: '프로필',
+        pageTitle: '프로필',
+        shareText: displayName || '프로필',
+        description: '내 프로필 관리',
+        sharePath: '/profile'
+      });
+    }
+    if (tab === 'login') {
+      return buildNeutralMeta({
+        headerSummary: '로그인',
+        pageTitle: '로그인',
+        shareText: '로그인',
+        description: '카카오 계정으로 간편하게 로그인하세요.',
+        sharePath: '/login'
+      });
+    }
+    if (tab === 'ranking') {
+      return buildNeutralMeta({
+        headerSummary: '게임 랭킹',
+        pageTitle: '게임 랭킹',
+        shareText: '게임 랭킹',
+        description: '게임 활동 랭킹 및 전적 순위',
+        sharePath: '/ranking?sub=games'
+      });
+    }
+    if (!tab || tab === 'home') {
+      return buildNeutralMeta({
+        headerSummary: '내 모임',
+        pageTitle: '내 모임',
+        shareText: '내 모임',
+        description: '프라이빗 모임 및 일정',
+        sharePath: '/'
+      });
+    }
+  }
+
+  // Exclude secret meetings from public Healing78 upcoming schedule summaries
   const upcomingMeetings = [...meetings]
-    .filter((m) => !isPastMeeting(m))
+    .filter((m) => !isPastMeeting(m) && m?.visibility !== 'secret')
     .sort((a, b) => String(a.date).localeCompare(String(b.date)));
 
   const scheduleLines = upcomingMeetings.map((m) => formatScheduleDetailText(m));
@@ -303,10 +725,26 @@ export function buildRouteMeta({
       const isBung = selectedMeeting.requestAttendance !== false;
       const isLounge = isBung && subView === 'lounge';
       const time = selectedMeeting.startTime || (selectedMeeting.date ? selectedMeeting.date.slice(11, 16) : '');
-      const sharePath =
+      const basePath =
         isLounge
           ? `/meetings/${encodeURIComponent(selectedMeeting.id)}/lounge`
           : `/meetings/${encodeURIComponent(selectedMeeting.id)}`;
+      const sharePath =
+        selectedMeeting.visibility === 'secret' && selectedMeeting.inviteToken
+          ? `${basePath}?invite=${encodeURIComponent(selectedMeeting.inviteToken)}`
+          : basePath;
+
+      if (!isHealing78Member) {
+        return buildNeutralMeta({
+          headerSummary: selectedMeeting.title || '일정',
+          pageTitle: selectedMeeting.title || '일정',
+          shareText: `${selectedMeeting.title || '일정'}${time ? ` ${time}` : ''}`.trim(),
+          description: isLounge
+            ? `${selectedMeeting.title} 모임 대기실`
+            : `${selectedMeeting.title} 일정 상세`,
+          sharePath
+        });
+      }
 
       let meetingShareText = '';
       if (isLounge) {
@@ -352,8 +790,19 @@ export function buildRouteMeta({
         description: isLounge
           ? `${selectedMeeting.title} 벙대기실 미입장 명단`
           : `${selectedMeeting.title} 일정 상세`,
-        sharePath
+        sharePath,
+        isNeutral: false
       };
+    }
+
+    if (!isHealing78Member) {
+      return buildNeutralMeta({
+        headerSummary: '일정',
+        pageTitle: '일정',
+        shareText: '일정',
+        description: '모임 일정',
+        sharePath: '/meetings'
+      });
     }
 
     return {
@@ -361,7 +810,8 @@ export function buildRouteMeta({
       pageTitle: '힐링78 - 일정',
       shareText: homeAndMeetingsShareText,
       description: `진행 예정 일정:\n${scheduleShareLines}`,
-      sharePath: '/meetings'
+      sharePath: '/meetings',
+      isNeutral: false
     };
   }
 
@@ -372,7 +822,8 @@ export function buildRouteMeta({
       pageTitle: '힐링78 - 리포트',
       shareText: '힐링78 리포트',
       description: '모임별·개인별 정산 리포트',
-      sharePath: '/reports'
+      sharePath: '/reports',
+      isNeutral: false
     };
   }
 
@@ -383,7 +834,8 @@ export function buildRouteMeta({
       pageTitle: '힐링78 - 친구',
       shareText: '힐링78 친구 목록',
       description: '회원 목록 및 등급별 조회',
-      sharePath: '/friends'
+      sharePath: '/friends',
+      isNeutral: false
     };
   }
 
@@ -396,18 +848,23 @@ export function buildRouteMeta({
       pageTitle: `힐링78 - ${targetNick}`,
       shareText: `힐링78 회원 ${targetNick}`,
       description: `${targetNick} 회원의 활동 벙점수 및 프로필`,
-      sharePath: memberUid ? `/members/${encodeURIComponent(memberUid)}` : '/friends'
+      sharePath: memberUid ? `/members/${encodeURIComponent(memberUid)}` : '/friends',
+      isNeutral: false
     };
   }
 
   // 4. Ranking (/ranking)
   if (tab === 'ranking') {
+    const isGamesRanking = rankingSubTab === 'games';
     return {
-      headerSummary: '힐링78 - 랭킹',
-      pageTitle: '힐링78 - 랭킹',
-      shareText: '힐링78 활동 랭킹',
-      description: 'Healing78 활동 랭킹 및 벙참석 순위',
-      sharePath: '/ranking'
+      headerSummary: isGamesRanking ? '힐링78 - 게임 랭킹' : '힐링78 - 랭킹',
+      pageTitle: isGamesRanking ? '힐링78 - 게임 랭킹' : '힐링78 - 랭킹',
+      shareText: isGamesRanking ? '힐링78 게임 랭킹' : '힐링78 활동 랭킹',
+      description: isGamesRanking
+        ? 'Healing78 게임 활동 랭킹 및 전적 순위'
+        : 'Healing78 활동 랭킹 및 벙참석 순위',
+      sharePath: isGamesRanking ? '/ranking?sub=games' : '/ranking',
+      isNeutral: false
     };
   }
 
@@ -418,7 +875,8 @@ export function buildRouteMeta({
       pageTitle: '힐링78 - 신입닉네임',
       shareText: '힐링78 신입 닉네임 만들기',
       description: '오픈채팅방 규격 닉네임 자동 생성기',
-      sharePath: '/nickname'
+      sharePath: '/nickname',
+      isNeutral: false
     };
   }
 
@@ -431,7 +889,8 @@ export function buildRouteMeta({
       pageTitle: '힐링78 - 내 정보',
       shareText: profileShareText,
       description: '내 프로필 및 활동 리포트',
-      sharePath: '/profile'
+      sharePath: '/profile',
+      isNeutral: false
     };
   }
 
@@ -442,7 +901,8 @@ export function buildRouteMeta({
       pageTitle: '힐링78 - 운영 관리',
       shareText: '힐링78 운영 관리',
       description: '운영진 관리 센터',
-      sharePath: '/admin'
+      sharePath: '/admin',
+      isNeutral: false
     };
   }
 
@@ -453,7 +913,8 @@ export function buildRouteMeta({
       pageTitle: '힐링78 - 마스터',
       shareText: '힐링78 마스터',
       description: '마스터 관리 센터',
-      sharePath: '/master'
+      sharePath: '/master',
+      isNeutral: false
     };
   }
 
@@ -464,7 +925,8 @@ export function buildRouteMeta({
       pageTitle: '힐링78 - 로그인',
       shareText: '힐링78 로그인',
       description: '카카오 계정 로그인 및 신입 회원 등록',
-      sharePath: '/login'
+      sharePath: '/login',
+      isNeutral: false
     };
   }
 
@@ -474,7 +936,8 @@ export function buildRouteMeta({
     pageTitle: '힐링78 - 홈',
     shareText: homeAndMeetingsShareText,
     description: `진행 예정 일정:\n${scheduleShareLines}`,
-    sharePath: '/'
+    sharePath: '/',
+    isNeutral: false
   };
 }
 
@@ -487,27 +950,59 @@ export function syncDocumentMeta(meta) {
   document.title = meta.pageTitle;
 
   const setMetaContent = (selector, attr, value) => {
-    let el = document.querySelector(selector);
+    const el = document.querySelector(selector);
     if (!el) return;
     el.setAttribute(attr, value);
   };
 
+  const isNeutralContext =
+    Boolean(meta.isNeutral) ||
+    (!String(meta.headerSummary || '').includes('힐링78') &&
+      !String(meta.pageTitle || '').includes('힐링78'));
+
   setMetaContent('meta[property="og:title"]', 'content', meta.pageTitle);
   setMetaContent('meta[property="og:description"]', 'content', meta.description);
   setMetaContent('meta[name="description"]', 'content', meta.description);
-  setMetaContent('meta[property="og:image"]', 'content', HERO_IMAGE_URL);
+  setMetaContent(
+    'meta[property="og:image"]',
+    'content',
+    meta.ogImage || (isNeutralContext ? NEUTRAL_ICON_URL : HERO_IMAGE_URL)
+  );
+  setMetaContent(
+    'meta[property="og:site_name"]',
+    'content',
+    meta.siteName || (isNeutralContext ? 'Heal' : 'Healing78')
+  );
 }
 
 /**
  * Share formatted text + URL for KakaoTalk / Mobile Share / Clipboard
  */
-export async function shareRouteInfo({ shareText: customShareText, headerSummary, sharePath }) {
+export async function shareRouteInfo({
+  shareText: customShareText,
+  headerSummary,
+  sharePath,
+  isNeutral = false
+}) {
   const origin =
     typeof window !== 'undefined' && window.location?.origin
       ? window.location.origin
       : SITE_ORIGIN;
   const fullUrl = `${origin}${sharePath || '/'}`;
-  const baseText = customShareText || `힐링78 - ${headerSummary || ''}`.trim();
+  const trimmedCustom = String(customShareText || '').trim();
+  const trimmedSummary = String(headerSummary || '').trim();
+  const isNeutralRoute =
+    Boolean(isNeutral) ||
+    /^\/(my|s|p|games)(\/|$|\?)/.test(String(sharePath || ''));
+
+  let baseText = trimmedCustom;
+  if (!baseText) {
+    if (isNeutralRoute || trimmedSummary.startsWith('힐링78')) {
+      baseText = trimmedSummary || '모임';
+    } else {
+      baseText = trimmedSummary ? `힐링78 - ${trimmedSummary}` : '힐링78';
+    }
+  }
   const shareText = `${baseText}\n${fullUrl}`;
 
   let copied = false;

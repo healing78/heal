@@ -37,5 +37,47 @@ service cloud.firestore {
     match /loginLogs/{logId} {
       allow read, write: if true;
     }
+
+    // 6. Global Users Collection: Zero-friction external Kakao user profiles
+    match /users/{uid} {
+      allow read, delete: if true;
+      allow create, update: if isValidString(request.resource.data.displayName, 30);
+    }
+
+    // 7. Private Spaces Collection: Independent member-only communities/crews
+    match /spaces/{spaceId} {
+      allow read, delete: if true;
+      allow create, update: if isValidString(request.resource.data.name, 40) && request.resource.data.ownerUid is string;
+    }
+
+    // 8. Private & Standalone Meetings Collection: Isolated from Healing78 meetings
+    match /privateMeetings/{meetingId} {
+      allow read, delete: if true;
+      allow create, update: if isValidString(request.resource.data.title, 100) && request.resource.data.scopeType in ['space', 'standalone'];
+    }
+
+    // 9. Community Feed Posts Collection: Scoped micro-feed & replies
+    match /posts/{postId} {
+      allow read, delete: if true;
+      allow create, update: if request.resource.data.spaceId is string && request.resource.data.authorUid is string;
+    }
+
+    // 10. Direct Community Albums Collection: Standalone uploaded photos/videos per space
+    match /communityAlbums/{mediaId} {
+      allow read, delete: if true;
+      allow create, update: if request.resource.data.spaceId is string && request.resource.data.uploaderUid is string;
+    }
+
+    // 11. Real-Time Game Rooms Collection: Shared lobby & live plugin state
+    match /gameRooms/{roomId} {
+      allow read, delete: if true;
+      allow create, update: if isValidString(request.resource.data.title, 100) && request.resource.data.gameId is string;
+    }
+
+    // 12. Game Match Logs Collection: Completed game match SSOT for independent rankings
+    match /gameMatches/{matchId} {
+      allow read, delete: if true;
+      allow create, update: if request.resource.data.gameId is string;
+    }
   }
 }

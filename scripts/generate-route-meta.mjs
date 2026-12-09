@@ -56,6 +56,36 @@ const ROUTE_METAS = [
     route: 'master',
     title: '힐링78 - 마스터',
     description: '최고관리자 전용 DB 백업, 회원 시점 열람 및 슈퍼 권한을 제어합니다.'
+  },
+  {
+    route: 'my',
+    title: '내 모임',
+    description: '프라이빗 공간 및 일회성 모임 관리',
+    neutral: true
+  },
+  {
+    route: 's',
+    title: '모임 공간',
+    description: '초대 전용 프라이빗 모임 공간',
+    neutral: true
+  },
+  {
+    route: 'p',
+    title: '모임 초대',
+    description: '초대 링크로 참여하는 일회성 모임',
+    neutral: true
+  },
+  {
+    route: 'albums',
+    title: '모임 앨범',
+    description: '모임 사진과 추억을 한곳에서 확인하세요.',
+    neutral: true
+  },
+  {
+    route: 'games',
+    title: '게임방',
+    description: '친구들과 함께 즐기는 실시간 모임 게임',
+    neutral: true
   }
 ];
 
@@ -63,25 +93,53 @@ for (const item of ROUTE_METAS) {
   const routeDir = path.join(distDir, item.route);
   fs.mkdirSync(routeDir, { recursive: true });
 
-  const customizedHtml = baseHtml
+  let customizedHtml = baseHtml
     .replace(
       /<title>.*?<\/title>/,
       `<title>${item.title}</title>`
     )
     .replace(
-      /<meta property="og:title" content=".*?" \/>/,
+      /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/s,
       `<meta property="og:title" content="${item.title}" />`
     )
     .replace(
-      /<meta\s+property="og:description"\s+content=".*?"\s*\/>/s,
+      /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/s,
       `<meta property="og:description" content="${item.description}" />`
     )
     .replace(
-      /<meta\s+name="description"\s+content=".*?"\s*\/>/s,
+      /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/s,
       `<meta name="description" content="${item.description}" />`
     );
 
-  fs.writeFileSync(path.join(routeDir, 'index.html'), customizedHtml, 'utf8');
+  if (item.neutral) {
+    customizedHtml = customizedHtml
+      .replace(
+        /<meta\s+property="og:site_name"\s+content="[^"]*"\s*\/?>/s,
+        '<meta property="og:site_name" content="Heal" />'
+      )
+      .replace(
+        /<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>/s,
+        '<meta property="og:image" content="https://healing78.web.app/icon.svg" />'
+      )
+      .replace(
+        /<meta\s+name="apple-mobile-web-app-title"\s+content="[^"]*"\s*\/?>/s,
+        '<meta name="apple-mobile-web-app-title" content="Heal" />'
+      )
+      .replace(
+        /<link\s+[^>]*rel="icon"[^>]*\/?>/s,
+        '<link rel="icon" type="image/svg+xml" href="/icon.svg" />'
+      )
+      .replace(
+        /<link\s+[^>]*rel="apple-touch-icon"[^>]*\/?>/s,
+        '<link rel="apple-touch-icon" href="/icon.svg" />'
+      );
+  }
+
+  fs.writeFileSync(
+    path.join(routeDir, 'index.html'),
+    customizedHtml.replace(/\r\n/g, '\n'),
+    'utf8'
+  );
 }
 
 console.log(`Generated KakaoTalk OG preview HTML for ${ROUTE_METAS.length} sub-routes.`);

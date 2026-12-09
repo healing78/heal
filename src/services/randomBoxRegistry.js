@@ -3,7 +3,7 @@
  * Healing78 Community System
  */
 
-import { isAdminRole } from '../core/communityRules';
+import { isAdminRole, isAdminUser } from '../core/communityRules.js';
 
 /**
  * Calculates the number of times current user and host were in the same meeting.
@@ -87,21 +87,38 @@ export const RandomBoxQuestRegistry = {
 };
 
 /**
- * Checks whether user has permission to view the meeting's album.
- * Base rule: attendees + host + treasurer + admins + users who unlocked via Random Box.
+ * Checks direct meeting participation / host / treasurer ownership.
  */
-export function canViewMeetingAlbum(user, meeting) {
-  if (!user || !meeting) return false;
+function hasDirectMeetingMediaAccess(user, meeting) {
+  const uid = user?.uid;
+  if (!uid || !meeting) return false;
 
   const applicants = meeting.applicants || [];
   const confirmed = meeting.confirmedParticipants || [];
-  const isApplied = applicants.includes(user.uid);
-  const isConfirmed = confirmed.includes(user.uid);
-  const isHost = meeting.hostUid === user.uid;
-  const isTreasurer = (meeting.treasurerUid || meeting.hostUid) === user.uid;
-  const admin = isAdminRole(user.role);
+  const isApplied = applicants.includes(uid);
+  const isConfirmed = confirmed.includes(uid);
+  const isHost = meeting.hostUid === uid;
+  const isTreasurer = (meeting.treasurerUid || meeting.hostUid) === uid;
 
-  if (isApplied || isConfirmed || isHost || isTreasurer || admin) {
+  return isApplied || isConfirmed || isHost || isTreasurer;
+}
+
+/**
+ * Checks whether user has permission to view the meeting's album.
+ * Base rule: attendees + host + treasurer + scope admins + (Healing78) users who unlocked via Random Box.
+ */
+export function canViewMeetingAlbum(user, meeting, meetingScope = null) {
+  if (!user || !meeting) return false;
+
+  if (hasDirectMeetingMediaAccess(user, meeting)) {
+    return true;
+  }
+
+  if (meetingScope && meetingScope.kind !== 'healing78') {
+    return meetingScope.isSpaceAdmin === true;
+  }
+
+  if (isAdminRole(user.role) || isAdminUser(user, meetingScope?.communityConfig)) {
     return true;
   }
 
@@ -115,17 +132,18 @@ export function canViewMeetingAlbum(user, meeting) {
 
 /**
  * Checks whether user can upload photos/videos to the album.
- * Restricted to attendees, host, treasurer, and admins.
+ * Restricted to attendees, host, treasurer, and scope admins.
  */
-export function canUploadMeetingMedia(user, meeting) {
+export function canUploadMeetingMedia(user, meeting, meetingScope = null) {
   if (!user || !meeting) return false;
-  const applicants = meeting.applicants || [];
-  const confirmed = meeting.confirmedParticipants || [];
-  const isApplied = applicants.includes(user.uid);
-  const isConfirmed = confirmed.includes(user.uid);
-  const isHost = meeting.hostUid === user.uid;
-  const isTreasurer = (meeting.treasurerUid || meeting.hostUid) === user.uid;
-  const admin = isAdminRole(user.role);
 
-  return isApplied || isConfirmed || isHost || isTreasurer || admin;
+  if (hasDirectMeetingMediaAccess(user, meeting)) {
+    return true;
+  }
+
+  if (meetingScope && meetingScope.kind !== 'healing78') {
+    return meetingScope.isSpaceAdmin === true;
+  }
+
+  return isAdminRole(user.role) || isAdminUser(user, meetingScope?.communityConfig);
 }

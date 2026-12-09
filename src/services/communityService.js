@@ -26,6 +26,10 @@ import {
   resolveRegionGroup
 } from '../core/communityRules';
 import {
+  generateInviteToken,
+  isHealing78ScoredMeeting
+} from '../core/spaceRules';
+import {
   INITIAL_COMMUNITY_CONFIG,
   INITIAL_MEETINGS,
   INITIAL_MEMBERS,
@@ -729,6 +733,8 @@ export const createMeeting = async (hostUid, meetingInput) => {
   const autoDetectedRegion = bestDetection.recognized ? bestDetection.group.name : '';
   const finalRegion = (meetingInput.region || autoDetectedRegion || resolvedLocation || '').trim();
 
+  const isSecretMeeting = meetingInput.visibility === 'secret';
+
   const created = {
     id: newId,
     title: sanitizeBungText(meetingInput.title.trim()),
@@ -750,6 +756,16 @@ export const createMeeting = async (hostUid, meetingInput) => {
     treasurerUid: meetingInput.treasurerUid || hostUid,
     type: meetingInput.type || 'Casual',
     status: 'open',
+    visibility: isSecretMeeting ? 'secret' : 'public',
+    inviteToken: isSecretMeeting
+      ? meetingInput.inviteToken || generateInviteToken('sec')
+      : '',
+    allowedUids: isSecretMeeting
+      ? Array.from(
+          new Set([hostUid, ...(meetingInput.allowedUids || [])].filter(Boolean))
+        )
+      : [],
+    scoreEnabled: isSecretMeeting ? Boolean(meetingInput.scoreEnabled) : true,
     applicants: [hostUid],
     confirmedParticipants: [],
     description: (meetingInput.description || '').trim(),
@@ -810,6 +826,98 @@ export const updateMeetingDetails = async (meetingId, patch) => {
       console.warn('Firestore write fallback (updateMeetingDetails):', err.code);
     }
   }
+};
+
+/**
+ * Joins a Healing78 secret meeting via invite token (adds uid to allowedUids).
+ */
+export const joinSecretMeetingByInvite = async (meetingId, uid, token) => {
+  if (!meetingId || !uid) {
+    throw new Error('모임 또는 사용자 정보가 올바르지 않습니다.');
+  }
+  const targetStr = String(meetingId);
+  const cleanToken = String(token || '').trim();
+  const { meetings } = getLocalState();
+
+  if (isFirebaseConfigured && db) {
+    const meetingRef = doc(db, 'meetings', targetStr);
+    const serverMeeting = await runTransaction(db, async (tx) => {
+      const snap = await tx.get(meetingRef);
+      if (!snap.exists()) {
+        throw new Error('모임을 찾을 수 없습니다.');
+      }
+      const data = snap.data();
+      if (data.visibility !== 'secret') {
+        return { ...data, id: data.id || snap.id };
+      }
+      if (!cleanToken || data.inviteToken !== cleanToken) {
+        throw new Error('유효하지 않거나 만료된 초대 링크입니다.');
+      }
+      const nextAllowed = Array.from(
+        new Set([...(Array.isArray(data.allowedUids) ? data.allowedUids : []), uid])
+      );
+      tx.update(meetingRef, { allowedUids: arrayUnion(uid) });
+      return { ...data, id: data.id || snap.id, allowedUids: nextAllowed };
+    });
+
+    const nextMeetings = meetings.some((m) => String(m.id) === targetStr)
+      ? meetings.map((m) =>
+          String(m.id) === targetStr ? { ...m, ...serverMeeting } : m
+        )
+      : [serverMeeting, ...meetings];
+    writeLocalJson(STORAGE_KEYS.meetings, nextMeetings);
+    notifyLocalListeners();
+    return serverMeeting;
+  }
+
+  const localTarget = meetings.find((m) => String(m.id) === targetStr);
+  if (!localTarget) {
+    throw new Error('모임을 찾을 수 없습니다.');
+  }
+  if (localTarget.visibility !== 'secret') {
+    return localTarget;
+  }
+  if (!cleanToken || localTarget.inviteToken !== cleanToken) {
+    throw new Error('유효하지 않거나 만료된 초대 링크입니다.');
+  }
+  const nextAllowed = Array.from(
+    new Set([...(Array.isArray(localTarget.allowedUids) ? localTarget.allowedUids : []), uid])
+  );
+  const updated = { ...localTarget, allowedUids: nextAllowed };
+  const nextMeetings = meetings.map((m) =>
+    String(m.id) === targetStr ? updated : m
+  );
+  writeLocalJson(STORAGE_KEYS.meetings, nextMeetings);
+  notifyLocalListeners();
+  return updated;
+};
+
+/**
+ * Regenerates inviteToken for a Healing78 secret meeting.
+ */
+export const regenerateSecretMeetingToken = async (meetingId) => {
+  if (!meetingId) return '';
+  const targetStr = String(meetingId);
+  const nextToken = generateInviteToken('sec');
+
+  if (isFirebaseConfigured && db) {
+    try {
+      await updateDoc(doc(db, 'meetings', targetStr), {
+        inviteToken: nextToken
+      });
+    } catch (err) {
+      console.warn('Firestore write failed (regenerateSecretMeetingToken):', err.code || err.message);
+      throw new Error('초대 링크 재발급에 실패했습니다. 네트워크 상태를 확인 후 다시 시도해 주세요.');
+    }
+  }
+
+  const { meetings } = getLocalState();
+  const nextMeetings = meetings.map((m) =>
+    String(m.id) === targetStr ? { ...m, inviteToken: nextToken } : m
+  );
+  writeLocalJson(STORAGE_KEYS.meetings, nextMeetings);
+  notifyLocalListeners();
+  return nextToken;
 };
 
 /**
@@ -1026,6 +1134,43 @@ export const settleMeetingWithScores = async (
   });
 
   const uniqueConfirmedUids = Array.from(new Set((confirmedUids || []).filter(Boolean)));
+  const numRounds = Math.max(1, (targetMeeting.rounds || []).length);
+  const endMetroStep = numRounds + 1;
+  const endedRounds = (targetMeeting.rounds || []).map((r) => ({
+    ...r,
+    status: 'ended'
+  }));
+
+  // Secret meetings with scoreEnabled === false only settle finances/status without touching member scores or scoreLogs
+  if (!isHealing78ScoredMeeting(targetMeeting)) {
+    const meetingUpdatePatch = {
+      status: 'settled',
+      metroStep: endMetroStep,
+      rounds: endedRounds,
+      confirmedParticipants: confirmedUids,
+      safeReturns: nextSafeReturns,
+      paymentStatuses: nextPaymentStatuses,
+      depositStatuses: nextDepositStatuses,
+      ...(resolvedLocation ? { location: resolvedLocation } : {})
+    };
+    const nextMeetingsUnscored = currentMeetings.map((m) =>
+      m.id === meetingId ? { ...m, ...meetingUpdatePatch } : m
+    );
+
+    if (isFirebaseConfigured && db) {
+      try {
+        await updateDoc(doc(db, 'meetings', meetingId), meetingUpdatePatch);
+      } catch (err) {
+        console.warn('Firestore write failed (settleMeetingWithScores-unscored):', err.code || err.message);
+        throw new Error('정산 결과 저장에 실패했습니다. 네트워크 상태를 확인 후 다시 시도해 주세요.');
+      }
+    }
+
+    writeLocalJson(STORAGE_KEYS.meetings, nextMeetingsUnscored);
+    notifyLocalListeners();
+    return;
+  }
+
   const isScoreEligible = isMeetingEligibleForBungScore(uniqueConfirmedUids.length);
 
   const updatedMembers = currentMembers.map((member) => {
@@ -1120,13 +1265,6 @@ export const settleMeetingWithScores = async (
     return !isSpecial && (mem.role === 'Rookie' || (mem.attendanceCount || 0) === 0);
   });
 
-  const numRounds = Math.max(1, (targetMeeting.rounds || []).length);
-  const endMetroStep = numRounds + 1;
-  const endedRounds = (targetMeeting.rounds || []).map((r) => ({
-    ...r,
-    status: 'ended'
-  }));
-
   const nextMeetings = currentMeetings.map((m) =>
     m.id === meetingId
       ? {
@@ -1196,6 +1334,27 @@ export const rollbackMeetingSettlement = async (
 ) => {
   const targetMeeting = currentMeetings.find((m) => m.id === meetingId);
   if (!targetMeeting || targetMeeting.status !== 'settled') return;
+
+  if (!isHealing78ScoredMeeting(targetMeeting)) {
+    const nextMeetings = currentMeetings.map((m) =>
+      m.id === meetingId ? { ...m, status: 'open' } : m
+    );
+
+    if (isFirebaseConfigured && db) {
+      try {
+        await updateDoc(doc(db, 'meetings', meetingId), {
+          status: 'open'
+        });
+      } catch (err) {
+        console.warn('Firestore write failed (rollbackMeetingSettlement-unscored):', err.code || err.message);
+        throw new Error('정산 롤백 저장에 실패했습니다. 네트워크 상태를 확인 후 다시 시도해 주세요.');
+      }
+    }
+
+    writeLocalJson(STORAGE_KEYS.meetings, nextMeetings);
+    notifyLocalListeners();
+    return;
+  }
 
   const { scoreLogs } = getLocalState();
   const confirmedUids = targetMeeting.confirmedParticipants || [];
@@ -2180,7 +2339,9 @@ export const validateAndAuditBungScores = ({
     inputAliases !== undefined
       ? inputAliases
       : getLocalState().communityConfig?.regionAliases || {};
-  const settledMeetings = meetings.filter((m) => m.status === 'settled');
+  const settledMeetings = meetings.filter(
+    (m) => m.status === 'settled' && isHealing78ScoredMeeting(m)
+  );
 
   // 1. 원천 데이터 이상치(Anomaly) 검출
   const unrecognizedRegionMeetings = [];
@@ -2457,7 +2618,9 @@ export const recalculateSingleMemberScore = async (targetUid) => {
   const targetMember = members.find((m) => m.uid === targetUid);
   if (!targetMember) throw new Error('회원을 찾을 수 없습니다.');
 
-  const settledMeetings = meetings.filter((m) => m.status === 'settled');
+  const settledMeetings = meetings.filter(
+    (m) => m.status === 'settled' && isHealing78ScoredMeeting(m)
+  );
   let baseScore = 0;
   let expeditionScore = 0;
   let attendanceCount = 0;
@@ -2609,6 +2772,14 @@ export const resettleMeetingRegion = async (meetingId, newRegionName) => {
 
   const cleanRegion = String(newRegionName || '').trim();
   if (!cleanRegion) throw new Error('변경할 권역을 선택해 주세요.');
+
+  if (!isHealing78ScoredMeeting(targetMeeting)) {
+    const updatedMeeting = await updateMeetingRegionOnly(meetingId, cleanRegion);
+    return {
+      meeting: updatedMeeting,
+      affectedCount: 0
+    };
+  }
 
   // 1. 참석자 목록 추출
   const uniqueUids = getMeetingConfirmedUids(targetMeeting);
