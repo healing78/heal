@@ -1,0 +1,119 @@
+# Community Feed and Albums Specification
+
+## Overview
+Heal 플랫폼의 **커뮤니티 트위터 피드(`posts/{postId}`)**와 **3대 원천 통합 전용 앨범 탭(`/albums`, `/s/:spaceId/albums`)**의 기능 및 데이터 규격을 정의합니다.
+
+두 기능은 Healing78 커뮤니티와 각 사적 공간(`/s/:spaceId`)의 공간 경계를 엄격히 준수하면서도, 기존 벙대기실 앨범 접근 제어(`canViewMeetingAlbum`), 랜덤박스 잠금(`RandomBoxQuestRegistry`), 구글 드라이브 브릿지(`googleDriveBridge.js`), 이미지 압축(`mediaCompressor.js`), 그리고 3종 테마 및 한국 문화 이름 빨간색 금지 규정을 완벽히 계승합니다.
+
+## Business Rules & Logic
+
+### 1. Community Twitter Feed (`posts/{postId}`)
+- **노출 위치 및 스코프 격리:**
+  - Healing78 정회원은 메인 홈(`/`) 피드에서 `scope === 'healing78'` 게시글(및 통합 허브 조건에 따른 공간 게시글)을 열람하며, 사적 공간 홈(`/s/:spaceId`)에서는 해당 공간(`scope === 'space'`, `spaceId`) 게시글만 독립적으로 열람합니다.
+  - 공간 설정(`space.settings.allowMemberPost === false`)인 경우 해당 공간에서는 관리자(`ownerUid`, `adminUids`)만 글을 작성할 수 있습니다.
+- **게시글 작성기 (Composer) 규격:**
+  - **본문 길이:** 최대 **500자** (실시간 글자수 카운터 표시; 텍스트와 사진·모임 첨부가 모두 비어있으면 게시 불가).
+  - **사진 첨부 (최대 4장):**
+    - `src/utils/mediaCompressor.js`의 `compressImage(file, 960, 0.72)` 규격으로 리사이징(장변 최대 `960px`, 품질 `0.72`) 및 정사각 썸네일(`360px`) 생성.
+    - **850KB 페이로드 가드:** Firestore 단일 문서 1MB 제한 초과를 방지하기 위해 전체 게시물 직렬화 크기(Base64 포함)가 **850KB**를 넘지 않도록 사전 검사하고 초과 시 업로드를 제한합니다.
+    - 구글 드라이브 GAS 브릿지 URL(`getGoogleDriveBridgeUrl`)이 설정된 경우 `uploadMediaToGoogleDrive`로 원본/고화질 미디어를 드라이브에 저장하고 반환 URL을 `driveUrl`에 함께 보관합니다.
+  - **해시태그 (`#hashtag`) 자동 추출 및 필터:**
+    - 본문 내 `#태그` 패턴(한글·영문·숫자·밑줄)을 정규식으로 자동 추출해 `hashtags: string[]`에 중복 없이 저장합니다.
+    - 피드 내 `#태그` 칩 클릭 시 해당 해시태그가 포함된 게시글만 즉시 필터링해 표시하고 상단에 `[#태그 ✕]` 필터 해제 칩을 노출합니다.
+  - **모임 첨부 카드 (`attachedMeeting`):**
+    - 작성자가 접근 권한을 가진 모임(Healing78 모임 또는 동일 공간 내 모임) 중 1건을 첨부할 수 있으며, 피드 카드 내 첨부 카드를 탭하면 해당 모임 상세 또는 벙대기실로 즉시 이동합니다.
+- **동일 공간 전용 리포스트 및 인용 리포스트 (`canRepostAcrossSpaces`):**
+  - 게시글 공유 확산을 지원하되, 폐쇄형 커뮤니티 및 사적 공간의 글이 타 공간으로 무단 유출되는 것을 방지하기 위해 **동일 스코프·동일 공간 내에서만 리포스트 및 인용 리포스트(Quote Repost)를 허용**합니다.
+  - `canRepostAcrossSpaces(sourcePost, targetScope, targetSpaceId)` 검증 규칙:
+    - `sourcePost.scope === targetScope`이고 `(sourcePost.spaceId || null) === (targetSpaceId || null)`일 때만 `true` 반환.
+    - 교차 공간(예: `healing78` ↔ `space`, `space A` ↔ `space B`) 리포스트 시도는 UI 버튼 숨김 및 서비스/규칙 레벨에서 차단합니다.
+  - 인용 리포스트는 원글 요약 카드(`repostOf`)와 함께 최대 500자의 인용 코멘트 및 해시태그를 작성할 수 있습니다.
+- **답글 스레드 (Replies):**
+  - 최상위 게시글 하단에서 답글 목록(`replyToPostId === post.id`)을 펼치고 작성할 수 있습니다.
+  - 답글은 최대 **500자** 텍스트와 **최대 1장의 사진**(동일 `960px/0.72` 압축 및 850KB 가드 적용)을 첨부할 수 있습니다.
+- **핀 고정 (`Pin / Unpin`) 및 삭제:**
+  - 공간 관리자(Healing78 `Leader`/`Deputy`, 사적 공간 `ownerUid`/`adminUids`)는 공지성·인기 게시글을 타임라인 최상단에 고정(`isPinned: true`)하거나 고정 해제할 수 있습니다.
+  - 작성자 본인 또는 공간 관리자는 `useArmedAction` **2단계 안전 탭**(`삭제` → 3초 내 `삭제 확인`)을 통해 확인창(`window.confirm`) 없이 게시글 및 답글을 삭제합니다.
+- **공감 및 무한 스크롤:**
+  - 하트 좋아요(`likes`) 토글 지원, `IntersectionObserver` 하단 센티넬 기반 점진적 무한 스크롤(초기 20건, +20건씩 확장).
+
+### 2. Dedicated Album Tab (`/albums`, `/s/:spaceId/albums`)
+- **서브 탭 구성 (3개 탭):**
+  1. **`전체 사진`:** 접근 가능한 모든 미디어를 최신순 그리드로 통합 표시.
+  2. **`모임별`:** 모임 단위로 그룹핑된 앨범 폴더 카드 목록(모임명, 날짜, 사진 수, 잠금 상태 배지). 카드 클릭 시 해당 모임 사진 목록 또는 랜덤박스 잠금 해제 패널 표시.
+  3. **`내 사진`:** 로그인 사용자가 직접 업로드했거나(`uploaderUid` / `authorUid`), 본인이 참석·공감한 모임에 속한 사진만 선별 표시.
+- **3대 원천 통합 집계 (`aggregateAlbumMedia`):**
+  전용 앨범 탭은 별도 이중 업로드 없이 아래 3가지 원천 미디어를 단일 통합 뷰로 수집·정렬합니다:
+  1. **모임 벙대기실 앨범:** `meetings[].album` (Healing78) 및 `privateMeetings[].album` (사적 공간/독립 모임)
+  2. **커뮤니티 트위터 피드 사진:** `posts[].media` (최상위 게시글 및 답글에 첨부된 사진)
+  3. **전용 앨범 직접 업로드:** `communityAlbums/{mediaId}` 컬렉션에 직접 올린 사진·영상
+- **접근 제어 및 랜덤박스 잠금 보존 (`canViewMeetingAlbum`):**
+  - 기존 모임 앨범 보안 규칙(`src/services/randomBoxRegistry.js`의 `canViewMeetingAlbum(user, meeting)`)을 100% 그대로 준수합니다.
+  - 미참석자이면서 `unlockedAlbums`에 해제되지 않은 모임 사진은 **`전체 사진` 및 `내 사진` 그리드에서 완전히 제외**되며, `모임별` 탭에서도 사진 썸네일을 노출하지 않고 **`🔒 랜덤박스 잠금`** 카드만 표시해 기존 랜덤박스 퀘스트(성실 힐러 박스, 벙주와의 인연 박스, 벙주 시크릿 퀴즈 박스)를 풀어야 열람할 수 있도록 보호합니다.
+  - Healing78 `visibility === 'secret'` 모임 및 타 사적 공간 모임 역시 접근 권한이 없는 사용자에게는 집계 대상에서 제외됩니다.
+- **직접 업로드 (`communityAlbums/{mediaId}`):**
+  - 모임에 속하지 않은 일상·풍경 사진도 전용 앨범 탭 상단 `[+ 사진 올리기]`를 통해 현재 문맥(`healing78` 또는 `spaceId`)의 `communityAlbums`에 직접 등록할 수 있습니다 (`960px/0.72` 압축 + 850KB 가드 + GAS 구글 드라이브 브릿지 연동).
+- **풀스크린 라이트박스 (Fullscreen Lightbox):**
+  - 그리드에서 사진 클릭 시 전체 화면 라이트박스를 엽니다:
+    - **이전 / 다음 탐색 (`Prev / Next`):** 좌우 화살표 버튼 및 터치/키보드(`ArrowLeft`, `ArrowRight`, `Escape`) 탐색.
+    - **좋아요 (`Like`):** 원천(모임 앨범 항목 / 피드 글 / 직접 업로드 미디어)의 `likes` 배열에 즉시 토글.
+    - **캡션 및 메타 정보:** 캡션, 출처(모임명/게시글/직접 업로드), 업로더 이름(반드시 `var(--color-text)` 사용, 빨간색 금지), 업로드 일시 표시.
+    - **원천 바로가기 (`Jump to Source`):** 해당 사진이 속한 모임 벙대기실 앨범 탭(`/meetings/:id/lounge`, `/s/:spaceId/meetings/:id/lounge`, `/p/:id/lounge`) 또는 원 트위터 게시글 위치로 즉시 이동.
+    - **다운로드 (`Drive Download`):** `driveDownloadUrl` 또는 `driveViewUrl`이 있으면 구글 드라이브 원본 다운로드/열기, 없으면 압축 DataURL 파일 다운로드 실행.
+    - **2단계 삭제 (`2-Tap Delete`):** 업로더 본인 또는 공간 관리자에게만 노출되며 `useArmedAction` 2단계 탭으로 안전하게 삭제.
+- **무한 스크롤:** 그리드 렌더링 시 `IntersectionObserver` 센티넬을 통해 초기 24~30장만 마운트하고 스크롤 시 +24장씩 점진 확장합니다.
+
+## Data Schema & API
+
+### Firestore Schemas (`posts`, `communityAlbums`)
+- `posts/{postId}` 및 `communityAlbums/{mediaId}` 전체 필드 구조는 `docs/specs/features/firebase-integration.md`를 참조합니다.
+- **유니파이드 앨범 뷰 모델 (`UnifiedAlbumItem`):**
+  ```javascript
+  {
+    uid: "source_key_unique",
+    sourceType: "meeting_album" | "post_media" | "direct_album",
+    sourceId: "26110701",        // meetingId | postId | mediaId
+    mediaId: "m_1",
+    scope: "healing78" | "space" | "standalone",
+    spaceId: null,
+    meetingId: "26110701",       // sourceType === 'meeting_album'일 때 존재
+    meetingTitle: "수원 번개",
+    uploaderUid: "kakao:1001",
+    uploaderName: "카일",
+    caption: "2차 단체샷",
+    dataUrl: "...",
+    thumbUrl: "...",
+    driveViewUrl: "",
+    driveDownloadUrl: "",
+    likes: ["kakao:1002"],
+    createdAt: "2026-12-09T..."
+  }
+  ```
+
+### Service & Utility API (`src/services/feedAlbumService.js`)
+- `extractHashtags(content)`: `#태그` 문자열 추출·정규화 순수 함수.
+- `canRepostAcrossSpaces(sourcePost, targetScope, targetSpaceId)`: 동일 공간 리포스트 가능 여부 판별 순수 함수.
+- `checkPayloadSizeGuard(docPayload, maxBytes = 850 * 1024)`: JSON 직렬화 바이트 크기 검사.
+- `createPost({ scope, spaceId, author, content, mediaFiles, attachedMeeting, replyToPostId, repostOf, isQuote })`
+- `togglePostLike(postId, uid)` / `pinPost(postId, adminUid, pinned)` / `deletePost(postId, actorUid)`
+- `uploadDirectAlbumMedia({ scope, spaceId, uploader, file, caption, communityConfig })`
+- `toggleUnifiedAlbumLike(item, uid)` / `deleteUnifiedAlbumItem(item)`
+- `aggregateAlbumMedia({ currentUser, isAdmin, meetings, privateMeetings, posts, directAlbums, scope, spaceId })`: 3대 원천 미디어 통합 및 `canViewMeetingAlbum` 권한 필터링 순수 함수.
+
+## Edge Cases & Validation
+- **850KB 페이로드 초과 방지:** 다중 사진(4장)을 첨부했을 때 압축 후에도 직렬화 크기가 850KB를 넘으면 품질/해상도 2차 압축 또는 업로드 차단 인라인 경고를 표시해 Firestore 쓰기 실패를 사전에 방지합니다.
+- **교차 공간 리포스트 차단:** URL 조작이나 상태 꼬임으로 타 공간 `postId`를 인용·리포스트 호출해도 `canRepostAcrossSpaces`가 `false`를 반환해 저장을 거부합니다.
+- **랜덤박스 잠금 우회 차단:** `전체 사진` 탭과 `내 사진` 탭에서도 모임 사진 집계 전 반드시 `canViewMeetingAlbum(currentUser, meeting)`을 호출해 미해제 사진이 그리드나 라이트박스에 절대 섞이지 않도록 합니다.
+- **No-Red-Name & No-Pill-Radius & No-Native-Dialog 준수:** 모든 작성자·업로더 이름은 `var(--color-text)`를 유지하고, 해시태그·필터 칩 반경은 `var(--radius-pill)`을 사용하며, 삭제·오류 피드백에 `window.alert`/`window.confirm`을 사용하지 않습니다.
+- **삭제된 원천 게시글 처리:** 인용/리포스트된 원글이 삭제된 경우에도 자식 글이 크래시되지 않고 `[삭제된 게시글입니다]` 플레이스홀더를 표시합니다.
+
+## Test Scenarios
+1. **트위터 게시글 작성 · 압축 · 해시태그 필터 검증:**
+   - 500자 초과 입력이 차단되고, 사진 4장 첨부 시 `960px/0.72` 압축 및 850KB 이하 검증이 동작하며, 본문 `#수원벙` 입력 후 게시 시 타임라인에서 `#수원벙` 칩 클릭으로 필터링되는지 확인.
+2. **동일 공간 리포스트 허용 & 교차 공간 리포스트 차단 검증:**
+   - `space A` 게시글을 `space A` 내에서 리포스트/인용 리포스트할 때는 정상 동작하고, `space B` 또는 `healing78`로 교차 리포스트 시 `canRepostAcrossSpaces`가 차단하는지 확인.
+3. **답글 사진 첨부(1장 제한) & 관리자 핀 고정 · 2단계 삭제 검증:**
+   - 답글 작성 시 사진이 최대 1장으로 제한되고, 공간 관리자가 게시글을 핀 고정 시 최상단에 고정되며, `삭제` → `삭제 확인` 2단계 탭으로 `window.confirm` 없이 삭제되는지 확인.
+4. **전용 앨범 3대 원천 통합 & 랜덤박스 잠금 보존 검증:**
+   - `/albums` 진입 시 모임 앨범 + 피드 사진 + 직접 업로드 사진이 시간순으로 통합 노출되는지 확인.
+   - 미참석 모임 중 랜덤박스가 잠긴 모임의 사진은 `전체 사진`에서 숨겨지고 `모임별`에서 잠금 카드로 표시되며, 퀴즈 해제 후 즉시 라이트박스로 열람·다운로드·원천 이동이 가능한지 확인.

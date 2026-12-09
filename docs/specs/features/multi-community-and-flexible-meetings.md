@@ -1,156 +1,175 @@
-# Multi-Community, Sub-Groups & Flexible Meetings Specification (멀티 커뮤니티 및 유연한 모임 확장 명세서)
+# Multi-Community, Private Spaces & Flexible Meetings Specification
 
-## 1. 개요 및 설계 배경 (Background & Vision)
+## Overview
+본 문서는 Healing78 단일 커뮤니티 관리 시스템으로 출발한 Heal 플랫폼을 확장하여, **물리적 컬렉션 격리 기반의 복수 사적 공간(Private Spaces)**, **커뮤니티 소속 없는 일회성 독립 번개(Standalone Meetings)**, **Healing78 내 비밀벙(Secret Meetings)**, 그리고 **승인 대기 없는 1단계 외부 카카오 온보딩(Zero-Friction Onboarding)**까지 아우르는 확정 아키텍처를 정의합니다.
 
-본 문서는 Healing78 커뮤니티 단일 목적 시스템으로 출발한 Heal 플랫폼을 확장하여, **복수 커뮤니티 지원(Multi-Tenancy)**, **커뮤니티 내 소규모 크루/모임(Sub-Groups)**, **독립 일회성 번개(Standalone Meetings)**, **비밀벙(Secret Meetings)**, 그리고 **정회원 외 지인 초대(Guest/Plus-One)**까지 포괄하는 범용 모임 관리 플랫폼으로 진화시키기 위한 아키텍처 기술 명세서입니다.
+핵심 원칙은 **기존 Healing78 원천 데이터(`members` 281명, `meetings` 856건, `scoreLogs`, `settings/community`)를 이관(Migration) 없이 100% 원형 보존**하면서, 신규 확장 엔티티(`users`, `spaces`, `privateMeetings`)를 물리적으로 분리하고 Healing78 지연 구독(`checkIsHealing78Member`)을 적용해 외부 사용자가 Healing78의 대용량 데이터를 다운로드하지 않도록 격리하는 것입니다.
 
-기존 Healing78의 856개 모임 및 281명 회원 히스토리를 100% 온전히 보존하면서, 향후 필요 시 단계적으로 구현할 수 있는 점진적 확장 모델을 정의합니다.
+## Business Rules & Logic
 
----
+### 1. Physical Collection Isolation vs Legacy Healing78 Preservation
+* **물리적 컬렉션 분리 원칙:**
+  - 사적 공간(`spaces`) 및 사적/독립 모임(`privateMeetings`)을 기존 Healing78 `meetings` 컬렉션에 혼합 저장하지 않습니다.
+  - Healing78의 `members`, `meetings`, `scoreLogs`, `settings/community` 컬렉션은 **무이관 보존**되며, 기존 Healing78 규칙(한글 1~3자 유일 실명, 7대 권역 원정 점수, `YYMMDD01` 채번, 벙대기실·정산)은 기존 그대로 동작합니다.
+* **Healing78 `meetings` 컬렉션의 최소 하위 호환 확장:**
+  - 기존 Healing78 `meetings` 문서는 변경하지 않으며, Healing78 정회원이 새로 개설하는 **비밀벙(Secret Meeting)**에 한해서만 다음 선택적(Optional) 하위 호환 필드를 추가합니다:
+    - `visibility?: 'public' | 'secret'` (미지정 시 기존 모든 856건 모임은 `'public'`으로 간주)
+    - `inviteToken?: string` (비밀벙 초대 링크 검증 토큰)
+    - `allowedUids?: string[]` (초대 링크로 입장했거나 지정된 열람 허용 UID 목록)
+    - `scoreEnabled?: boolean` (비밀벙 개설 시 기본 `false`로 설정하여 비공개 친목 벙의 랭킹/점수 합산 여부를 제어; 미지정 기존 모임은 기존 공식/자율 규칙 유지)
+* **Healing78 비밀벙 가시성 및 접근 규칙:**
+  - `visibility === 'secret'`인 Healing78 모임은 전체 일정 목록 및 통합 피드에서 일반 미초대 회원에게 노출되지 않습니다.
+  - `hostUid`, `treasurerUid`, `applicants`, `confirmedParticipants`, `allowedUids` 포함자, 운영진(`Leader`/`Deputy`), 또는 유효한 `?invite=<inviteToken>` 파라미터를 보유한 진입자에게만 상세 화면과 참석 버튼이 열립니다. (링크 진입 시 `allowedUids`에 자동 등록 가능).
 
-## 2. 계층형 모듈러 아키텍처 (Hierarchical Multi-Space Model)
+### 2. Zero-Friction External Kakao Onboarding & Pending Applicant Access
+* **1단계 외부 카카오 온보딩 (Zero-Friction Flow):**
+  - Healing78 커뮤니티 정회원이 아닌 외부 사용자(사적 공간 초대 수락자, 일회성 번개 참여자, 신규 개설자)가 카카오 로그인 시 `PendingApprovalPage`나 지역/결혼여부/성별/한글 1~3자 입력을 강제하지 않습니다.
+  - **진입 절차:** `[카카오 로그인]` → `users/{uid}` 미존재 시 **1단계 자유 닉네임(`displayName`, 1~20자, 한글/영문/숫자/특수문자 자유 입력, 동명이인 허용)** 입력(기본값은 카카오톡 프로필 닉네임) → 즉시 저장 후 목적지 경로(초대된 `/s/:spaceId`, `/p/:id`, `/games/:roomId` 또는 `/my` 허브)로 **즉시 입장**합니다.
+* **Healing78 가입 신청자 및 승인 대기자(`approvalStatus === 'pending'`) 예외 허용:**
+  - Healing78 정회원 가입 신청을 제출해 `members/{uid}.approvalStatus === 'pending'` 상태인 사용자라도, 플랫폼 전체가 차단되지 않고 **본인의 `/my` 허브, 자신이 개설하거나 초대받은 사적 공간(`/s/:spaceId`, `/s/:spaceId/join?invite=...`), 일회성 모임(`/p/:id`), 공유 게임방(`/games/:roomId`)을 자유롭게 열람하고 활동**할 수 있습니다.
+  - 단, Healing78 전용 경로(`/`, `/meetings`, `/friends`, `/ranking`, `/albums`의 힐링78 범위, `/admin`, `/master`)에 대해서는 기존 Healing78 승인 게이트웨이(`PendingApprovalPage`)가 유지됩니다.
+  - 외부 온보딩만 완료한 사용자가 추후 Healing78 정회원 가입을 원할 때는 Healing78 전용 가입 경로(`/login?target=healing78` 또는 공간 전환기 내 Healing78 가입 신청)를 통해 기존 Healing78 온보딩 폼을 별도로 제출할 수 있습니다.
 
-단일 네임스페이스(`members`, `meetings`) 구조를 **"전역 사용자(User) ➡️ 공간/커뮤니티(Space) ➡️ 소그룹(SubGroup) ➡️ 모임(Meeting)"**으로 추상화합니다.
+### 3. Healing78 Lazy Subscription (`checkIsHealing78Member`)
+* **도입 목적:** 외부 사용자나 사적 공간 전용 회원이 접속할 때마다 Healing78의 856개 모임과 281명 회원 전체를 구독하면 불필요한 Firestore Read 비용과 초기 로딩 지연이 발생합니다.
+* **단건 조회 판별 (`checkIsHealing78Member(uid)`):**
+  1. 카카오 인증 또는 로컬 세션 복원 시 먼저 전역 `users/{uid}` 문서 및 본인이 속한 `spaces` (`memberUids array-contains uid`), `privateMeetings`만 경량 조회합니다.
+  2. Healing78 멤버십 여부는 `users/{uid}.isHealing78Member` 캐시 또는 `members/{uid}` **단건 `getDoc`**(및 필요 시 `subUids array-contains uid` 단건 쿼리)을 통해 확인합니다.
+  3. Healing78 정회원(또는 `pending` 신청자, 혹은 유효한 Healing78 초대 링크 접근)으로 확인된 경우에만 `members`, `meetings`, `scoreLogs`, `settings/community` 실시간 리스너를 **지연 구독(Lazy Subscription)**합니다.
+  4. 일반 외부 사용자에게는 Healing78 컬렉션 리스너를 일절 연결하지 않습니다.
 
-```mermaid
-flowchart TD
-    User["전역 사용자 (Kakao Auth UID)"] --> P1["Space: Healing78\n(점수 361점, 🥇 금 뱃지, 영등포)"]
-    User --> P2["Space: 힐링골프클럽 (소모임)\n(핸디캡 18, 월례회 기록)"]
-    User --> P3["Space: null (독립 일회성 모임)\n(임시 닉네임 참여)"]
+### 4. Private Spaces (`/s/:spaceId`) & Standalone Meetings (`/p/:id`)
+* **사적 공간 (`spaces/{spaceId}`):**
+  - 누구든지 `[+ 새 공간]`으로 동창회·회사팀·러닝크루·취미모임 등의 독립 공간을 생성할 수 있으며, 생성자가 자동으로 `ownerUid` 및 `adminUids`가 됩니다.
+  - 각 공간은 **독립된 공간 전용 홈(`/s/:spaceId`)**을 가지며, 자체 탭(`[홈 | 일정 | 앨범 | 게임 | 친구 | 설정]`)과 공간명 브랜딩으로 동작합니다(Healing78 로고 및 `.rose-only` 장식 완전 비표시).
+  - 공간 초대 링크(`/s/:spaceId/join?invite=<inviteToken>`)를 통해 가입을 수락하면 `memberUids`에 추가되며, 공간 관리자(`ownerUid`, `adminUids`)는 `/s/:spaceId/settings`에서 초대 토큰 재발급, 멤버 내보내기, 관리자 임명, 공간명/설명 수정을 관리합니다.
+  - 공간 내 모임은 `privateMeetings` 컬렉션(`scope: 'space'`, `spaceId`)에 저장되며, 기존 벙대기실 5탭(대화·장소·정산·귀가·앨범)과 동일한 기능을 공간 멤버 대상으로 제공합니다.
+* **일회성 독립 번개 (`privateMeetings/{meetingId}`, `scope: 'standalone'`):**
+  - 별도 공간 생성이나 커뮤니티 가입 없이 `[+ 일회성 모임]`으로 즉시 생성할 수 있습니다 (`spaceId: null`, `scope: 'standalone'`).
+  - 생성 즉시 초대 링크(`/p/:id?invite=<inviteToken>`)가 발급되며, 링크로 진입한 지인들은 카카오 1초 로그인 + 자유 닉네임(1~20자)만으로 바로 참석·1/N 차수별 정산·선입금·안심귀가·게임방 연동을 이용할 수 있습니다.
+  - 독립 번개 및 사적 공간 모임에서도 게스트(+1 지인) 추가 및 차수별 정산 분배가 동일하게 지원됩니다.
 
-    P1 --> M1["공식 정기벙 (전체 공개, 점수/랭킹 합산)"]
-    P1 --> M2["비밀벙 (초대자 전용, 비공개)"]
-    P2 --> M3["골프 라운딩 벙 (소그룹 전용)"]
-    P3 --> M4["주말 동창 번개 (단순 정산 및 출석)"]
+### 5. Dedicated URL Routing Matrix
+신규 확장 플랫폼은 아래 URL 경로 체계를 지원합니다 (`src/core/routeMeta.js`).
+
+| 경로 패턴 | 대상 문맥 | 설명 |
+| :--- | :--- | :--- |
+| `/my` | 통합/외부 허브 | 내 참여 공간, 내 사적/일회성 모임 목록 허브 |
+| `/s/:spaceId` | 사적 공간 | 개별 사적 공간 전용 홈 (공간 공지, 대기실, 예정 일정, 공간 피드) |
+| `/s/:spaceId/join?invite=...` | 사적 공간 | 초대 토큰 검증 후 공간 즉시 가입 진입 |
+| `/s/:spaceId/meetings/:id` | 사적 공간 | 사적 공간 소속 모임 상세 화면 |
+| `/s/:spaceId/meetings/:id/lounge` | 사적 공간 | 사적 공간 소속 모임 벙대기실(5탭) |
+| `/s/:spaceId/albums` | 사적 공간 | 해당 공간 전용 통합 앨범 탭 |
+| `/s/:spaceId/games` | 사적 공간 | 해당 공간 전용 게임 로비 및 공간 게임 랭킹 |
+| `/s/:spaceId/friends` | 사적 공간 | 해당 공간 참여 멤버 목록 |
+| `/s/:spaceId/settings` | 사적 공간 | 공간 관리자 설정 및 초대 토큰 관리 |
+| `/p/:id?invite=...` | 독립/사적 모임 | 일회성 독립 번개(또는 사적 모임) 직접 상세 진입 |
+| `/p/:id/lounge?invite=...` | 독립/사적 모임 | 일회성 독립 번개 벙대기실 직접 진입 |
+| `/meetings/:id?invite=...` | Healing78 | Healing78 공식/자율/비밀벙(`invite` 토큰 검증) 상세 진입 |
+| `/albums` | 통합/Healing78 | Healing78 또는 외부 허브 전용 통합 앨범 탭 |
+| `/games/:roomId` | 공용 게임방 | 실시간 공유 게임 로비 및 플레이 화면 |
+
+## Data Schema & API
+
+### Summary of Core Entities (`users`, `spaces`, `privateMeetings`, `meetings` Patch)
+전체 7개 신규 컬렉션 및 보안 규칙 상세 스키마는 `docs/specs/features/firebase-integration.md`에 정의합니다.
+
+```javascript
+// 1. users/{uid} - 전역 카카오 사용자
+{
+  uid: "kakao:5166442426",
+  displayName: "카일",          // 1~20자 자유 닉네임 (외부 온보딩 단일 필수값)
+  photoUrl: "",
+  joinedSpaceIds: ["spc_golf01"],
+  isHealing78Member: true,     // Lazy Subscription 캐시 힌트
+  createdAt: "2026-12-09T04:00:00Z",
+  updatedAt: "2026-12-09T04:00:00Z"
+}
+
+// 2. spaces/{spaceId} - 사적 커뮤니티/크루
+{
+  id: "spc_golf01",
+  name: "주말 라운딩 크루",
+  description: "월 1회 정기 라운딩 및 친목 모임",
+  inviteToken: "inv_9a8b7c6d",
+  ownerUid: "kakao:5166442426",
+  adminUids: ["kakao:5166442426"],
+  memberUids: ["kakao:5166442426", "kakao:9001"],
+  memberProfiles: {
+    "kakao:5166442426": { displayName: "카일", role: "owner", joinedAt: "..." }
+  },
+  settings: {
+    allowMemberPost: true,
+    allowMemberMeeting: true,
+    scoreEnabled: false
+  },
+  createdAt: "...",
+  updatedAt: "..."
+}
+
+// 3. privateMeetings/{meetingId} - 사적 공간 모임 & 일회성 독립 번개
+{
+  id: "pm_261209_a1b2",
+  scope: "standalone",         // 'space' | 'standalone'
+  spaceId: null,               // scope === 'space'일 때만 spaces/{spaceId} 지정
+  title: "금요일 판교 급번개",
+  dateOnly: "2026-12-11",
+  startTime: "19:30",
+  location: "서울·경기",
+  placeDetail: "판교역 1번 출구",
+  hostUid: "kakao:9001",
+  treasurerUid: "kakao:9001",
+  inviteToken: "pmt_4f3e2d",
+  allowedUids: ["kakao:9001"],
+  applicants: ["kakao:9001"],
+  confirmedParticipants: [],
+  guests: [],                  // 정산 포함 게스트 목록
+  rounds: [],                  // 다차수 정산 (1차, 2차...)
+  sponsorships: [],
+  manualAmounts: {},
+  paymentStatuses: {},
+  advanceDepositAmount: 0,
+  advanceDepositStatuses: {},
+  safeReturns: {},
+  settlementNotes: {},
+  loungeVisitors: [],
+  loungeStatus: null,
+  loungeChat: [],
+  album: [],
+  status: "open",              // 'open' | 'settled'
+  createdAt: "...",
+  updatedAt: "..."
+}
+
+// 4. meetings/{meetingId} (Healing78 기존 컬렉션 - 비밀벙 생성 시에만 선택 필드 추가)
+{
+  visibility: "secret",        // 'public' | 'secret' (미지정 기존 문서는 'public')
+  inviteToken: "sec_x9y8z7",
+  allowedUids: ["kakao:5166442426"],
+  scoreEnabled: false          // 비밀벙은 기본 점수 미반영(false)
+}
 ```
 
-### 핵심 엔티티 계층
-1. **User (전역 사용자)**: 카카오 OAuth 인증 기반의 단일 사용자 (`kakao:51xxxx`). 전화번호, 본명, 대표 프로필 사진을 보유.
-2. **Space (공간 / 커뮤니티)**: 독립된 회원 명부, 역할 체계, 뱃지/점수 규칙을 가진 최상위 그룹.
-   - 기본값: `healing78`
-3. **SubGroup (소그룹 / 크루)**: 커뮤니티 내의 관심사별 소모임 (골프회, 러닝크루, 지역별 소모임 등).
-4. **Meeting (모임 / 벙)**: 특정 Space에 소속되거나, 소속 없이 독립(Standalone)으로 개설되는 단위 행사.
+### Key Service Interfaces (`src/services/spaceService.js`, `src/services/communityService.js`)
+- `checkIsHealing78Member(uid)`: `members/{uid}` 단건 `getDoc` 및 서브폰 여부를 검사해 Healing78 지연 구독 개시 여부를 반환.
+- `registerExternalUser(uid, displayName, photoUrl)`: 승인 게이트 없이 `users/{uid}`를 즉시 생성/갱신.
+- `createSpace(ownerUser, input)` / `joinSpaceByInvite(spaceId, inviteToken, user)` / `regenerateSpaceInvite(spaceId)` / `updateSpaceSettings(spaceId, patch)`.
+- `createPrivateMeeting(hostUser, input)` / `joinPrivateMeetingByInvite(meetingId, inviteToken, user)`: `space` 및 `standalone` 모임 생성·초대 입장·정산 처리.
 
----
+## Edge Cases & Validation
+- **외부 사용자 Healing78 데이터 격리 검증:** `isHealing78Member === false`인 사용자가 `/my`, `/s/:spaceId`, `/p/:id`, `/games/:roomId`만 이용할 때 Healing78 `members` 및 `meetings` 컬렉션에 대한 Firestore 구독이 0회 발생해야 합니다.
+- **잘못되거나 만료된 초대 토큰 처리:** `/s/:spaceId/join?invite=invalid` 또는 `/p/:id?invite=invalid` 접속 시 자동 가입을 차단하고, 유효한 초대 링크 확인 안내 및 `/my` 복귀 버튼만 인라인으로 표시합니다(`window.alert` 사용 금지).
+- **`displayName` 길이 제한:** 외부 온보딩 닉네임은 공백 제거 후 최소 1자 ~ 최대 20자 이내여야 하며, 20자를 초과하면 저장을 차단합니다.
+- **교차 스코프 ID 충돌 방지:** Healing78 모임 ID(`YYMMDD01`)와 사적/독립 모임 ID(`pm_...`)는 컬렉션과 라우트 프리픽스(`/meetings/...` vs `/p/...`, `/s/:spaceId/meetings/...`)가 모두 분리되어 충돌이 발생하지 않습니다.
+- **비밀벙 무단 조회 차단:** Healing78 `visibility === 'secret'` 모임은 `applicants`, `allowedUids`, `hostUid`, `treasurerUid`, 운영진 외에는 목록·홈·검색·통계에서 필터링되며, `scoreEnabled === false`일 때 마감 시 `members.totalScore`와 `attendanceCount`가 증가하지 않습니다.
 
-## 3. 5대 핵심 도메인 상세 명세
-
-### 3.1 멀티 커뮤니티 (Multi-Tenancy) & 플러그인 룰 엔진
-* **목적**: 힐링78 외에 다른 동호회, 동문회, 회사 프로젝트 등 독립된 커뮤니티를 병렬 운영.
-* **설계 원칙**:
-  - **전역 계정과 커뮤니티별 프로필 분리**: 사용자는 1개의 카카오 로그인으로 여러 커뮤니티에 참여하며, 각 커뮤니티마다 독립된 닉네임, 등급, 점수를 가집니다.
-  - **룰 엔진 플러그인화**:
-    - 힐링78 고유 규칙(78점 유니콘, 도별 원정 가산점, 규격 닉네임 생성기)을 Core에서 분리하여 `CommunityConfig`의 모듈형 옵션으로 전환.
-    - 새로운 커뮤니티 생성 시 `scoreSystemEnabled: false`(단순 출석형) 또는 `customBadgeTiers: [...]`(자체 뱃지 체계)를 선택 가능.
-
-### 3.2 소규모 모임 / 크루 (Sub-Groups & Circles)
-* **목적**: 커뮤니티 내부의 취미·지역 소모임 관리.
-* **설계 원칙**:
-  - `Space` 하위에 `SubGroup` 메타데이터 관리.
-  - 소모임 벙 개설 시 `creditToParentSpace` 플래그 제공:
-    - `true`: 소모임 참석 기록과 함께 커뮤니티 본진 벙점수/출석에도 공식 합산.
-    - `false`: 소모임 자체 기록으로만 유지.
-
-### 3.3 일회성 / 독립 모임 (Standalone / Pop-up Meetings)
-* **목적**: 커뮤니티 가입 절차 없이 링크 하나로 친구들끼리 모여 1차/2차 회비 정산과 참석 관리를 진행하는 가벼운 모임.
-* **설계 원칙**:
-  - `spaceId: null` (소속 커뮤니티 없음).
-  - **Zero-Friction 온보딩**: 회원가입(지역, 결혼, 성별)을 요구하지 않고, 카카오 간편인증 1초 또는 임시 닉네임 입력만으로 모임방 즉시 입장.
-  - 벙점수, 뱃지, 랭킹 기능은 숨겨지고 **실시간 대기실, 차수별 영수증 정산(N분의 1), 안심귀가 기능만 집중 제공**.
-
-### 3.4 비밀벙 (Private / Secret Meetings)
-* **목적**: 특정 멤버들끼리만 모이며, 전체 모임 목록에는 노출되지 않는 프라이빗 모임.
-* **설계 원칙**:
-  1. **가시성 제어 (`visibility: 'SECRET'`)**:
-     - 전체 모임 목록(`meetings`) 쿼리 시 비밀벙은 기본 배제.
-     - 오직 허용된 사용자 목록(`allowedUids`)에 포함되거나, 고유 초대 토큰(`?inviteToken=xxx`)을 가진 사용자에게만 화면 노출.
-  2. **점수 합산 정책 분기**:
-     - **친목 비공식 모드**: 마감 시 커뮤니티 벙점수 미부여 (완전한 비공개).
-     - **공식 인정 비밀벙 모드**: 마감 시 점수는 정상 합산되되, 타인에게는 모임 제목이 "비공개 모임"으로 마스킹되어 점수 로그만 표출.
-
-### 3.5 지인 / 게스트 동반 (Guest / Plus-One Attendance)
-* **목적**: 정회원이 지인을 동반(+1)하거나 비회원이 일시적으로 모임에 합류할 때 회비 정산 오류 방지.
-* **설계 원칙**:
-  1. **참여자(Participant) 모델 추상화**:
-     - `confirmedParticipants` 문자열 배열 구조를 확장하여 정회원과 게스트를 모두 포괄.
-  2. **정산(Finance)과 점수(Score)의 완전 분리**:
-     - **정산(1/N 회비 배분)**: 게스트도 1인으로 정밀 산정되어 차수별 영수증 정산 및 입금 상태 확인에 정상 참여.
-     - **벙점수/뱃지**: 정회원에게만 벙점수 스냅샷이 부여되며, 게스트는 정산 명단에만 참여.
-     - 추후 해당 지인이 커뮤니티에 정식 가입할 경우, 초대한 회원의 기록을 기반으로 과거 참석 이력을 새 계정에 원클릭 승계 가능.
-
----
-
-## 4. 데이터베이스 (Firestore) 스키마 확장안
-
-기존 Healing78 데이터를 훼손하지 않는 하위 호환형 스키마 설계입니다.
-
-```
-firestore/
-├── spaces/ {spaceId}                      # 커뮤니티/공간 메타데이터
-│   ├── name: "Healing78"
-│   ├── slug: "healing78"
-│   ├── config: { ...ruleEngineConfig }   # 뱃지, 권역 가산점, 닉네임 규칙
-│   └── members/ {uid}                     # 해당 커뮤니티 내 회원 프로필
-│       ├── realName, city, role, totalScore, baseScore, expeditionScore
-│       └── subUids: [...]                 # 서브폰 및 과거 가상코드
-│
-├── meetings/ {meetingId}                  # 모임 공통 컬렉션
-│   ├── spaceId: "healing78"              # null이면 Standalone(독립 모임)
-│   ├── subGroupId: "golf_club"           # 소모임 ID (선택)
-│   ├── visibility: "PUBLIC"              # PUBLIC | SECRET | UNLISTED
-│   ├── inviteToken: "sec_8f9a2b"         # 비밀벙 초대 토큰
-│   ├── allowedUids: ["kakao:1002", ...]  # 비밀벙 열람 허용 UID
-│   ├── hostUid: "kakao:5173773611"
-│   ├── treasurerUid: "kakao:5173773611"
-│   ├── confirmedParticipants: [...]      # 정회원 UID 목록 (기존 호환)
-│   ├── guests: [                         # [신설] 동반 지인 / 게스트 목록
-│   │   {
-│   │     guestId: "gst_01",
-│   │     name: "민수 (봄날 지인)",
-│   │     inviterUid: "kakao:1002",
-│   │     paymentStatus: "confirmed"
-│   │   }
-│   │ ]
-│   ├── rounds: [                         # 차수별 정산 (정회원 + 게스트 포함 N빵)
-│   │   {
-│   │     roundNo: 1,
-│   │     cost: 150000,
-│   │     participants: ["kakao:1002", "gst_01", ...]
-│   │   }
-│   │ ]
-│   └── memberScoreSnapshots: { ... }     # 정회원 전용 당시 뱃지/점수 스냅샷
-│
-└── users/ {uid}                          # 전역 사용자 (카카오 인증 계정 기본 정보)
-    ├── realName: "홍길동"
-    ├── phone: "010-1234-5678"
-    └── joinedSpaces: ["healing78", "running_crew"] # 가입 공간 목록
-```
-
----
-
-## 5. 단계별 점진적 도입 로드맵 (Phased Roadmap)
-
-기존 운영 환경의 안정성을 유지하면서 필요한 시점에 순차 개발할 수 있는 추천 순서입니다.
-
-```
-[Phase 1: 단일 커뮤니티 내 경량 확장 (가장 우선 구현 가능)]
-  - 모임 내 '지인 동반(+1)' 등록 및 차수별 N빵 정산 참여 기능 추가
-  - 모임 개설 시 '비밀벙(초대 링크 전용)' 옵션 추가
-
-[Phase 2: 일회성 독립 모임 분리 (Standalone Mode)]
-  - 커뮤니티 가입 없는 독립 벙 링크(?mode=standalone) 생성 지원
-  - 정산, 영수증, 안심귀가에 특화된 경량 모임 뷰 제공
-
-[Phase 3: 멀티 커뮤니티(Space) 플랫폼 확장]
-  - 상단 Space 스위처(공간 전환 드롭다운) UI 구축
-  - 커뮤니티 생성기 및 커뮤니티별 룰셋(점수제 ON/OFF, 닉네임 규격) 설정 지원
-```
-
----
-
-## 6. 하위 호환성 보장 전략 (Backward Compatibility)
-
-1. **기존 데이터 보존**:
-   - `spaceId`가 없는 기존 856개 모임 및 281명 회원은 시스템 초기 로드 시 자동으로 `spaceId: 'healing78'`로 간주하여 처리됩니다.
-2. **무중단 운영**:
-   - 게스트 필드(`guests: []`)와 비밀 플래그(`visibility: 'PUBLIC'`)가 누락된 과거 모임은 기존 로직대로 100% 정상 작동합니다.
+## Test Scenarios
+1. **외부 신규 사용자 1단계 온보딩 및 격리 검증:**
+   - Healing78 미가입 카카오 계정이 `/p/:id?invite=...` 초대 링크로 접속했을 때 `PendingApprovalPage` 없이 1~20자 `displayName` 입력만으로 즉시 모임 상세에 입장하는지 확인.
+   - 이 과정에서 Healing78 `members`(281명) 및 `meetings`(856건) 컬렉션이 다운로드/구독되지 않는지 확인.
+2. **승인 대기 Healing78 신청자의 사적 공간 접근 검증:**
+   - `members/{uid}.approvalStatus === 'pending'` 상태인 사용자가 Healing78 메인(`/`) 접근 시에는 대기 화면이 유지되지만, `/my` 및 초대받은 `/s/:spaceId`, `/p/:id` 접속 시에는 정상적으로 공간 홈과 일회성 모임에 참여 가능한지 확인.
+3. **사적 공간 전용 브랜딩 및 Healing78 브랜딩 은닉 검증:**
+   - `/s/:spaceId` 진입 시 하단 탭이 `[홈 | 일정 | 앨범 | 게임 | 친구 | 설정]` 6개로 전환되고 상단 타이틀이 공간명으로 표기되며 Healing78 로고 및 `.rose-only` 요소가 숨겨지는지 확인.
+4. **Healing78 비밀벙 점수 격리 및 초대 입장 검증:**
+   - `visibility: 'secret'`, `scoreEnabled: false`로 생성한 Healing78 모임이 일반 비초대 회원의 일정 목록에 미노출되고, 초대 링크로 입장해 마감 정산해도 참석자 회비 정산만 완료되며 벙점수는 변동되지 않는지 확인.
