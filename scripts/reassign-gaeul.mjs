@@ -1,11 +1,26 @@
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import { initializeApp } from 'firebase/app';
 import { getFirestore, doc, setDoc, getDoc, updateDoc } from 'firebase/firestore';
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const envPath = path.resolve(__dirname, '../.env');
+const env = fs.existsSync(envPath) ? fs.readFileSync(envPath, 'utf8') : '';
+const envVars = Object.fromEntries(
+  env
+    .split(/\r?\n/)
+    .filter((l) => l && !l.trim().startsWith('#') && l.includes('='))
+    .map((l) => {
+      const idx = l.indexOf('=');
+      return [l.slice(0, idx).trim(), l.slice(idx + 1).trim()];
+    })
+);
+
 const firebaseConfig = {
-  apiKey: 'AIzaSyCewV3FYN7rLI7XlgnA1xq6MKS-mjLyiKE',
-  projectId: 'healing78'
+  apiKey: envVars.VITE_FIREBASE_API_KEY,
+  projectId: envVars.VITE_FIREBASE_PROJECT_ID || 'healing78'
 };
 
 const OLD_UID = 'kakao:2001'; // 가을 (시흥, 기, 남)
