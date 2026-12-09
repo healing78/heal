@@ -1,0 +1,1671 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  canRepostAcrossSpaces,
+  extractHashtags,
+  HEALING78_SPACE_ID
+} from '../../core/spaceRules';
+import {
+  getGoogleDriveBridgeUrl,
+  uploadMediaToGoogleDrive
+} from '../../services/googleDriveBridge';
+import {
+  estimateUtf8Bytes,
+  MAX_DOCUMENT_PAYLOAD_BYTES
+} from '../../services/spaceService';
+import { compressImage } from '../../utils/mediaCompressor';
+import { useArmedAction } from '../../utils/useArmedAction';
+
+const PAGE_CHUNK = 20;
+const MAX_REPLY_LENGTH = 500;
+const HASHTAG_TOKEN_REGEX = /(#[\uAC00-\uD7A3\u3131-\u318E\u1100-\u11FFa-zA-Z0-9_]+)/g;
+const SAFE_AVATAR_BG = [
+  '#e2e8f0',
+  '#dbeafe',
+  '#dcfce7',
+  '#fef3c7',
+  '#ede9fe',
+  '#e0f2fe'
+];
+
+function getAvatarBg(uid) {
+  const str = String(uid || '');
+  let sum = 0;
+  for (let i = 0; i < str.length; i += 1) {
+    sum += str.charCodeAt(i);
+  }
+  return SAFE_AVATAR_BG[sum % SAFE_AVATAR_BG.length];
+}
+
+function formatCompactTimestamp(isoStr) {
+  if (!isoStr) return '';
+  const ts = Date.parse(String(isoStr));
+  if (Number.isNaN(ts)) return String(isoStr).slice(0, 16);
+
+  const diffSec = Math.floor((Date.now() - ts) / 1000);
+  if (diffSec < 60) return '방금';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}분 전`;
+  const diffHour = Math.floor(diffMin / 60);
+  if (diffHour < 24) return `${diffHour}시간 전`;
+
+  const d = new Date(ts);
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  const hh = String(d.getHours()).padStart(2, '0');
+  const min = String(d.getMinutes()).padStart(2, '0');
+  return `${mm}.${dd} ${hh}:${min}`;
+}
+
+function getMediaDisplayUrl(img, preferThumb = false) {
+  if (!img) return '';
+  if (typeof img === 'string') return img;
+  if (preferThumb && img.thumbUrl) return img.thumbUrl;
+  if (img.driveFileId) {
+    return `https://drive.google.com/thumbnail?id=${img.driveFileId}&sz=w1600`;
+  }
+  return img.url || img.dataUrl || img.driveViewUrl || img.thumbUrl || '';
+}
+
+function normalizeImageList(rawImages) {
+  if (!Array.isArray(rawImages)) return [];
+  return rawImages
+    .map((img, idx) => {
+      const thumb = getMediaDisplayUrl(img, true);
+      const full = getMediaDisplayUrl(img, false);
+      if (!full && !thumb) return null;
+      return {
+        id: (typeof img === 'object' && img?.id) || `img_${idx}`,
+        thumbUrl: thumb || full,
+        url: full || thumb
+      };
+    })
+    .filter(Boolean);
+}
+
+function renderContentWithHashtags(text, onSelectTag) {
+  const str = String(text || '');
+  if (!str) return null;
+  const parts = str.split(HASHTAG_TOKEN_REGEX);
+  return parts.map((part, idx) => {
+    if (part.startsWith('#') && part.length > 1) {
+      const normalized = part
+        .slice(1)
+        .replace(/[A-Z]/g, (ch) => ch.toLowerCase());
+      return (
+        <button
+          key={`tag_${idx}`}
+          type="button"
+          className="hashtag-token"
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelectTag(normalized);
+          }}
+          style={{
+            border: 'none',
+            background: 'transparent',
+            padding: 0,
+            margin: 0,
+            color: 'var(--color-primary, #1e293b)',
+            fontWeight: 700,
+            fontSize: 'inherit',
+            fontFamily: 'inherit',
+            cursor: 'pointer',
+            textDecoration: 'underline',
+            textUnderlineOffset: '2px'
+          }}
+        >
+          {part}
+        </button>
+      );
+    }
+    return <React.Fragment key={`txt_${idx}`}>{part}</React.Fragment>;
+  });
+}
+
+export default function TweetFeed({
+  posts = [],
+  canonicalUid = '',
+  authorName = '',
+  adminSpaceIds = [],
+  spaceNamesMap = {},
+  communityConfig = {},
+  onToggleLike,
+  onTogglePin,
+  onDeletePost,
+  onRepost,
+  onAddReply,
+  onDeleteReply,
+  onToggleReplyLike,
+  onOpenMeeting,
+  emptyText = '게시글이 없습니다.'
+}) {
+  const [sortBy, setSortBy] = useState('latest'); // 'latest' | 'popular'
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeHashtag, setActiveHashtag] = useState('');
+  const [displayLimit, setDisplayLimit] = useState(PAGE_CHUNK);
+  const sentinelRef = useRef(null);
+
+  const [expandedReplyIds, setExpandedReplyIds] = useState(() => new Set());
+  const [repostingPostId, setRepostingPostId] = useState(null);
+  const [quoteContent, setQuoteContent] = useState('');
+  const [repostError, setRepostError] = useState('');
+  const [isReposting, setIsReposting] = useState(false);
+
+  const [replyDrafts, setReplyDrafts] = useState({});
+  const [replySubmittingId, setReplySubmittingId] = useState(null);
+  const [replyErrorMap, setReplyErrorMap] = useState({});
+
+  const [lightboxState, setLightboxState] = useState(null); // { images: [{ url, thumbUrl }], index: number }
+
+  const { isArmed, runArmed } = useArmedAction();
+
+  const adminSpaceSet = useMemo(
+    () => new Set((adminSpaceIds || []).filter(Boolean).map(String)),
+    [adminSpaceIds]
+  );
+
+  const spaceSignature = useMemo(() => {
+    const ids = new Set();
+    for (const p of posts || []) {
+      if (p?.spaceId) ids.add(String(p.spaceId));
+    }
+    return Array.from(ids).sort().join(',');
+  }, [posts]);
+
+  useEffect(() => {
+    setDisplayLimit(PAGE_CHUNK);
+  }, [sortBy, searchQuery, activeHashtag, spaceSignature]);
+
+  const filteredAndSortedPosts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const tagFilter = activeHashtag.trim().toLowerCase();
+
+    const filtered = (posts || []).filter((post) => {
+      if (!post) return false;
+      if (tagFilter) {
+        const postTags = Array.isArray(post.hashtags) && post.hashtags.length > 0
+          ? post.hashtags
+          : extractHashtags(post.content || '');
+        const hasTag = postTags.some(
+          (t) => String(t || '').toLowerCase() === tagFilter
+        );
+        if (!hasTag) return false;
+      }
+
+      if (q) {
+        const haystacks = [
+          post.content,
+          post.authorName,
+          post.attachedMeeting?.title,
+          post.repostOf?.content,
+          post.repostOf?.authorName,
+          ...(Array.isArray(post.hashtags) ? post.hashtags : [])
+        ]
+          .filter(Boolean)
+          .map((s) => String(s).toLowerCase());
+        const matches = haystacks.some((h) => h.includes(q));
+        if (!matches) return false;
+      }
+      return true;
+    });
+
+    return [...filtered].sort((a, b) => {
+      const pinDiff = (b?.isPinned ? 1 : 0) - (a?.isPinned ? 1 : 0);
+      if (pinDiff !== 0) return pinDiff;
+
+      if (sortBy === 'popular') {
+        const likesDiff = (b?.likes?.length || 0) - (a?.likes?.length || 0);
+        if (likesDiff !== 0) return likesDiff;
+        const repliesDiff = (b?.replies?.length || 0) - (a?.replies?.length || 0);
+        if (repliesDiff !== 0) return repliesDiff;
+      }
+
+      return String(b?.createdAt || '').localeCompare(String(a?.createdAt || ''));
+    });
+  }, [posts, sortBy, searchQuery, activeHashtag]);
+
+  const displayedPosts = useMemo(
+    () => filteredAndSortedPosts.slice(0, displayLimit),
+    [filteredAndSortedPosts, displayLimit]
+  );
+
+  useEffect(() => {
+    if (!sentinelRef.current) return undefined;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setDisplayLimit((prev) =>
+            prev < filteredAndSortedPosts.length ? prev + PAGE_CHUNK : prev
+          );
+        }
+      },
+      { rootMargin: '250px' }
+    );
+    observer.observe(sentinelRef.current);
+    return () => observer.disconnect();
+  }, [filteredAndSortedPosts.length]);
+
+  useEffect(() => {
+    if (!lightboxState) return undefined;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setLightboxState(null);
+      } else if (e.key === 'ArrowLeft') {
+        setLightboxState((prev) =>
+          prev && prev.images.length > 1
+            ? {
+                ...prev,
+                index: (prev.index - 1 + prev.images.length) % prev.images.length
+              }
+            : prev
+        );
+      } else if (e.key === 'ArrowRight') {
+        setLightboxState((prev) =>
+          prev && prev.images.length > 1
+            ? { ...prev, index: (prev.index + 1) % prev.images.length }
+            : prev
+        );
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [lightboxState]);
+
+  const toggleExpandReplies = (postId) => {
+    setExpandedReplyIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(postId)) next.delete(postId);
+      else next.add(postId);
+      return next;
+    });
+  };
+
+  const updateReplyDraft = (postId, patch) => {
+    setReplyDrafts((prev) => ({
+      ...prev,
+      [postId]: {
+        text: '',
+        imageUrl: '',
+        thumbUrl: '',
+        mimeType: 'image/jpeg',
+        replyToReplyId: null,
+        replyToAuthorName: '',
+        ...(prev[postId] || {}),
+        ...patch
+      }
+    }));
+  };
+
+  const handleSelectReplyImage = async (postId, file) => {
+    if (!file) return;
+    setReplyErrorMap((prev) => ({ ...prev, [postId]: '' }));
+    try {
+      const compressed = await compressImage(file, 960, 0.72);
+      updateReplyDraft(postId, {
+        imageUrl: compressed.dataUrl,
+        thumbUrl: compressed.thumbUrl,
+        mimeType: compressed.mimeType || 'image/jpeg'
+      });
+    } catch (err) {
+      console.error('Reply image compression failed:', err);
+      setReplyErrorMap((prev) => ({
+        ...prev,
+        [postId]: '이미지 처리 중 오류가 발생했습니다.'
+      }));
+    }
+  };
+
+  const handleSubmitReply = async (e, post) => {
+    e.preventDefault();
+    if (!onAddReply || !canonicalUid || replySubmittingId === post.id) return;
+
+    const draft = replyDrafts[post.id] || {};
+    const cleanText = String(draft.text || '').trim();
+    if (!cleanText && !draft.imageUrl) {
+      setReplyErrorMap((prev) => ({
+        ...prev,
+        [post.id]: '답글 내용 또는 사진을 입력해 주세요.'
+      }));
+      return;
+    }
+    if (cleanText.length > MAX_REPLY_LENGTH) {
+      setReplyErrorMap((prev) => ({
+        ...prev,
+        [post.id]: `답글은 최대 ${MAX_REPLY_LENGTH}자까지 작성할 수 있습니다.`
+      }));
+      return;
+    }
+
+    setReplySubmittingId(post.id);
+    setReplyErrorMap((prev) => ({ ...prev, [post.id]: '' }));
+
+    try {
+      let finalImageUrl = draft.imageUrl || '';
+      const finalThumbUrl = draft.thumbUrl || finalImageUrl;
+
+      const bridgeUrl = getGoogleDriveBridgeUrl(communityConfig);
+      if (
+        bridgeUrl &&
+        post.spaceId === HEALING78_SPACE_ID &&
+        finalImageUrl.startsWith('data:')
+      ) {
+        const driveRes = await uploadMediaToGoogleDrive({
+          bridgeUrl,
+          meetingId: 'community-feed-reply',
+          meetingTitle: '커뮤니티 답글',
+          uploaderName: authorName || '회원',
+          mimeType: draft.mimeType || 'image/jpeg',
+          base64Data: finalImageUrl
+        });
+        if (driveRes?.ok && (driveRes.fileId || driveRes.viewUrl)) {
+          const fileId = driveRes.fileId || '';
+          const driveViewUrl = fileId
+            ? `https://drive.google.com/thumbnail?id=${fileId}&sz=w1600`
+            : driveRes.viewUrl || '';
+          if (driveViewUrl) {
+            finalImageUrl = driveViewUrl;
+          }
+        }
+      }
+
+      const simulatedReply = {
+        id: 'rep_00000000',
+        authorUid: String(canonicalUid),
+        authorName: String(authorName || '').trim() || '회원',
+        content: cleanText,
+        imageUrl: finalImageUrl,
+        thumbUrl: finalThumbUrl,
+        replyToReplyId: draft.replyToReplyId || null,
+        replyToAuthorName: draft.replyToAuthorName || '',
+        likes: [],
+        createdAt: new Date().toISOString()
+      };
+      const simulatedPost = {
+        ...post,
+        replies: [...(Array.isArray(post.replies) ? post.replies : []), simulatedReply],
+        updatedAt: simulatedReply.createdAt
+      };
+      if (estimateUtf8Bytes(simulatedPost) > MAX_DOCUMENT_PAYLOAD_BYTES) {
+        setReplyErrorMap((prev) => ({
+          ...prev,
+          [post.id]:
+            '답글 이미지 포함 게시글 용량이 850KB를 초과했습니다. 더 작은 이미지를 사용해 주세요.'
+        }));
+        return;
+      }
+
+      await onAddReply(post.id, {
+        authorUid: String(canonicalUid),
+        authorName: String(authorName || '').trim() || '회원',
+        content: cleanText,
+        imageUrl: finalImageUrl,
+        thumbUrl: finalThumbUrl,
+        replyToReplyId: draft.replyToReplyId || null,
+        replyToAuthorName: draft.replyToAuthorName || ''
+      });
+
+      setReplyDrafts((prev) => {
+        const next = { ...prev };
+        delete next[post.id];
+        return next;
+      });
+    } catch (err) {
+      console.error('Failed to add reply:', err);
+      setReplyErrorMap((prev) => ({
+        ...prev,
+        [post.id]: err?.message || '답글 등록에 실패했습니다.'
+      }));
+    } finally {
+      setReplySubmittingId(null);
+    }
+  };
+
+  const handleSubmitRepost = async (e, sourcePost) => {
+    e.preventDefault();
+    if (!onRepost || !canonicalUid || isReposting) return;
+    if (!canRepostAcrossSpaces(sourcePost, sourcePost.spaceId)) return;
+
+    const cleanQuote = quoteContent.trim();
+    if (cleanQuote.length > MAX_REPLY_LENGTH) {
+      setRepostError(`최대 ${MAX_REPLY_LENGTH}자까지 작성할 수 있습니다.`);
+      return;
+    }
+
+    setIsReposting(true);
+    setRepostError('');
+
+    try {
+      const candidateRepost = {
+        id: 'post_0000000000',
+        spaceId: sourcePost.spaceId,
+        authorUid: String(canonicalUid),
+        authorName: String(authorName || '').trim() || '회원',
+        content: cleanQuote,
+        hashtags: extractHashtags(cleanQuote),
+        images: [],
+        attachedMeeting: null,
+        repostOf: {
+          id: sourcePost.id,
+          authorUid: sourcePost.authorUid,
+          authorName: sourcePost.authorName,
+          content: sourcePost.content || '',
+          images: (sourcePost.images || []).slice(0, 2),
+          spaceId: sourcePost.spaceId,
+          isQuote: Boolean(cleanQuote),
+          createdAt: sourcePost.createdAt || ''
+        },
+        isQuote: Boolean(cleanQuote),
+        likes: [],
+        replies: [],
+        isPinned: false,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+
+      if (estimateUtf8Bytes(candidateRepost) > MAX_DOCUMENT_PAYLOAD_BYTES) {
+        setRepostError('게시글 용량이 850KB를 초과했습니다.');
+        return;
+      }
+
+      await onRepost({
+        spaceId: sourcePost.spaceId,
+        authorUid: String(canonicalUid),
+        authorName: String(authorName || '').trim() || '회원',
+        content: cleanQuote,
+        repostOfPost: sourcePost,
+        isQuote: Boolean(cleanQuote)
+      });
+
+      setRepostingPostId(null);
+      setQuoteContent('');
+      setRepostError('');
+    } catch (err) {
+      console.error('Repost failed:', err);
+      setRepostError(err?.message || '리포스트에 실패했습니다.');
+    } finally {
+      setIsReposting(false);
+    }
+  };
+
+  return (
+    <div className="tweet-feed" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+      {/* Controls: Sort chips + Search */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '8px',
+          flexWrap: 'wrap'
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <button
+            type="button"
+            className={`subtab-btn ${sortBy === 'latest' ? 'active' : ''}`}
+            onClick={() => setSortBy('latest')}
+          >
+            최신순
+          </button>
+          <button
+            type="button"
+            className={`subtab-btn ${sortBy === 'popular' ? 'active' : ''}`}
+            onClick={() => setSortBy('popular')}
+          >
+            인기순
+          </button>
+        </div>
+
+        <div
+          style={{
+            position: 'relative',
+            flex: 1,
+            minWidth: '160px'
+          }}
+        >
+          <input
+            type="text"
+            placeholder="검색"
+            aria-label="피드 검색"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            style={{
+              width: '100%',
+              height: '36px',
+              padding: '6px 30px 6px 10px',
+              borderRadius: 'var(--radius-base, 6px)',
+              border: '1px solid var(--color-border, #cbd5e1)',
+              background: 'var(--color-surface, #ffffff)',
+              color: 'var(--color-text, #0f172a)',
+              fontSize: '13px',
+              outline: 'none'
+            }}
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              aria-label="검색어 지우기"
+              onClick={() => setSearchQuery('')}
+              style={{
+                position: 'absolute',
+                right: '6px',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                border: 'none',
+                background: 'transparent',
+                color: 'var(--color-text-muted, #64748b)',
+                cursor: 'pointer',
+                fontSize: '14px',
+                padding: '2px 4px'
+              }}
+            >
+              ✕
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Active Hashtag Filter Banner */}
+      {activeHashtag && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px'
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => setActiveHashtag('')}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '4px 10px',
+              borderRadius: 'var(--radius-pill, 6px)',
+              border: '1px solid var(--color-primary-border, #cbd5e1)',
+              background: 'var(--color-primary-light, #f1f5f9)',
+              color: 'var(--color-primary, #1e293b)',
+              fontSize: '12.5px',
+              fontWeight: 700,
+              cursor: 'pointer'
+            }}
+          >
+            <span>#{activeHashtag}</span>
+            <span>✕</span>
+          </button>
+        </div>
+      )}
+
+      {/* Feed List */}
+      {displayedPosts.length === 0 ? (
+        <div
+          style={{
+            padding: '28px 16px',
+            textAlign: 'center',
+            color: 'var(--color-text-muted, #64748b)',
+            fontSize: '13.5px',
+            border: '1px dashed var(--color-border, #cbd5e1)',
+            borderRadius: 'var(--radius-base, 6px)',
+            background: 'var(--color-subtle-bg, #f8fafc)'
+          }}
+        >
+          {emptyText}
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          {displayedPosts.map((post) => {
+            const isAdmin = adminSpaceSet.has(String(post.spaceId));
+            const isOwner = Boolean(canonicalUid && post.authorUid === canonicalUid);
+            const likes = Array.isArray(post.likes) ? post.likes : [];
+            const isLiked = Boolean(canonicalUid && likes.includes(canonicalUid));
+            const replies = Array.isArray(post.replies) ? post.replies : [];
+            const isRepliesOpen = expandedReplyIds.has(post.id);
+            const postImages = normalizeImageList(
+              Array.isArray(post.images) ? post.images : post.media
+            ).slice(0, 4);
+            const spaceLabel = post.spaceId ? spaceNamesMap[post.spaceId] : '';
+            const canRepost =
+              Boolean(canonicalUid) &&
+              Boolean(onRepost) &&
+              canRepostAcrossSpaces(post, post.spaceId);
+            const replyDraft = replyDrafts[post.id] || {};
+            const replyError = replyErrorMap[post.id] || '';
+            const quoteImages = post.repostOf
+              ? normalizeImageList(post.repostOf.images).slice(0, 2)
+              : [];
+
+            return (
+              <article
+                key={post.id}
+                className="tweet-card"
+                style={{
+                  background: 'var(--color-surface, #ffffff)',
+                  border: '1px solid var(--color-divider, #e2e8f0)',
+                  borderRadius: 'var(--radius-base, 6px)',
+                  padding: '14px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '10px'
+                }}
+              >
+                {/* Post Header */}
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '8px'
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      minWidth: 0
+                    }}
+                  >
+                    <div
+                      className="feed-avatar-circle sm"
+                      style={{
+                        width: '32px',
+                        height: '32px',
+                        borderRadius: '50%',
+                        backgroundColor: getAvatarBg(post.authorUid),
+                        color: 'var(--color-text, #0f172a)',
+                        fontSize: '13px',
+                        fontWeight: 800,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0
+                      }}
+                    >
+                      {(post.authorName || '회').slice(0, 1)}
+                    </div>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        flexWrap: 'wrap',
+                        minWidth: 0
+                      }}
+                    >
+                      <strong
+                        style={{
+                          fontSize: '14px',
+                          fontWeight: 700,
+                          color: 'var(--color-text, #0f172a)'
+                        }}
+                      >
+                        {post.authorName || '회원'}
+                      </strong>
+                      {spaceLabel && (
+                        <span
+                          style={{
+                            fontSize: '11px',
+                            fontWeight: 600,
+                            padding: '1px 6px',
+                            borderRadius: 'var(--radius-pill, 6px)',
+                            background: 'var(--color-subtle-bg, #f8fafc)',
+                            border: '1px solid var(--color-border, #cbd5e1)',
+                            color: 'var(--color-text-muted, #64748b)'
+                          }}
+                        >
+                          {spaceLabel}
+                        </span>
+                      )}
+                      <span className="sub-meta">
+                        {formatCompactTimestamp(post.createdAt)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {post.isPinned && (
+                    <span
+                      style={{
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        padding: '2px 7px',
+                        borderRadius: 'var(--radius-pill, 6px)',
+                        background: 'var(--color-primary-light, #f1f5f9)',
+                        border: '1px solid var(--color-primary-border, #cbd5e1)',
+                        color: 'var(--color-primary, #1e293b)',
+                        whiteSpace: 'nowrap',
+                        flexShrink: 0
+                      }}
+                    >
+                      📌 고정
+                    </span>
+                  )}
+                </div>
+
+                {/* Post Body Content */}
+                {post.content && (
+                  <div
+                    style={{
+                      fontSize: '14px',
+                      lineHeight: 1.55,
+                      color: 'var(--color-text, #0f172a)',
+                      whiteSpace: 'pre-wrap',
+                      wordBreak: 'break-word'
+                    }}
+                  >
+                    {renderContentWithHashtags(post.content, (tag) =>
+                      setActiveHashtag((prev) => (prev === tag ? '' : tag))
+                    )}
+                  </div>
+                )}
+
+                {/* Nested Quote / Repost Card */}
+                {post.repostOf && (
+                  <div
+                    className="tweet-quote-card"
+                    style={{
+                      border: '1px solid var(--color-border, #cbd5e1)',
+                      borderRadius: 'var(--radius-base, 6px)',
+                      background: 'var(--color-subtle-bg, #f8fafc)',
+                      padding: '10px 12px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '6px'
+                    }}
+                  >
+                    {!post.repostOf.authorName && !post.repostOf.content ? (
+                      <span className="muted-text">[삭제된 게시글입니다]</span>
+                    ) : (
+                      <>
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '6px'
+                          }}
+                        >
+                          <strong
+                            style={{
+                              fontSize: '13px',
+                              fontWeight: 700,
+                              color: 'var(--color-text, #0f172a)'
+                            }}
+                          >
+                            {post.repostOf.authorName || '회원'}
+                          </strong>
+                          {post.repostOf.createdAt && (
+                            <span className="sub-meta">
+                              {formatCompactTimestamp(post.repostOf.createdAt)}
+                            </span>
+                          )}
+                        </div>
+                        {post.repostOf.content && (
+                          <div
+                            style={{
+                              fontSize: '13px',
+                              lineHeight: 1.45,
+                              color: 'var(--color-text, #0f172a)',
+                              whiteSpace: 'pre-wrap',
+                              wordBreak: 'break-word'
+                            }}
+                          >
+                            {post.repostOf.content}
+                          </div>
+                        )}
+                        {quoteImages.length > 0 && (
+                          <div
+                            style={{
+                              display: 'grid',
+                              gridTemplateColumns:
+                                quoteImages.length === 1
+                                  ? 'minmax(0, 1fr)'
+                                  : 'repeat(2, minmax(0, 1fr))',
+                              gap: '6px'
+                            }}
+                          >
+                            {quoteImages.map((img, idx) => (
+                              <button
+                                key={img.id}
+                                type="button"
+                                onClick={() =>
+                                  setLightboxState({
+                                    images: quoteImages,
+                                    index: idx
+                                  })
+                                }
+                                style={{
+                                  border: '1px solid var(--color-divider, #e2e8f0)',
+                                  borderRadius: 'var(--radius-base, 6px)',
+                                  overflow: 'hidden',
+                                  padding: 0,
+                                  background: 'transparent',
+                                  cursor: 'pointer',
+                                  aspectRatio: '16 / 10'
+                                }}
+                              >
+                                <img
+                                  src={img.thumbUrl || img.url}
+                                  alt="인용 이미지"
+                                  loading="lazy"
+                                  style={{
+                                    width: '100%',
+                                    height: '100%',
+                                    objectFit: 'cover',
+                                    display: 'block'
+                                  }}
+                                />
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
+
+                {/* Attached Meeting Card */}
+                {post.attachedMeeting && (
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    className="tweet-meeting-card"
+                    onClick={() =>
+                      onOpenMeeting && onOpenMeeting(post.attachedMeeting)
+                    }
+                    onKeyDown={(e) =>
+                      e.key === 'Enter' &&
+                      onOpenMeeting &&
+                      onOpenMeeting(post.attachedMeeting)
+                    }
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '8px',
+                      padding: '9px 11px',
+                      borderRadius: 'var(--radius-base, 6px)',
+                      border: '1px solid var(--color-border, #cbd5e1)',
+                      background: 'var(--color-subtle-bg, #f8fafc)',
+                      cursor: onOpenMeeting ? 'pointer' : 'default'
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '7px',
+                        minWidth: 0
+                      }}
+                    >
+                      <span style={{ fontSize: '14px' }}>📅</span>
+                      <strong
+                        style={{
+                          fontSize: '13.5px',
+                          color: 'var(--color-text, #0f172a)',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis'
+                        }}
+                      >
+                        {post.attachedMeeting.title || '모임'}
+                      </strong>
+                    </div>
+                    {post.attachedMeeting.dateOnly && (
+                      <span className="sub-meta" style={{ whiteSpace: 'nowrap' }}>
+                        {post.attachedMeeting.dateOnly}
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {/* Post Images Grid (1~4 images) */}
+                {postImages.length > 0 && (
+                  <div
+                    className={`tweet-img-grid count-${postImages.length}`}
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns:
+                        postImages.length === 1
+                          ? 'minmax(0, 1fr)'
+                          : 'repeat(2, minmax(0, 1fr))',
+                      gap: '6px'
+                    }}
+                  >
+                    {postImages.map((img, idx) => (
+                      <button
+                        key={img.id}
+                        type="button"
+                        onClick={() =>
+                          setLightboxState({
+                            images: postImages,
+                            index: idx
+                          })
+                        }
+                        style={{
+                          border: '1px solid var(--color-divider, #e2e8f0)',
+                          borderRadius: 'var(--radius-base, 6px)',
+                          overflow: 'hidden',
+                          padding: 0,
+                          background: 'var(--color-subtle-bg, #f8fafc)',
+                          cursor: 'pointer',
+                          aspectRatio:
+                            postImages.length === 1
+                              ? '16 / 10'
+                              : postImages.length === 3 && idx === 0
+                                ? '16 / 9'
+                                : '1 / 1',
+                          gridColumn:
+                            postImages.length === 3 && idx === 0
+                              ? '1 / -1'
+                              : undefined
+                        }}
+                      >
+                        <img
+                          src={img.thumbUrl || img.url}
+                          alt="게시글 첨부 사진"
+                          loading="lazy"
+                          style={{
+                            width: '100%',
+                            height: '100%',
+                            objectFit: 'cover',
+                            display: 'block'
+                          }}
+                        />
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {/* Actions Row */}
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '8px',
+                    flexWrap: 'wrap',
+                    paddingTop: '4px',
+                    borderTop: '1px solid var(--color-divider, #e2e8f0)'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      onClick={() => toggleExpandReplies(post.id)}
+                      style={{ padding: '4px 9px', fontSize: '12px' }}
+                    >
+                      💬 {replies.length}
+                    </button>
+
+                    {canRepost && (
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={() => {
+                          setRepostingPostId((prev) =>
+                            prev === post.id ? null : post.id
+                          );
+                          setQuoteContent('');
+                          setRepostError('');
+                        }}
+                        style={{ padding: '4px 9px', fontSize: '12px' }}
+                      >
+                        🔁
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      disabled={!canonicalUid || !onToggleLike}
+                      onClick={() => onToggleLike && onToggleLike(post.id, post)}
+                      style={{
+                        padding: '4px 9px',
+                        fontSize: '12px',
+                        color: isLiked
+                          ? 'var(--color-primary, #1e293b)'
+                          : 'var(--color-text-muted, #64748b)',
+                        borderColor: isLiked
+                          ? 'var(--color-primary-border, #cbd5e1)'
+                          : 'var(--color-border, #cbd5e1)',
+                        background: isLiked
+                          ? 'var(--color-primary-light, #f1f5f9)'
+                          : 'var(--color-surface, #ffffff)'
+                      }}
+                    >
+                      {isLiked ? '♥' : '♡'} {likes.length}
+                    </button>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    {isAdmin && onTogglePin && (
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={() => onTogglePin(post.id, !post.isPinned)}
+                        style={{ padding: '4px 8px', fontSize: '12px' }}
+                      >
+                        {post.isPinned ? '고정 해제' : '고정'}
+                      </button>
+                    )}
+
+                    {(isOwner || isAdmin) && onDeletePost && (
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={() =>
+                          runArmed(`delete-post:${post.id}`, () =>
+                            onDeletePost(post.id)
+                          )
+                        }
+                        style={{
+                          padding: '4px 8px',
+                          fontSize: '12px',
+                          borderColor: isArmed(`delete-post:${post.id}`)
+                            ? 'var(--color-primary, #1e293b)'
+                            : undefined,
+                          fontWeight: isArmed(`delete-post:${post.id}`) ? 800 : 600
+                        }}
+                      >
+                        {isArmed(`delete-post:${post.id}`) ? '삭제 확인' : '삭제'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Inline Same-Space Repost / Quote Drawer */}
+                {repostingPostId === post.id && (
+                  <form
+                    onSubmit={(e) => handleSubmitRepost(e, post)}
+                    style={{
+                      background: 'var(--color-subtle-bg, #f8fafc)',
+                      border: '1px solid var(--color-border, #cbd5e1)',
+                      borderRadius: 'var(--radius-base, 6px)',
+                      padding: '10px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '8px'
+                    }}
+                  >
+                    <textarea
+                      rows={2}
+                      maxLength={MAX_REPLY_LENGTH}
+                      placeholder="인용 코멘트 (선택)"
+                      aria-label="인용 코멘트"
+                      value={quoteContent}
+                      onChange={(e) => setQuoteContent(e.target.value)}
+                      style={{
+                        width: '100%',
+                        padding: '8px',
+                        borderRadius: 'var(--radius-base, 6px)',
+                        border: '1px solid var(--color-border, #cbd5e1)',
+                        background: 'var(--color-surface, #ffffff)',
+                        color: 'var(--color-text, #0f172a)',
+                        fontSize: '13px',
+                        fontFamily: 'inherit',
+                        resize: 'vertical'
+                      }}
+                    />
+                    {repostError && (
+                      <div className="warning-banner" role="alert" style={{ marginTop: 0 }}>
+                        {repostError}
+                      </div>
+                    )}
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'flex-end',
+                        gap: '6px'
+                      }}
+                    >
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={() => {
+                          setRepostingPostId(null);
+                          setQuoteContent('');
+                          setRepostError('');
+                        }}
+                      >
+                        취소
+                      </button>
+                      <button
+                        type="submit"
+                        className="btn btn-primary btn-sm"
+                        disabled={isReposting}
+                      >
+                        {isReposting
+                          ? '게시 중...'
+                          : quoteContent.trim()
+                            ? '인용 리포스트'
+                            : '리포스트'}
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                {/* Expandable Reply Thread */}
+                {isRepliesOpen && (
+                  <div
+                    className="tweet-thread"
+                    style={{
+                      background: 'var(--color-subtle-bg, #f8fafc)',
+                      border: '1px solid var(--color-divider, #e2e8f0)',
+                      borderRadius: 'var(--radius-base, 6px)',
+                      padding: '10px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '8px'
+                    }}
+                  >
+                    {replies.length === 0 ? (
+                      <div className="sub-meta">답글이 없습니다.</div>
+                    ) : (
+                      <div
+                        style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '8px'
+                        }}
+                      >
+                        {replies.map((rep) => {
+                          const repLikes = Array.isArray(rep.likes) ? rep.likes : [];
+                          const repLiked = Boolean(
+                            canonicalUid && repLikes.includes(canonicalUid)
+                          );
+                          const canDeleteRep =
+                            Boolean(onDeleteReply) &&
+                            Boolean(
+                              canonicalUid &&
+                                (rep.authorUid === canonicalUid || isAdmin)
+                            );
+                          const repImgUrl = rep.thumbUrl || rep.imageUrl || '';
+                          const repFullUrl = rep.imageUrl || rep.thumbUrl || '';
+                          const deleteKey = `delete-reply:${post.id}:${rep.id}`;
+
+                          return (
+                            <div
+                              key={rep.id}
+                              style={{
+                                paddingBottom: '8px',
+                                borderBottom: '1px solid var(--color-divider, #e2e8f0)',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: '4px'
+                              }}
+                            >
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'space-between',
+                                  gap: '8px'
+                                }}
+                              >
+                                <div
+                                  style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '6px',
+                                    flexWrap: 'wrap'
+                                  }}
+                                >
+                                  <strong
+                                    style={{
+                                      fontSize: '13px',
+                                      fontWeight: 700,
+                                      color: 'var(--color-text, #0f172a)'
+                                    }}
+                                  >
+                                    {rep.authorName || '회원'}
+                                  </strong>
+                                  <span className="sub-meta">
+                                    {formatCompactTimestamp(rep.createdAt)}
+                                  </span>
+                                </div>
+
+                                <div
+                                  style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '6px'
+                                  }}
+                                >
+                                  {onToggleReplyLike && canonicalUid && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        onToggleReplyLike(post.id, rep.id)
+                                      }
+                                      style={{
+                                        border: 'none',
+                                        background: 'transparent',
+                                        fontSize: '12px',
+                                        fontWeight: 600,
+                                        color: repLiked
+                                          ? 'var(--color-primary, #1e293b)'
+                                          : 'var(--color-text-muted, #64748b)',
+                                        cursor: 'pointer'
+                                      }}
+                                    >
+                                      {repLiked ? '♥' : '♡'} {repLikes.length}
+                                    </button>
+                                  )}
+                                  {canonicalUid && onAddReply && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        updateReplyDraft(post.id, {
+                                          replyToReplyId: rep.id,
+                                          replyToAuthorName: rep.authorName || '회원'
+                                        })
+                                      }
+                                      style={{
+                                        border: 'none',
+                                        background: 'transparent',
+                                        fontSize: '12px',
+                                        fontWeight: 600,
+                                        color: 'var(--color-text-muted, #64748b)',
+                                        cursor: 'pointer'
+                                      }}
+                                    >
+                                      답글
+                                    </button>
+                                  )}
+                                  {canDeleteRep && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        runArmed(deleteKey, () =>
+                                          onDeleteReply(post.id, rep.id)
+                                        )
+                                      }
+                                      style={{
+                                        border: 'none',
+                                        background: 'transparent',
+                                        fontSize: '12px',
+                                        fontWeight: isArmed(deleteKey) ? 800 : 600,
+                                        color: 'var(--color-text-muted, #64748b)',
+                                        cursor: 'pointer'
+                                      }}
+                                    >
+                                      {isArmed(deleteKey) ? '삭제 확인' : '삭제'}
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+
+                              {(rep.replyToAuthorName || rep.content) && (
+                                <div
+                                  style={{
+                                    fontSize: '13.5px',
+                                    lineHeight: 1.45,
+                                    color: 'var(--color-text, #0f172a)',
+                                    whiteSpace: 'pre-wrap',
+                                    wordBreak: 'break-word'
+                                  }}
+                                >
+                                  {rep.replyToAuthorName && (
+                                    <span
+                                      style={{
+                                        fontWeight: 700,
+                                        color: 'var(--color-text, #0f172a)',
+                                        marginRight: '5px'
+                                      }}
+                                    >
+                                      @{rep.replyToAuthorName}
+                                    </span>
+                                  )}
+                                  {rep.content}
+                                </div>
+                              )}
+
+                              {repImgUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setLightboxState({
+                                      images: [
+                                        {
+                                          id: `${rep.id}_img`,
+                                          url: repFullUrl,
+                                          thumbUrl: repImgUrl
+                                        }
+                                      ],
+                                      index: 0
+                                    })
+                                  }
+                                  style={{
+                                    alignSelf: 'flex-start',
+                                    padding: 0,
+                                    border: '1px solid var(--color-divider, #e2e8f0)',
+                                    borderRadius: 'var(--radius-base, 6px)',
+                                    overflow: 'hidden',
+                                    background: 'transparent',
+                                    cursor: 'pointer',
+                                    maxWidth: '180px'
+                                  }}
+                                >
+                                  <img
+                                    src={repImgUrl}
+                                    alt="답글 첨부 사진"
+                                    loading="lazy"
+                                    style={{
+                                      width: '100%',
+                                      maxHeight: '140px',
+                                      objectFit: 'cover',
+                                      display: 'block'
+                                    }}
+                                  />
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {/* Inline Reply Form */}
+                    {canonicalUid && onAddReply && (
+                      <form
+                        onSubmit={(e) => handleSubmitReply(e, post)}
+                        style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '6px'
+                        }}
+                      >
+                        {replyDraft.replyToAuthorName && (
+                          <div
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '6px',
+                              alignSelf: 'flex-start',
+                              padding: '2px 8px',
+                              borderRadius: 'var(--radius-pill, 6px)',
+                              background: 'var(--color-surface, #ffffff)',
+                              border: '1px solid var(--color-border, #cbd5e1)',
+                              fontSize: '12px',
+                              color: 'var(--color-text, #0f172a)',
+                              fontWeight: 600
+                            }}
+                          >
+                            <span>@{replyDraft.replyToAuthorName}</span>
+                            <button
+                              type="button"
+                              aria-label="답글 대상 취소"
+                              onClick={() =>
+                                updateReplyDraft(post.id, {
+                                  replyToReplyId: null,
+                                  replyToAuthorName: ''
+                                })
+                              }
+                              style={{
+                                border: 'none',
+                                background: 'transparent',
+                                cursor: 'pointer',
+                                color: 'var(--color-text-muted, #64748b)',
+                                fontSize: '12px'
+                              }}
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        )}
+
+                        {replyDraft.imageUrl && (
+                          <div
+                            style={{
+                              position: 'relative',
+                              alignSelf: 'flex-start',
+                              width: '72px',
+                              height: '72px',
+                              borderRadius: 'var(--radius-base, 6px)',
+                              overflow: 'hidden',
+                              border: '1px solid var(--color-border, #cbd5e1)'
+                            }}
+                          >
+                            <img
+                              src={replyDraft.thumbUrl || replyDraft.imageUrl}
+                              alt="답글 사진 미리보기"
+                              style={{
+                                width: '100%',
+                                height: '100%',
+                                objectFit: 'cover',
+                                display: 'block'
+                              }}
+                            />
+                            <button
+                              type="button"
+                              aria-label="답글 사진 제거"
+                              onClick={() =>
+                                updateReplyDraft(post.id, {
+                                  imageUrl: '',
+                                  thumbUrl: ''
+                                })
+                              }
+                              style={{
+                                position: 'absolute',
+                                top: '2px',
+                                right: '2px',
+                                width: '20px',
+                                height: '20px',
+                                borderRadius: 'var(--radius-pill, 6px)',
+                                border: 'none',
+                                background: 'rgba(15, 23, 42, 0.72)',
+                                color: '#ffffff',
+                                fontSize: '11px',
+                                cursor: 'pointer'
+                              }}
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        )}
+
+                        {replyError && (
+                          <div
+                            className="warning-banner"
+                            role="alert"
+                            style={{ marginTop: 0 }}
+                          >
+                            {replyError}
+                          </div>
+                        )}
+
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '6px'
+                          }}
+                        >
+                          <label
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              height: '34px',
+                              padding: '0 9px',
+                              borderRadius: 'var(--radius-base, 6px)',
+                              border: '1px solid var(--color-border, #cbd5e1)',
+                              background: 'var(--color-surface, #ffffff)',
+                              cursor: 'pointer',
+                              fontSize: '13px',
+                              flexShrink: 0
+                            }}
+                            title="사진 첨부"
+                          >
+                            📷
+                            <input
+                              type="file"
+                              accept="image/*"
+                              style={{ display: 'none' }}
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                e.target.value = '';
+                                if (file) handleSelectReplyImage(post.id, file);
+                              }}
+                            />
+                          </label>
+
+                          <input
+                            type="text"
+                            maxLength={MAX_REPLY_LENGTH}
+                            placeholder="답글 입력"
+                            aria-label="답글 입력"
+                            value={replyDraft.text || ''}
+                            onChange={(e) =>
+                              updateReplyDraft(post.id, { text: e.target.value })
+                            }
+                            style={{
+                              flex: 1,
+                              minWidth: 0,
+                              height: '34px',
+                              padding: '6px 10px',
+                              borderRadius: 'var(--radius-base, 6px)',
+                              border: '1px solid var(--color-border, #cbd5e1)',
+                              background: 'var(--color-surface, #ffffff)',
+                              color: 'var(--color-text, #0f172a)',
+                              fontSize: '13px',
+                              outline: 'none'
+                            }}
+                          />
+
+                          <button
+                            type="submit"
+                            className="btn btn-primary btn-sm"
+                            disabled={
+                              replySubmittingId === post.id ||
+                              (!String(replyDraft.text || '').trim() &&
+                                !replyDraft.imageUrl)
+                            }
+                            style={{ height: '34px', whiteSpace: 'nowrap' }}
+                          >
+                            {replySubmittingId === post.id ? '저장...' : '등록'}
+                          </button>
+                        </div>
+                      </form>
+                    )}
+                  </div>
+                )}
+              </article>
+            );
+          })}
+
+          {displayLimit < filteredAndSortedPosts.length && (
+            <div ref={sentinelRef} className="infinite-scroll-sentinel">
+              불러오는 중... ({displayedPosts.length}/{filteredAndSortedPosts.length})
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Inline Image Lightbox */}
+      {lightboxState && lightboxState.images.length > 0 && (
+        <div
+          className="lightbox-overlay"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setLightboxState(null)}
+        >
+          <div
+            className="lightbox-top-bar"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <span style={{ fontSize: '13px', fontWeight: 600 }}>
+              {lightboxState.index + 1} / {lightboxState.images.length}
+            </span>
+            <button
+              type="button"
+              className="lightbox-close-btn"
+              onClick={() => setLightboxState(null)}
+              aria-label="닫기"
+            >
+              ×
+            </button>
+          </div>
+
+          <div
+            className="lightbox-main-view"
+            style={{ position: 'relative' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {lightboxState.images.length > 1 && (
+              <button
+                type="button"
+                aria-label="이전 사진"
+                onClick={() =>
+                  setLightboxState((prev) => ({
+                    ...prev,
+                    index:
+                      (prev.index - 1 + prev.images.length) % prev.images.length
+                  }))
+                }
+                style={{
+                  position: 'absolute',
+                  left: '8px',
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  width: '38px',
+                  height: '38px',
+                  borderRadius: 'var(--radius-base, 6px)',
+                  border: '1px solid rgba(255, 255, 255, 0.35)',
+                  background: 'rgba(15, 23, 42, 0.65)',
+                  color: '#ffffff',
+                  fontSize: '20px',
+                  cursor: 'pointer'
+                }}
+              >
+                ‹
+              </button>
+            )}
+
+            <img
+              src={lightboxState.images[lightboxState.index]?.url}
+              alt="확대 사진"
+              className="lightbox-img"
+              onError={(e) => {
+                const thumb =
+                  lightboxState.images[lightboxState.index]?.thumbUrl;
+                if (thumb && e.currentTarget.src !== thumb) {
+                  e.currentTarget.src = thumb;
+                }
+              }}
+            />
+
+            {lightboxState.images.length > 1 && (
+              <button
+                type="button"
+                aria-label="다음 사진"
+                onClick={() =>
+                  setLightboxState((prev) => ({
+                    ...prev,
+                    index: (prev.index + 1) % prev.images.length
+                  }))
+                }
+                style={{
+                  position: 'absolute',
+                  right: '8px',
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  width: '38px',
+                  height: '38px',
+                  borderRadius: 'var(--radius-base, 6px)',
+                  border: '1px solid rgba(255, 255, 255, 0.35)',
+                  background: 'rgba(15, 23, 42, 0.65)',
+                  color: '#ffffff',
+                  fontSize: '20px',
+                  cursor: 'pointer'
+                }}
+              >
+                ›
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

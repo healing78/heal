@@ -5,7 +5,8 @@ export default function PendingApprovalPage({
   currentUser,
   communityConfig = {},
   onLogout,
-  onRefresh
+  onRefresh,
+  onNavigateMyHub = null
 }) {
   const [refreshing, setRefreshing] = useState(false);
   const [copyFeedback, setCopyFeedback] = useState('');
@@ -203,6 +204,19 @@ export default function PendingApprovalPage({
             다른 카카오 계정으로 로그인 / 로그아웃
           </button>
         </div>
+
+        {onNavigateMyHub && (
+          <div style={{ display: 'flex', justifyContent: 'center', marginTop: '4px' }}>
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              style={{ fontSize: '12.5px' }}
+              onClick={onNavigateMyHub}
+            >
+              내 모임 · 초대 모임 이동
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

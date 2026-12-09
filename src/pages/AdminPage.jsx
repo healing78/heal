@@ -5,6 +5,7 @@ import {
   ROLE_META
 } from '../core/communityRules';
 import { formatScheduleDetailText } from '../core/routeMeta';
+import { canViewHealing78Meeting } from '../core/spaceRules';
 
 const AVATAR_BG_PALETTE = [
   '#f59e0b',
@@ -69,9 +70,19 @@ export default function AdminPage({
   const [adminMeetingsLimit, setAdminMeetingsLimit] = useState(25);
   const adminMeetingSentinelRef = useRef(null);
 
+  const visibleMeetings = useMemo(
+    () =>
+      (meetings || []).filter((m) =>
+        canViewHealing78Meeting(m, currentUser, communityConfig)
+      ),
+    [meetings, currentUser, communityConfig]
+  );
+
   const sortedAdminMeetings = useMemo(() => {
-    return [...meetings].sort((a, b) => String(b.date || b.id).localeCompare(String(a.date || a.id)));
-  }, [meetings]);
+    return [...visibleMeetings].sort((a, b) =>
+      String(b.date || b.id).localeCompare(String(a.date || a.id))
+    );
+  }, [visibleMeetings]);
 
   const displayedAdminMeetings = useMemo(() => {
     return sortedAdminMeetings.slice(0, adminMeetingsLimit);
@@ -188,10 +199,10 @@ export default function AdminPage({
   );
 
   // Lounge early access requests
-  const pendingLoungeRequests = meetings.filter(
+  const pendingLoungeRequests = visibleMeetings.filter(
     (m) => m.requestAttendance !== false && m.loungeStatus === 'requested'
   );
-  const approvedLoungeMeetings = meetings.filter(
+  const approvedLoungeMeetings = visibleMeetings.filter(
     (m) => m.requestAttendance !== false && m.loungeStatus === 'approved'
   );
 
@@ -343,7 +354,7 @@ export default function AdminPage({
             className={`subtab-btn ${subTab === 'meetings' ? 'active' : ''}`}
             onClick={() => setSubTab('meetings')}
           >
-            모임 관리 ({meetings.length})
+            모임 관리 ({visibleMeetings.length})
           </button>
           <button
             type="button"
@@ -747,11 +758,11 @@ export default function AdminPage({
               <p className="sub-meta">최신순 전체 모임 목록 · 카드 클릭 시 모임 상세로 이동합니다.</p>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span className="platform-badge">{meetings.length}건</span>
+              <span className="platform-badge">{visibleMeetings.length}건</span>
             </div>
           </div>
 
-          {meetings.length === 0 ? (
+          {visibleMeetings.length === 0 ? (
             <p className="muted-text">등록된 모임이 없습니다.</p>
           ) : (
             <div className="divider-list">

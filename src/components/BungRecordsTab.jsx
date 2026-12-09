@@ -4,11 +4,13 @@ import {
   formatAllMeetingsToKakaoDocument,
   parseBungDocument
 } from '../core/bungParser';
+import { canViewHealing78Meeting } from '../core/spaceRules';
 
 export default function BungRecordsTab({
   meetings = [],
   members = [],
   currentUser,
+  communityConfig = {},
   onSelectMeetingId,
   onCreateMeeting,
   onNavigateTab
@@ -71,14 +73,20 @@ export default function BungRecordsTab({
     });
   };
 
+  const accessibleMeetings = useMemo(() => {
+    return (meetings || []).filter((m) =>
+      canViewHealing78Meeting(m, currentUser, communityConfig)
+    );
+  }, [meetings, currentUser, communityConfig]);
+
   // Sort all meetings descending (newest first)
   const sortedMeetings = useMemo(() => {
-    return [...meetings].sort((a, b) => {
+    return [...accessibleMeetings].sort((a, b) => {
       const dateA = a.dateOnly || a.date || '';
       const dateB = b.dateOnly || b.date || '';
       return dateB.localeCompare(dateA);
     });
-  }, [meetings]);
+  }, [accessibleMeetings]);
 
   // Year breakdown counts
   const yearCounts = useMemo(() => {

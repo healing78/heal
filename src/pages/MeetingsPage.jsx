@@ -6,6 +6,10 @@ import {
   cleanScheduleLocation,
   detectRegionFromText
 } from '../core/communityRules';
+import {
+  canViewHealing78Meeting,
+  isHealing78SecretMeeting
+} from '../core/spaceRules';
 import BungRecordsTab from '../components/BungRecordsTab';
 import ErrorBoundary from '../components/ErrorBoundary';
 
@@ -151,7 +155,9 @@ export default function MeetingsPage({
     allDay: false,
     placeDetail: '',
     advanceDeposit: '',
-    requestAttendance: true
+    requestAttendance: true,
+    isSecret: false,
+    scoreEnabled: false
   });
 
   const hostEligible = currentUser ? canCreateMeeting(currentUser) : false;
@@ -205,6 +211,7 @@ export default function MeetingsPage({
     const detected = detectedFromPlace.recognized ? detectedFromPlace : detectedFromTitle;
     const resolvedRegion = detected.recognized ? detected.group.name : '';
 
+    const isSecret = Boolean(newSchedule.isSecret);
     const created = await onCreateMeeting({
       title: titleInput,
       dateOnly: newSchedule.dateOnly,
@@ -217,6 +224,8 @@ export default function MeetingsPage({
       region: resolvedRegion,
       advanceDeposit: Number(newSchedule.advanceDeposit) || 0,
       requestAttendance: newSchedule.requestAttendance,
+      visibility: isSecret ? 'secret' : 'public',
+      scoreEnabled: isSecret ? Boolean(newSchedule.scoreEnabled) : true,
       treasurerUid: currentUser.uid,
       type: 'Casual',
       rounds: placeInput ? [{ id: 'r-1', placeName: placeInput, mapUrl: '' }] : []
@@ -233,7 +242,9 @@ export default function MeetingsPage({
       placeDetail: '',
       region: '',
       advanceDeposit: '',
-      requestAttendance: true
+      requestAttendance: true,
+      isSecret: false,
+      scoreEnabled: false
     });
     setSubTab('open');
     setShowCreateForm(false);
@@ -246,16 +257,22 @@ export default function MeetingsPage({
     setDisplayLimit(25);
   }, [activeSubTab]);
 
+  const visibleMeetings = useMemo(() => {
+    return (meetings || []).filter((m) =>
+      canViewHealing78Meeting(m, currentUser, communityConfig)
+    );
+  }, [meetings, currentUser, communityConfig]);
+
   const openCount = useMemo(() => {
-    return meetings.filter((m) => !isPastMeeting(m, todayStr)).length;
-  }, [meetings, todayStr]);
+    return visibleMeetings.filter((m) => !isPastMeeting(m, todayStr)).length;
+  }, [visibleMeetings, todayStr]);
 
   const pastCount = useMemo(() => {
-    return meetings.filter((m) => isPastMeeting(m, todayStr)).length;
-  }, [meetings, todayStr]);
+    return visibleMeetings.filter((m) => isPastMeeting(m, todayStr)).length;
+  }, [visibleMeetings, todayStr]);
 
   const filteredMeetings = useMemo(() => {
-    return meetings.filter((m) => {
+    return visibleMeetings.filter((m) => {
       const isPast = isPastMeeting(m, todayStr);
       if (activeSubTab === 'open') return !isPast;
       if (activeSubTab === 'past' || activeSubTab === 'settled') return isPast;
@@ -270,7 +287,7 @@ export default function MeetingsPage({
       }
       return true;
     });
-  }, [meetings, activeSubTab, todayStr, currentUser]);
+  }, [visibleMeetings, activeSubTab, todayStr, currentUser]);
 
   // Sort chronologically and group by Year-Month
   // For past meetings, sort in descending order (most recent first)
@@ -435,7 +452,7 @@ export default function MeetingsPage({
               className={`meetings-subtab-btn ${activeSubTab === 'records' ? 'active' : ''}`}
               onClick={() => setSubTab('records')}
             >
-              🔒 벙기록 ({meetings.length})
+              🔒 벙기록 ({visibleMeetings.length})
             </button>
           )}
         </div>
@@ -654,7 +671,7 @@ export default function MeetingsPage({
                     <polyline points="20 6 9 17 4 12" />
                   </svg>
                 </div>
-                <div className="calendar-body-col calendar-toggle-row">
+                <div className="calendar-body-col has-divider calendar-toggle-row">
                   <span className="calendar-row-text">
                     참석 여부 응답 요청
                   </span>
@@ -679,6 +696,83 @@ export default function MeetingsPage({
                   </button>
                 </div>
               </div>
+
+              {/* Row 8: Secret Meeting Toggle */}
+              <div className="calendar-field-row">
+                <div className="calendar-icon-col" aria-hidden="true">
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="calendar-line-icon"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <rect x="5" y="11" width="14" height="10" rx="2" />
+                    <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                  </svg>
+                </div>
+                <div
+                  className={`calendar-body-col ${
+                    newSchedule.isSecret ? 'has-divider ' : ''
+                  }calendar-toggle-row`}
+                >
+                  <span className="calendar-row-text">비밀벙 (초대 전용)</span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={newSchedule.isSecret}
+                    aria-label="비밀벙 (초대 전용)"
+                    className={`calendar-switch ${
+                      newSchedule.isSecret ? 'is-on' : ''
+                    }`}
+                    onClick={() =>
+                      setNewSchedule((prev) => {
+                        const nextSecret = !prev.isSecret;
+                        return {
+                          ...prev,
+                          isSecret: nextSecret,
+                          scoreEnabled: nextSecret ? prev.scoreEnabled : false
+                        };
+                      })
+                    }
+                  >
+                    <span className="calendar-switch-thumb">
+                      <span className="calendar-switch-dash" />
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Row 9: Score Enabled Toggle (Secret Meetings Only) */}
+              {newSchedule.isSecret && (
+                <div className="calendar-field-row">
+                  <div className="calendar-icon-col" aria-hidden="true" />
+                  <div className="calendar-body-col calendar-toggle-row">
+                    <span className="calendar-row-text">벙점수 반영</span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={newSchedule.scoreEnabled}
+                      aria-label="벙점수 반영"
+                      className={`calendar-switch ${
+                        newSchedule.scoreEnabled ? 'is-on' : ''
+                      }`}
+                      onClick={() =>
+                        setNewSchedule((prev) => ({
+                          ...prev,
+                          scoreEnabled: !prev.scoreEnabled
+                        }))
+                      }
+                    >
+                      <span className="calendar-switch-thumb">
+                        <span className="calendar-switch-dash" />
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="btn-row" style={{ marginTop: '12px' }}>
@@ -700,9 +794,10 @@ export default function MeetingsPage({
       {/* Bung Records Sub-tab View (Admin Only) */}
       {adminUser && activeSubTab === 'records' ? (
         <BungRecordsTab
-          meetings={meetings}
+          meetings={visibleMeetings}
           members={members}
           currentUser={currentUser}
+          communityConfig={communityConfig}
           onSelectMeetingId={onSelectMeetingId}
           onCreateMeeting={onCreateMeeting}
           onNavigateTab={onNavigateTab}
@@ -777,6 +872,7 @@ export default function MeetingsPage({
                                   선입금 {Number(mtg.advanceDeposit).toLocaleString()}원
                                 </span>
                               )}
+                              {isHealing78SecretMeeting(mtg) ? '🔒 ' : ''}
                               {mtg.title}
                             </h3>
                             <div className="schedule-time">
