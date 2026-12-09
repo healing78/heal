@@ -24,8 +24,8 @@ Heal 플랫폼의 **커뮤니티 트위터 피드(`posts/{postId}`)**와 **3대 
     - 작성자가 접근 권한을 가진 모임(Healing78 모임 또는 동일 공간 내 모임) 중 1건을 첨부할 수 있으며, 피드 카드 내 첨부 카드를 탭하면 해당 모임 상세 또는 벙대기실로 즉시 이동합니다.
 - **동일 공간 전용 리포스트 및 인용 리포스트 (`canRepostAcrossSpaces`):**
   - 게시글 공유 확산을 지원하되, 폐쇄형 커뮤니티 및 사적 공간의 글이 타 공간으로 무단 유출되는 것을 방지하기 위해 **동일 스코프·동일 공간 내에서만 리포스트 및 인용 리포스트(Quote Repost)를 허용**합니다.
-  - `canRepostAcrossSpaces(sourcePost, targetScope, targetSpaceId)` 검증 규칙:
-    - `sourcePost.scope === targetScope`이고 `(sourcePost.spaceId || null) === (targetSpaceId || null)`일 때만 `true` 반환.
+  - `canRepostAcrossSpaces(sourcePost, targetSpaceId)` 검증 규칙:
+    - `sourcePost.spaceId`와 `targetSpaceId`가 모두 존재하고 정확히 일치(`sourcePost.spaceId === targetSpaceId`)할 때만 `true` 반환.
     - 교차 공간(예: `healing78` ↔ `space`, `space A` ↔ `space B`) 리포스트 시도는 UI 버튼 숨김 및 서비스/규칙 레벨에서 차단합니다.
   - 인용 리포스트는 원글 요약 카드(`repostOf`)와 함께 최대 500자의 인용 코멘트 및 해시태그를 작성할 수 있습니다.
 - **답글 스레드 (Replies):**
@@ -42,7 +42,7 @@ Heal 플랫폼의 **커뮤니티 트위터 피드(`posts/{postId}`)**와 **3대 
   1. **`전체 사진`:** 접근 가능한 모든 미디어를 최신순 그리드로 통합 표시.
   2. **`모임별`:** 모임 단위로 그룹핑된 앨범 폴더 카드 목록(모임명, 날짜, 사진 수, 잠금 상태 배지). 카드 클릭 시 해당 모임 사진 목록 또는 랜덤박스 잠금 해제 패널 표시.
   3. **`내 사진`:** 로그인 사용자가 직접 업로드했거나(`uploaderUid` / `authorUid`), 본인이 참석·공감한 모임에 속한 사진만 선별 표시.
-- **3대 원천 통합 집계 (`aggregateAlbumMedia`):**
+- **3대 원천 통합 집계 (`aggregateUnifiedAlbums`):**
   전용 앨범 탭은 별도 이중 업로드 없이 아래 3가지 원천 미디어를 단일 통합 뷰로 수집·정렬합니다:
   1. **모임 벙대기실 앨범:** `meetings[].album` (Healing78) 및 `privateMeetings[].album` (사적 공간/독립 모임)
   2. **커뮤니티 트위터 피드 사진:** `posts[].media` (최상위 게시글 및 답글에 첨부된 사진)
@@ -90,15 +90,20 @@ Heal 플랫폼의 **커뮤니티 트위터 피드(`posts/{postId}`)**와 **3대 
   }
   ```
 
-### Service & Utility API (`src/services/feedAlbumService.js`)
-- `extractHashtags(content)`: `#태그` 문자열 추출·정규화 순수 함수.
-- `canRepostAcrossSpaces(sourcePost, targetScope, targetSpaceId)`: 동일 공간 리포스트 가능 여부 판별 순수 함수.
-- `checkPayloadSizeGuard(docPayload, maxBytes = 850 * 1024)`: JSON 직렬화 바이트 크기 검사.
-- `createPost({ scope, spaceId, author, content, mediaFiles, attachedMeeting, replyToPostId, repostOf, isQuote })`
-- `togglePostLike(postId, uid)` / `pinPost(postId, adminUid, pinned)` / `deletePost(postId, actorUid)`
-- `uploadDirectAlbumMedia({ scope, spaceId, uploader, file, caption, communityConfig })`
-- `toggleUnifiedAlbumLike(item, uid)` / `deleteUnifiedAlbumItem(item)`
-- `aggregateAlbumMedia({ currentUser, isAdmin, meetings, privateMeetings, posts, directAlbums, scope, spaceId })`: 3대 원천 미디어 통합 및 `canViewMeetingAlbum` 권한 필터링 순수 함수.
+### Service & Utility API (`src/core/spaceRules.js`, `src/core/albumAggregator.js`, `src/services/feedService.js`, `src/services/albumService.js`)
+- **Pure Rules (`src/core/spaceRules.js`, `src/core/albumAggregator.js`):**
+  - `extractHashtags(text)`: `#태그` 문자열 추출·정규화 순수 함수.
+  - `canRepostAcrossSpaces(sourcePost, targetSpaceId)`: 동일 공간 리포스트 가능 여부 판별 순수 함수.
+  - `aggregateUnifiedAlbums({ isHealing78Member, currentUser, canonicalUid, healingMeetings, privateMeetings, spaces, posts, directAlbums, filterSpaceId, communityConfig })`: 3대 원천 미디어 통합 및 `canViewMeetingAlbum` 권한 필터링 순수 함수.
+- **Feed Service (`src/services/feedService.js`):**
+  - `subscribePostsForSpaces(spaceIds, cb)`
+  - `createPost({ spaceId, authorUid, authorName, content, images, attachedMeeting, repostOfPost, isQuote })`
+  - `togglePostLike(postId, uid)` / `togglePostPin(postId, isPinned)` / `deletePost(postId)`
+  - `addPostReply(postId, { authorUid, authorName, content, imageUrl, thumbUrl, replyToReplyId, replyToAuthorName })` / `deletePostReply(postId, replyId)` / `toggleReplyLike(postId, replyId, uid)`
+- **Album Service (`src/services/albumService.js`):**
+  - `subscribeDirectAlbumsForSpaces(spaceIds, cb)`
+  - `createDirectAlbumItem({ spaceId, uploaderUid, uploaderName, mediaType, url, thumbUrl, driveFileId, driveViewUrl, driveDownloadUrl, caption })`
+  - `toggleDirectAlbumLike(mediaId, uid)` / `deleteDirectAlbumItem(mediaId)`
 
 ## Edge Cases & Validation
 - **850KB 페이로드 초과 방지:** 다중 사진(4장)을 첨부했을 때 압축 후에도 직렬화 크기가 850KB를 넘으면 품질/해상도 2차 압축 또는 업로드 차단 인라인 경고를 표시해 Firestore 쓰기 실패를 사전에 방지합니다.
