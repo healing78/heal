@@ -133,6 +133,9 @@ export default function MeetingsPage({
   onSettleMeeting,
   onRollbackMeeting,
   onResettleMeetingRegion,
+  onRegenerateInviteToken = null,
+  onOpenMeetingGameRoom = null,
+  activeMeetingGameRooms = [],
   onNavigateTab
 }) {
   const [subTab, setSubTab] = useState('open'); // 'open' | 'past' | 'mine' | 'records'
@@ -393,6 +396,9 @@ export default function MeetingsPage({
           onSettleMeeting={onSettleMeeting}
           onRollbackMeeting={onRollbackMeeting}
           onResettleMeetingRegion={onResettleMeetingRegion}
+          onRegenerateInviteToken={onRegenerateInviteToken}
+          onOpenMeetingGameRoom={onOpenMeetingGameRoom}
+          activeMeetingGameRooms={activeMeetingGameRooms}
           onNavigateTab={onNavigateTab}
         />
         </Suspense>

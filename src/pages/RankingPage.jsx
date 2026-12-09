@@ -9,6 +9,8 @@ import {
   isMeetingEligibleForBungScore,
   BUNG_TIER_BADGES
 } from '../core/communityRules';
+import { isHealing78ScoredMeeting } from '../core/spaceRules';
+import GameLobbyPanel from '../components/games/GameLobbyPanel';
 
 /**
  * Calculates next milestone tier badge & remaining score needed.
@@ -41,21 +43,46 @@ function getRankBadgeClass(idx) {
   return 'rank-badge rank-normal';
 }
 
+const VALID_RANKING_SUB_TABS = ['total', 'monthly', 'history', 'games'];
+
 export default function RankingPage({
   currentUser,
   members = [],
   meetings = [],
   scoreLogs = [],
   onSelectMember,
-  onOpenMeetingDetail
+  onOpenMeetingDetail,
+  initialSubTab = 'total',
+  onSubTabChange,
+  canonicalUid = '',
+  gameRooms = [],
+  gameMatches = [],
+  onCreateGameRoom,
+  onOpenGameRoom,
+  onDeleteGameRoom
 }) {
-  const [subTab, setSubTab] = useState('total'); // 'total' | 'monthly' | 'history'
+  const [subTab, setSubTab] = useState(() =>
+    VALID_RANKING_SUB_TABS.includes(initialSubTab) ? initialSubTab : 'total'
+  ); // 'total' | 'monthly' | 'history' | 'games'
   const [searchQuery, setSearchQuery] = useState('');
   const [cityFilter, setCityFilter] = useState('ALL');
   const [historyPeriod, setHistoryPeriod] = useState('all'); // 'all' | 'monthly' | 'yearly'
   const [displayLimit, setDisplayLimit] = useState(30);
 
   const sentinelRef = useRef(null);
+
+  useEffect(() => {
+    if (VALID_RANKING_SUB_TABS.includes(initialSubTab)) {
+      setSubTab(initialSubTab);
+    }
+  }, [initialSubTab]);
+
+  const handleSelectSubTab = (nextTab) => {
+    setSubTab(nextTab);
+    if (onSubTabChange) {
+      onSubTabChange(nextTab);
+    }
+  };
 
   // 외출자(OnLeave), 방랑자(Wanderer), 강퇴자(Expelled), 탈퇴자(Withdrawn) 제외
   const activeMembers = useMemo(() => {
@@ -72,6 +99,7 @@ export default function RankingPage({
     const ymShort = `${String(now.getFullYear()).slice(2)}${String(now.getMonth() + 1).padStart(2, '0')}`;
 
     const currentMonthMeetings = meetings.filter((m) => {
+      if (!isHealing78ScoredMeeting(m)) return false;
       if (m.status !== 'settled') return false;
       const d = String(m.dateOnly || m.date || '');
       return d.startsWith(ymDash) || d.startsWith(ymShort);
@@ -149,8 +177,8 @@ export default function RankingPage({
 
   // Infinite Scroll Observer
   useEffect(() => {
-    if (subTab === 'history') return;
-    if (!sentinelRef.current) return;
+    if (subTab === 'history' || subTab === 'games') return undefined;
+    if (!sentinelRef.current) return undefined;
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -199,8 +227,9 @@ export default function RankingPage({
     const historyItems = [];
     const recordedMeetingIds = new Set();
 
-    // 1. Gather all attended meetings
+    // 1. Gather all attended scored meetings
     meetings.forEach((mtg) => {
+      if (!isHealing78ScoredMeeting(mtg)) return;
       const uids =
         mtg.confirmedParticipants ||
         mtg.applicants ||
@@ -312,18 +341,25 @@ export default function RankingPage({
       <section className="list-section">
         <h2>활동 랭킹</h2>
 
-        <div className="ranking-segmented-bar">
+        <div
+          className="ranking-segmented-bar"
+          style={{
+            gridTemplateColumns: currentUser
+              ? 'repeat(4, 1fr)'
+              : 'repeat(3, 1fr)'
+          }}
+        >
           <button
             type="button"
             className={`ranking-seg-btn ${subTab === 'total' ? 'active' : ''}`}
-            onClick={() => setSubTab('total')}
+            onClick={() => handleSelectSubTab('total')}
           >
             전체 ({activeMembers.length})
           </button>
           <button
             type="button"
             className={`ranking-seg-btn ${subTab === 'monthly' ? 'active' : ''}`}
-            onClick={() => setSubTab('monthly')}
+            onClick={() => handleSelectSubTab('monthly')}
           >
             이번 달 ({monthlyActiveCount})
           </button>
@@ -331,14 +367,21 @@ export default function RankingPage({
             <button
               type="button"
               className={`ranking-seg-btn ${subTab === 'history' ? 'active' : ''}`}
-              onClick={() => setSubTab('history')}
+              onClick={() => handleSelectSubTab('history')}
             >
               내 점수 ({fullScoreHistory.length})
             </button>
           )}
+          <button
+            type="button"
+            className={`ranking-seg-btn ${subTab === 'games' ? 'active' : ''}`}
+            onClick={() => handleSelectSubTab('games')}
+          >
+            게임
+          </button>
         </div>
 
-        {subTab !== 'history' && (
+        {subTab !== 'history' && subTab !== 'games' && (
           <div className="ranking-filter-bar">
             <div className="ranking-search-wrap">
               <span className="ranking-search-icon">🔍</span>
@@ -365,7 +408,7 @@ export default function RankingPage({
       </section>
 
       {/* 내 랭킹 고정 카드 & 바로가기 점프 (전체/이번달 탭) */}
-      {subTab !== 'history' && currentUser && myRankIndex !== -1 && (
+      {subTab !== 'history' && subTab !== 'games' && currentUser && myRankIndex !== -1 && (
         <section className="list-section" style={{ paddingBottom: 0 }}>
           <div className="ranking-my-top-card">
             <div className="my-rank-content">
@@ -396,9 +439,22 @@ export default function RankingPage({
       )}
 
       {/* =========================================================================
-          내 벙점수 탭 (과거 모임 연동 전체 히스토리 & 마일스톤 대시보드)
+          게임 로비 및 게임 랭킹 탭
           ========================================================================= */}
-      {subTab === 'history' && currentUser ? (
+      {subTab === 'games' ? (
+        <GameLobbyPanel
+          spaceId="healing78"
+          canonicalUid={canonicalUid || currentUser?.uid || ''}
+          currentDisplayName={
+            currentUser?.realName || currentUser?.displayName || '플레이어'
+          }
+          rooms={gameRooms}
+          matches={gameMatches}
+          onOpenRoom={onOpenGameRoom}
+          onCreateRoom={onCreateGameRoom}
+          onDeleteRoom={onDeleteGameRoom}
+        />
+      ) : subTab === 'history' && currentUser ? (
         <section className="list-section">
           {/* 상단 벙점수 대시보드 */}
           <div className="score-dashboard-grid">
@@ -421,7 +477,7 @@ export default function RankingPage({
             <div className="score-dash-card">
               <span className="dash-label">활동 횟수</span>
               <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-text)' }}>
-                참석 {currentUser.attendanceCount || fullScoreHistory.length}회 · 주최 {currentUser.hostCount || 0}회
+                참석 {currentUser.attendanceCount || fullScoreHistory.length}회 · 벙주 {currentUser.hostCount || 0}회
               </span>
             </div>
           </div>
@@ -491,7 +547,7 @@ export default function RankingPage({
                           className="role-pill"
                           style={{ backgroundColor: 'var(--color-primary, #0f172a)' }}
                         >
-                          주최
+                          벙주
                         </span>
                       )}
                       {item.isExpedition && (
@@ -564,7 +620,9 @@ export default function RankingPage({
                       </span>
                       <div className="rank-info">
                         <div className="rank-name-line">
-                          <strong>{formatMemberNickname(member)}</strong>
+                          <strong style={{ color: 'var(--color-text, #0f172a)' }}>
+                            {formatMemberNickname(member)}
+                          </strong>
                           <span
                             className="role-pill"
                             style={{

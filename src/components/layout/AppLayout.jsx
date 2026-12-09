@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { getPlatformInfo, MOBILE_BREAKPOINT } from '../../core/platform';
 import {
   formatMemberNickname,
@@ -10,11 +10,28 @@ import { HERO_IMAGE_PATH } from '../../core/routeMeta';
 import { THEME_OPTIONS } from '../../core/theme';
 import { isFirebaseConfigured } from '../../services/firebase';
 
-const BASE_NAV_ITEMS = [
+const HEALING78_BASE_NAV_ITEMS = [
   { id: 'home', label: '홈', icon: '🏠' },
   { id: 'meetings', label: '일정', icon: '📅' },
+  { id: 'albums', label: '앨범', icon: '🖼️' },
   { id: 'friends', label: '친구', icon: '👥' },
   { id: 'ranking', label: '랭킹', icon: '🏆' },
+  { id: 'profile', label: '내 정보', icon: '👤' }
+];
+
+const SPACE_NAV_ITEMS = [
+  { id: 'home', label: '홈', icon: '🏠' },
+  { id: 'meetings', label: '일정', icon: '📅' },
+  { id: 'albums', label: '앨범', icon: '🖼️' },
+  { id: 'games', label: '게임', icon: '🎮' },
+  { id: 'friends', label: '친구', icon: '👥' },
+  { id: 'settings', label: '설정', icon: '⚙️' }
+];
+
+const HUB_NAV_ITEMS = [
+  { id: 'home', label: '홈', icon: '🏠' },
+  { id: 'my', label: '내 모임', icon: '🧩' },
+  { id: 'albums', label: '앨범', icon: '🖼️' },
   { id: 'profile', label: '내 정보', icon: '👤' }
 ];
 
@@ -22,7 +39,7 @@ export default function AppLayout({
   activeTab,
   onChangeTab,
   currentUser,
-  members,
+  members = [],
   communityConfig = {},
   onSwitchUser,
   onResetDemoData,
@@ -32,52 +49,354 @@ export default function AppLayout({
   theme,
   onChangeTheme,
   isMasterTabEnabled = false,
+  scopeContext = 'healing78',
+  activeSpace = null,
+  activeSpaceSubTab = 'home',
+  isHealing78Member = false,
+  mySpaces = [],
+  onSelectSpaceContext,
+  onOpenNewSpaceCreator,
+  isApprovalBlocked,
   children
 }) {
   const [platformInfo, setPlatformInfo] = useState(() => getPlatformInfo());
+  const [openSwitcher, setOpenSwitcher] = useState(null); // null | 'pc' | 'mobile'
+  const pcSwitcherRef = useRef(null);
+  const mobileSwitcherRef = useRef(null);
 
   useEffect(() => {
-    const mediaQuery = window.matchMedia(
-      `(max-width: ${MOBILE_BREAKPOINT - 1}px)`
-    );
-    const handleChange = () => setPlatformInfo(getPlatformInfo());
+    const mediaQuery = window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`);
+    const handleResize = () => setPlatformInfo(getPlatformInfo());
 
-    mediaQuery.addEventListener('change', handleChange);
-    return () => mediaQuery.removeEventListener('change', handleChange);
+    mediaQuery.addEventListener('change', handleResize);
+    window.addEventListener('resize', handleResize);
+    return () => {
+      mediaQuery.removeEventListener('change', handleResize);
+      window.removeEventListener('resize', handleResize);
+    };
   }, []);
 
-  const isApprovalGateActive = Boolean(
-    currentUser &&
-      (currentUser.approvalStatus === 'pending' ||
-        currentUser.approvalStatus === 'rejected')
-  );
+  useEffect(() => {
+    if (!openSwitcher) return undefined;
+    const handlePointerDown = (e) => {
+      const target = e.target;
+      const inPc = pcSwitcherRef.current && pcSwitcherRef.current.contains(target);
+      const inMob =
+        mobileSwitcherRef.current && mobileSwitcherRef.current.contains(target);
+      if (!inPc && !inMob) {
+        setOpenSwitcher(null);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setOpenSwitcher(null);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [openSwitcher]);
 
-  const showAdminMenu = currentUser && !isApprovalGateActive && isAdminUser(currentUser, communityConfig);
+  const isApprovalGateActive =
+    typeof isApprovalBlocked === 'boolean'
+      ? isApprovalBlocked
+      : Boolean(
+          scopeContext === 'healing78' &&
+            currentUser &&
+            (currentUser.approvalStatus === 'pending' ||
+              currentUser.approvalStatus === 'rejected')
+        );
+
+  const canShowHealing78Brand =
+    scopeContext === 'healing78' && Boolean(isHealing78Member);
+
+  const showAdminMenu =
+    canShowHealing78Brand &&
+    currentUser &&
+    !isApprovalGateActive &&
+    isAdminUser(currentUser, communityConfig);
   const showMasterMenu =
+    canShowHealing78Brand &&
     currentUser &&
     !isApprovalGateActive &&
     isSuperAdmin(currentUser, communityConfig) &&
     Boolean(isMasterTabEnabled);
-  const navItems = isApprovalGateActive ? [] : [...BASE_NAV_ITEMS];
-  if (showAdminMenu) {
-    navItems.push({ id: 'admin', label: '운영', icon: '⚙️' });
-  }
-  if (showMasterMenu) {
-    navItems.push({ id: 'master', label: '마스터', icon: '👑' });
+
+  let navItems = [];
+  if (!isApprovalGateActive) {
+    if (scopeContext === 'space') {
+      navItems = [...SPACE_NAV_ITEMS];
+    } else if (scopeContext === 'hub') {
+      navItems = [...HUB_NAV_ITEMS];
+    } else {
+      navItems = [...HEALING78_BASE_NAV_ITEMS];
+      if (showAdminMenu) {
+        navItems.push({ id: 'admin', label: '운영', icon: '⚙️' });
+      }
+      if (showMasterMenu) {
+        navItems.push({ id: 'master', label: '마스터', icon: '👑' });
+      }
+    }
   }
 
-  const envLabel = platformInfo.isNative
-    ? `App (${platformInfo.platform.toUpperCase()})`
+  let activeNavId = activeTab;
+  if (scopeContext === 'space') {
+    activeNavId = activeSpaceSubTab || 'home';
+  } else if (scopeContext === 'hub') {
+    if (activeTab === 'private' || activeTab === 'games') {
+      activeNavId = 'my';
+    }
+  } else {
+    if (activeTab === 'members') activeNavId = 'friends';
+    else if (activeTab === 'reports' || activeTab === 'nickname') {
+      activeNavId = 'profile';
+    }
+  }
+
+  const envLabel = platformInfo.isNativeApp
+    ? `${platformInfo.platform.toUpperCase()} APP`
     : platformInfo.isMobileViewport
-      ? 'Mobile Web'
-      : 'PC Web';
-
-  const dbLabel = isFirebaseConfigured ? 'Firestore DB' : 'Local DB';
+      ? 'MOBILE WEB'
+      : 'PC WEB';
+  const dbLabel = isFirebaseConfigured ? 'DB 연결됨' : '로컬 데모';
   const isRoseTheme = theme === 'rose';
   const isExcelTheme = theme === 'excel';
 
+  const contextClass =
+    scopeContext === 'space'
+      ? 'is-private-space'
+      : scopeContext === 'hub'
+        ? 'is-external-context'
+        : '';
+  const healingClass = isHealing78Member ? '' : 'is-non-healing78';
+  const shellClassName = [
+    'app-shell',
+    `theme-${theme}`,
+    contextClass,
+    healingClass
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  const activeSpaceName = activeSpace?.name || '모임 공간';
+  const activeSpaceCount =
+    activeSpace?.memberCount ||
+    (Array.isArray(activeSpace?.memberUids) ? activeSpace.memberUids.length : 0);
+
+  const switcherLabel =
+    scopeContext === 'healing78' && isHealing78Member
+      ? 'Healing78'
+      : scopeContext === 'space'
+        ? activeSpaceName
+        : '내 모임';
+
+  const showSpaceSwitcher =
+    !isApprovalGateActive &&
+    typeof onSelectSpaceContext === 'function' &&
+    (isHealing78Member || mySpaces.length > 0);
+
+  const handleSelectSwitcherItem = (target) => {
+    setOpenSwitcher(null);
+    if (onSelectSpaceContext) {
+      onSelectSpaceContext(target);
+    }
+  };
+
+  const handleOpenCreator = () => {
+    setOpenSwitcher(null);
+    if (onOpenNewSpaceCreator) {
+      onOpenNewSpaceCreator();
+    }
+  };
+
+  const handleBrandClick = () => {
+    if (isApprovalGateActive) return;
+    if (scopeContext === 'space') {
+      onChangeTab('home');
+      return;
+    }
+    onChangeTab('home');
+  };
+
+  const renderSpaceSwitcher = (variant) => {
+    const isOpen = openSwitcher === variant;
+    const containerRef = variant === 'pc' ? pcSwitcherRef : mobileSwitcherRef;
+
+    return (
+      <div
+        className="space-switcher-wrap"
+        ref={containerRef}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          type="button"
+          className="space-switcher-btn"
+          aria-expanded={isOpen}
+          aria-haspopup="menu"
+          onClick={() => setOpenSwitcher(isOpen ? null : variant)}
+          title="공간 전환"
+        >
+          <span
+            style={{
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap'
+            }}
+          >
+            {switcherLabel}
+          </span>
+          <span aria-hidden="true" style={{ fontSize: '0.7rem', flexShrink: 0 }}>
+            ▾
+          </span>
+        </button>
+
+        {isOpen && (
+          <div className="space-switcher-menu" role="menu">
+            {isHealing78Member && (
+              <button
+                type="button"
+                role="menuitem"
+                className={`space-switcher-item ${
+                  scopeContext === 'healing78' ? 'active' : ''
+                }`}
+                onClick={() => handleSelectSwitcherItem({ kind: 'healing78' })}
+              >
+                <span>Healing78</span>
+                {scopeContext === 'healing78' && <span>✓</span>}
+              </button>
+            )}
+
+            <button
+              type="button"
+              role="menuitem"
+              className={`space-switcher-item ${
+                scopeContext === 'hub' ? 'active' : ''
+              }`}
+              onClick={() => handleSelectSwitcherItem({ kind: 'my' })}
+            >
+              <span>내 모임</span>
+              {scopeContext === 'hub' && <span>✓</span>}
+            </button>
+
+            {mySpaces.map((space) => {
+              const isSelected =
+                scopeContext === 'space' && activeSpace?.id === space.id;
+              return (
+                <button
+                  key={space.id}
+                  type="button"
+                  role="menuitem"
+                  className={`space-switcher-item ${isSelected ? 'active' : ''}`}
+                  onClick={() =>
+                    handleSelectSwitcherItem({ kind: 'space', spaceId: space.id })
+                  }
+                >
+                  <span
+                    style={{
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap'
+                    }}
+                  >
+                    {space.name || '모임 공간'}
+                  </span>
+                  {isSelected && <span>✓</span>}
+                </button>
+              );
+            })}
+
+            {onOpenNewSpaceCreator && (
+              <button
+                type="button"
+                role="menuitem"
+                className="space-switcher-item"
+                onClick={handleOpenCreator}
+                style={{
+                  borderTop: '1px solid var(--color-divider)',
+                  marginTop: '2px',
+                  paddingTop: '9px'
+                }}
+              >
+                <span>+ 새 공간</span>
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const renderBrandBlock = () => {
+    if (canShowHealing78Brand) {
+      return (
+        <>
+          {isRoseTheme ? (
+            <img src={HERO_IMAGE_PATH} alt="Healing78" className="brand-avatar" />
+          ) : (
+            <span className="brand-mono-badge">{isExcelTheme ? 'XLS' : 'H78'}</span>
+          )}
+          <div>
+            <div className="brand-name-row">
+              <span>Healing78</span>
+              <span className="platform-badge">{envLabel}</span>
+            </div>
+            <div className="sub-meta">since 2024 · {dbLabel}</div>
+          </div>
+        </>
+      );
+    }
+
+    if (scopeContext === 'space') {
+      const spaceInitial = Array.from(activeSpaceName.trim())[0] || '모';
+      return (
+        <>
+          <span className="brand-mono-badge">
+            {isExcelTheme ? 'XLS' : spaceInitial}
+          </span>
+          <div style={{ minWidth: 0 }}>
+            <div className="brand-name-row">
+              <span
+                style={{
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap'
+                }}
+              >
+                {activeSpaceName}
+              </span>
+              <span className="platform-badge">{envLabel}</span>
+            </div>
+            <div className="sub-meta">
+              {activeSpaceCount}명 · {dbLabel}
+            </div>
+          </div>
+        </>
+      );
+    }
+
+    return (
+      <>
+        <span className="brand-mono-badge">{isExcelTheme ? 'XLS' : 'M'}</span>
+        <div style={{ minWidth: 0 }}>
+          <div className="brand-name-row">
+            <span>내 모임</span>
+            <span className="platform-badge">{envLabel}</span>
+          </div>
+          <div className="sub-meta">
+            {mySpaces.length}개 공간 · {dbLabel}
+          </div>
+        </div>
+      </>
+    );
+  };
+
   return (
-    <div className={`app-shell theme-${theme}`}>
+    <div
+      className={shellClassName}
+      data-context={scopeContext}
+      data-healing78={String(Boolean(isHealing78Member))}
+    >
       {/* PC Left Sidebar (Visible >= 768px) */}
       <aside className="pc-sidebar">
         <div className="pc-brand-box">
@@ -85,29 +404,14 @@ export default function AppLayout({
             className="brand-title"
             role="button"
             tabIndex={0}
-            onClick={isApprovalGateActive ? undefined : () => onChangeTab('home')}
-            onKeyDown={(e) => !isApprovalGateActive && e.key === 'Enter' && onChangeTab('home')}
+            onClick={handleBrandClick}
+            onKeyDown={(e) => e.key === 'Enter' && handleBrandClick()}
             style={{ cursor: isApprovalGateActive ? 'default' : 'pointer' }}
           >
-            {isRoseTheme ? (
-              <img
-                src={HERO_IMAGE_PATH}
-                alt="Healing78"
-                className="brand-avatar"
-              />
-            ) : (
-              <span className="brand-mono-badge">
-                {isExcelTheme ? 'XLS' : 'H78'}
-              </span>
-            )}
-            <div>
-              <div className="brand-name-row">
-                <span>Healing78</span>
-                <span className="platform-badge">{envLabel}</span>
-              </div>
-              <div className="sub-meta">since 2024 · {dbLabel}</div>
-            </div>
+            {renderBrandBlock()}
           </div>
+
+          {showSpaceSwitcher && renderSpaceSwitcher('pc')}
 
           <div className="pc-summary-pill" title={headerSummary}>
             {isExcelTheme ? `fx  ${headerSummary}` : headerSummary}
@@ -128,13 +432,13 @@ export default function AppLayout({
           </div>
         </div>
 
-        {!isApprovalGateActive && (
+        {!isApprovalGateActive && navItems.length > 0 && (
           <ul className="nav-list">
             {navItems.map((item) => (
               <li key={item.id}>
                 <button
                   type="button"
-                  className={`nav-btn ${activeTab === item.id ? 'active' : ''}`}
+                  className={`nav-btn ${activeNavId === item.id ? 'active' : ''}`}
                   onClick={() => onChangeTab(item.id)}
                 >
                   {isRoseTheme && <span className="nav-icon">{item.icon}</span>}
@@ -153,10 +457,10 @@ export default function AppLayout({
             style={{ width: '100%', marginBottom: '8px' }}
             onClick={onShareCurrentRoute}
           >
-            {isRoseTheme ? '🔗 현재 페이지 카톡 공유' : '현재 페이지 링크 공유'}
+            {isRoseTheme ? '🔗 현재 페이지 링크 공유' : '현재 페이지 링크 공유'}
           </button>
 
-          {isMasterTabEnabled && onSwitchUser && (
+          {canShowHealing78Brand && isMasterTabEnabled && onSwitchUser && (
             <>
               <label htmlFor="pc-user-switch" className="switcher-label">
                 현재 로그인 계정 (마스터 권한 체험)
@@ -193,28 +497,38 @@ export default function AppLayout({
 
       {/* Main Content Wrapper */}
       <div className="main-container">
-        {/* Mobile Top Header: 20-char key info summary + Theme Switcher [무채색/엑셀/로즈] + Share */}
+        {/* Mobile Top Header */}
         <header className="mobile-header">
-          <div
-            className="mobile-header-left"
-            role="button"
-            tabIndex={0}
-            onClick={() => onChangeTab('home')}
-            onKeyDown={(e) => e.key === 'Enter' && onChangeTab('home')}
-          >
-            {isRoseTheme && (
-              <img
-                src={HERO_IMAGE_PATH}
-                alt="Healing78 로고"
-                className="header-logo-thumb"
-              />
-            )}
-            {isExcelTheme && (
-              <span className="excel-fx-badge" aria-hidden="true">
-                fx
-              </span>
-            )}
-            <h1 className="header-summary-title">{headerSummary}</h1>
+          <div className="mobile-header-left">
+            {showSpaceSwitcher && renderSpaceSwitcher('mobile')}
+
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={handleBrandClick}
+              onKeyDown={(e) => e.key === 'Enter' && handleBrandClick()}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                minWidth: 0,
+                cursor: isApprovalGateActive ? 'default' : 'pointer'
+              }}
+            >
+              {canShowHealing78Brand && isRoseTheme && !showSpaceSwitcher && (
+                <img
+                  src={HERO_IMAGE_PATH}
+                  alt="Healing78 로고"
+                  className="header-logo-thumb"
+                />
+              )}
+              {isExcelTheme && !showSpaceSwitcher && (
+                <span className="excel-fx-badge" aria-hidden="true">
+                  fx
+                </span>
+              )}
+              <h1 className="header-summary-title">{headerSummary}</h1>
+            </div>
           </div>
 
           <div className="mobile-header-actions">
@@ -260,7 +574,7 @@ export default function AppLayout({
           </div>
         </header>
 
-        {/* Optional Excel Column Header Bar (A | B | C | D) when Excel Theme is active */}
+        {/* Optional Excel Column Header Bar */}
         {isExcelTheme && (
           <div className="excel-col-bar" aria-hidden="true">
             <span className="excel-row-num">1</span>
@@ -281,28 +595,28 @@ export default function AppLayout({
         {/* Mobile & Native App Bottom Tab Bar */}
         {!isApprovalGateActive && navItems.length > 0 && (
           <nav
-            className="mobile-tabbar"
+            className={`mobile-tabbar ${navItems.length >= 6 ? 'is-dense' : ''}`}
             style={{
-              gridTemplateColumns: `repeat(${navItems.length}, 1fr)`
+              gridTemplateColumns: `repeat(${navItems.length}, minmax(0, 1fr))`
             }}
             aria-label="모바일 하단 메뉴"
           >
             {navItems.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className={`tab-btn ${activeTab === item.id ? 'active' : ''}`}
-              onClick={() => onChangeTab(item.id)}
-            >
-              {isRoseTheme && (
-                <span className="tab-icon" aria-hidden="true">
-                  {item.icon}
-                </span>
-              )}
-              <span className="tab-label">{item.label}</span>
-            </button>
-          ))}
-        </nav>
+              <button
+                key={item.id}
+                type="button"
+                className={`tab-btn ${activeNavId === item.id ? 'active' : ''}`}
+                onClick={() => onChangeTab(item.id)}
+              >
+                {isRoseTheme && (
+                  <span className="tab-icon" aria-hidden="true">
+                    {item.icon}
+                  </span>
+                )}
+                <span className="tab-label">{item.label}</span>
+              </button>
+            ))}
+          </nav>
         )}
       </div>
     </div>

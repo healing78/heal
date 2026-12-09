@@ -43,6 +43,12 @@ import {
   isMeetingLoungeOpen,
   shareRouteInfo
 } from '../core/routeMeta';
+import {
+  buildMeetingScope,
+  formatScopedUserName,
+  isHealing78ScoredMeeting,
+  isHealing78SecretMeeting
+} from '../core/spaceRules';
 
 const WEEKDAY_SHORT_KO = ['일', '월', '화', '수', '목', '금', '토'];
 const WEEKDAY_FULL_KO = [
@@ -418,7 +424,7 @@ export default function MeetingDetailPage({
   meeting,
   allMeetings = [],
   currentUser,
-  members,
+  members = [],
   communityConfig,
   initialSubView = null,
   onUpdateSubView,
@@ -433,8 +439,42 @@ export default function MeetingDetailPage({
   onSettleMeeting,
   onRollbackMeeting,
   onResettleMeetingRegion,
-  onNavigateTab
+  onNavigateTab,
+  meetingScope = null,
+  onReopenMeeting = null,
+  onRegenerateInviteToken = null,
+  onOpenMeetingGameRoom = null,
+  activeMeetingGameRooms = [],
+  onInviteHealingMember = null
 }) {
+  const effectiveScope = useMemo(() => {
+    const baseScope =
+      meetingScope ||
+      buildMeetingScope({
+        meeting,
+        kind: 'healing78',
+        currentUid: currentUser?.uid || '',
+        healingMember: currentUser,
+        communityConfig
+      });
+    return baseScope?.communityConfig !== undefined
+      ? baseScope
+      : { ...baseScope, communityConfig };
+  }, [meetingScope, meeting, currentUser, communityConfig]);
+  const isHealing78Scope = effectiveScope.kind === 'healing78';
+  const scoreEnabled = Boolean(
+    isHealing78Scope && meetingScope?.scoreEnabled === undefined
+      ? isHealing78ScoredMeeting(meeting)
+      : effectiveScope.scoreEnabled
+  );
+  const requiresScoreRegion = isHealing78Scope && scoreEnabled;
+  const displayMemberName = (m) =>
+    formatScopedUserName(m, effectiveScope.kind) || '참석자';
+  const shortMemberName = (m) =>
+    isHealing78Scope
+      ? m?.realName || m?.displayName || m?.nickname || '참석자'
+      : displayMemberName(m);
+
   const isBungMeeting = meeting.requestAttendance !== false;
   const [viewMode, setViewMode] = useState(() =>
     initialSubView === 'lounge' && isBungMeeting ? 'lounge' : 'detail'
@@ -556,8 +596,8 @@ export default function MeetingDetailPage({
 
   // Album & Random Box states
   const album = Array.isArray(meeting.album) ? meeting.album : [];
-  const canViewAlbum = canViewMeetingAlbum(currentUser, meeting);
-  const canUpload = canUploadMeetingMedia(currentUser, meeting);
+  const canViewAlbum = canViewMeetingAlbum(currentUser, meeting, effectiveScope);
+  const canUpload = canUploadMeetingMedia(currentUser, meeting, effectiveScope);
 
   const [activeLightboxItem, setActiveLightboxItem] = useState(null);
   const [uploadingMedia, setUploadingMedia] = useState(false);
@@ -656,6 +696,15 @@ export default function MeetingDetailPage({
   const [copiedLounge, setCopiedLounge] = useState(false);
   const [loungeRequestPending, setLoungeRequestPending] = useState(false);
   const [expeditionToast, setExpeditionToast] = useState('');
+  const [manualAdjError, setManualAdjError] = useState('');
+  const [inlineSponsorError, setInlineSponsorError] = useState('');
+  const [preExpenseError, setPreExpenseError] = useState('');
+  const [copiedRawPlaceIdx, setCopiedRawPlaceIdx] = useState(null);
+  const [copiedInviteLink, setCopiedInviteLink] = useState(false);
+  const [inviteTokenNotice, setInviteTokenNotice] = useState('');
+  const [isRegeneratingInvite, setIsRegeneratingInvite] = useState(false);
+  const [secretMemberSearchQuery, setSecretMemberSearchQuery] = useState('');
+  const [isSecretMemberSearchOpen, setIsSecretMemberSearchOpen] = useState(false);
 
   const [showResettleSection, setShowResettleSection] = useState(false);
   const [selectedResettleRegion, setSelectedResettleRegion] = useState(
@@ -689,8 +738,17 @@ export default function MeetingDetailPage({
       typeof window !== 'undefined' && window.location?.origin
         ? window.location.origin
         : 'https://healing78.web.app';
-    const directUrl = `${origin}/meetings/${meeting.id}/lounge`;
-    const shareText = `[Healing78 벙대기실 #${meeting.id}] ${meeting.title}\n일시: ${meeting.date}\n${directUrl}`;
+    const inviteQuery =
+      (effectiveScope.kind === 'standalone' ||
+        (isHealing78Scope && isHealing78SecretMeeting(meeting))) &&
+      meeting.inviteToken
+        ? `?invite=${encodeURIComponent(meeting.inviteToken)}`
+        : '';
+    const directUrl = `${origin}${effectiveScope.baseSharePath}/lounge${inviteQuery}`;
+    const labelPrefix = isHealing78Scope
+      ? `Healing78 벙대기실 #${meeting.id}`
+      : `${effectiveScope.spaceName || meeting.title || '모임'} 벙대기실`;
+    const shareText = `[${labelPrefix}] ${meeting.title}\n일시: ${meeting.date}\n${directUrl}`;
 
     try {
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
@@ -703,43 +761,65 @@ export default function MeetingDetailPage({
     }
   };
 
-  const adminUser = isAdminUser(currentUser, communityConfig);
-  // 방장만 일정 삭제 권한 소유 (부방장은 삭제 불가, 수정만 가능)
-  const isLeader = Boolean(
-    currentUser && (currentUser.role === 'Leader' || currentUser.uid === communityConfig?.leaderUid)
-  );
-  const isMeetingSettled = meeting.status === 'settled';
-  // 마감(settled) 시 벙주는 수정/삭제 불가 및 버튼 제거, 오직 운영진(adminUser)만 관리 가능
-  const canManage = isMeetingSettled
-    ? adminUser
-    : canManageMeeting(currentUser, meeting, communityConfig);
-
-  // 마감된 벙대기실에서 운영진이 [운영진 수정]을 눌렀을 때 마감 롤백 후 재마감 가능 상태로 전환 (A2 결정 사항)
-  const handleAdminReopenForEdit = async () => {
-    if (!adminUser || !isMeetingSettled || !onRollbackMeeting) return;
-    if (
-      !window.confirm(
-        '마감된 벙을 다시 오픈하여 수정하시겠습니까?\n\n(참석자들에게 이미 지급된 점수가 회수/롤백되며, 운영진이 수정한 후 다시 최종 마감할 수 있습니다.)'
+  const adminUser = isHealing78Scope
+    ? isAdminUser(currentUser, communityConfig)
+    : Boolean(effectiveScope.isSpaceAdmin);
+  // 방장만 일정 삭제 권한 소유 (부방장은 삭제 불가, 수정만 가능). 비-힐링78 스코프는 effectiveScope.canDeleteMeeting 사용
+  const isLeader = isHealing78Scope
+    ? Boolean(
+        currentUser &&
+          (currentUser.role === 'Leader' ||
+            currentUser.uid === communityConfig?.leaderUid)
       )
-    ) {
-      return;
-    }
-    await onRollbackMeeting(meeting.id);
+    : Boolean(effectiveScope.canDeleteMeeting);
+  const isMeetingSettled = meeting.status === 'settled';
+  const canManageBase = isHealing78Scope
+    ? canManageMeeting(currentUser, meeting, communityConfig)
+    : Boolean(
+        adminUser ||
+          (currentUser?.uid &&
+            (currentUser.uid === meeting.hostUid ||
+              currentUser.uid === meeting.treasurerUid))
+      );
+  // 마감(settled) 시 점수 반영 Healing78 벙은 운영진(adminUser)만 관리 가능; 비점수/외부 모임은 host/admin 재오픈 가능
+  const canManage = isMeetingSettled
+    ? isHealing78Scope && scoreEnabled
+      ? adminUser
+      : canManageBase
+    : canManageBase;
+
+  // 마감된 벙대기실에서 재오픈 시 2단계 탭 확인 후 롤백 또는 재오픈 수행
+  const handleAdminReopenForEdit = () => {
+    if (!canManage || !isMeetingSettled) return;
+    if (!onReopenMeeting && !onRollbackMeeting) return;
+    runArmed('reopen-settled-meeting', async () => {
+      if (onReopenMeeting) {
+        await onReopenMeeting(meeting.id);
+      } else if (onRollbackMeeting) {
+        await onRollbackMeeting(meeting.id);
+      }
+    });
   };
   const applicants = meeting.applicants || [];
   const confirmedList = meeting.confirmedParticipants || [];
   const isApplied = applicants.includes(currentUser?.uid);
   const isConfirmedParticipant = confirmedList.includes(currentUser?.uid);
-  const isUserPending = Boolean(
-    currentUser && (currentUser.approvalStatus === 'pending' || currentUser.approvalStatus === 'rejected')
-  );
+  const isUserPending =
+    isHealing78Scope &&
+    Boolean(
+      currentUser &&
+        (currentUser.approvalStatus === 'pending' ||
+          currentUser.approvalStatus === 'rejected')
+    );
 
   // Only attendees, host/treasurer, or admin can view the 벙대기실 (rounds, settlement, safe return)
   const canAccessLounge =
     isApplied || isConfirmedParticipant || canManage || adminUser;
 
   const todayStr = getTodayDateString();
-  const loungeOpen = isMeetingLoungeOpen(meeting, todayStr) || adminUser;
+  const loungeOpen = !isHealing78Scope
+    ? true
+    : isMeetingLoungeOpen(meeting, todayStr) || adminUser;
 
   const isLoungeRequested = meeting.loungeStatus === 'requested';
   const isMyLoungeRequest =
@@ -757,6 +837,7 @@ export default function MeetingDetailPage({
         loungeRequest: {
           requestedByUid: currentUser.uid,
           requestedByName:
+            currentUser.displayName ||
             currentUser.name ||
             currentUser.realName ||
             currentUser.nickname ||
@@ -835,7 +916,12 @@ export default function MeetingDetailPage({
   const sortedMembers = useMemo(() => {
     return [...(members || [])]
       .filter((m) => m && typeof m === 'object')
-      .sort((a, b) => (a.realName || '').localeCompare(b.realName || '', 'ko'));
+      .sort((a, b) =>
+        (a.realName || a.displayName || '').localeCompare(
+          b.realName || b.displayName || '',
+          'ko'
+        )
+      );
   }, [members]);
 
   const filteredHostCandidates = useMemo(() => {
@@ -844,9 +930,10 @@ export default function MeetingDetailPage({
     return sortedMembers
       .filter((m) => {
         const real = (m.realName || '').toLowerCase();
+        const disp = (m.displayName || '').toLowerCase();
         const nick = (m.nickname || '').toLowerCase();
         const city = (m.city || m.homeCity || '').toLowerCase();
-        return real.includes(q) || nick.includes(q) || city.includes(q);
+        return real.includes(q) || disp.includes(q) || nick.includes(q) || city.includes(q);
       })
       .slice(0, 20);
   }, [sortedMembers, hostSearchQuery]);
@@ -857,9 +944,10 @@ export default function MeetingDetailPage({
     return sortedMembers
       .filter((m) => {
         const real = (m.realName || '').toLowerCase();
+        const disp = (m.displayName || '').toLowerCase();
         const nick = (m.nickname || '').toLowerCase();
         const city = (m.city || m.homeCity || '').toLowerCase();
-        return real.includes(q) || nick.includes(q) || city.includes(q);
+        return real.includes(q) || disp.includes(q) || nick.includes(q) || city.includes(q);
       })
       .slice(0, 20);
   }, [sortedMembers, treasurerSearchQuery]);
@@ -1030,29 +1118,41 @@ export default function MeetingDetailPage({
     (uid) => !enteredAttendeeUids.includes(uid)
   );
 
-  // 벙대기실 미입장 참석자 명단 복사 및 공유 ("힐링78\n카일 수원 기 남\n루크 인천 기 남\nURL")
+  // 벙대기실 미입장 참석자 명단 복사 및 공유
   const handleShareLoungeAttendees = async (e) => {
     if (e && e.stopPropagation) e.stopPropagation();
     const notEnteredNicknames = notEnteredAttendeeUids
       .map((uid) => {
         const m = members.find((mem) => mem.uid === uid);
-        return m ? formatMemberNickname(m) : uid;
+        return m ? displayMemberName(m) : uid;
       })
       .filter(Boolean);
 
-    const lines = ['힐링78'];
+    const headerLabel = isHealing78Scope
+      ? '힐링78'
+      : effectiveScope.spaceName || meeting.title || '모임';
+    const lines = [headerLabel];
     if (notEnteredNicknames.length > 0) {
       lines.push(...notEnteredNicknames);
     } else {
       lines.push('참석자 전원 대기실 입장 완료! 🎉');
     }
     const loungeShareText = lines.join('\n');
-    const loungePath = `/meetings/${encodeURIComponent(meeting.id)}/lounge`;
+    const inviteQuery =
+      (effectiveScope.kind === 'standalone' ||
+        (isHealing78Scope && isHealing78SecretMeeting(meeting))) &&
+      meeting.inviteToken
+        ? `?invite=${encodeURIComponent(meeting.inviteToken)}`
+        : '';
+    const loungePath = `${effectiveScope.baseSharePath}/lounge${inviteQuery}`;
 
     const result = await shareRouteInfo({
       shareText: loungeShareText,
-      headerSummary: '힐링78 - 일정',
-      sharePath: loungePath
+      headerSummary: isHealing78Scope
+        ? '힐링78 - 일정'
+        : `${headerLabel} - ${meeting.title || '일정'}`,
+      sharePath: loungePath,
+      isNeutral: !isHealing78Scope
     });
 
     if (result.copied) {
@@ -1178,13 +1278,17 @@ export default function MeetingDetailPage({
       date: combinedDate,
       location: cleanPlace,
       placeDetail: cleanPlace,
-      region: editRegionDetected.recognized
-        ? editRegionDetected.group.name
-        : (infoForm.region || meeting.region || ''),
+      region: requiresScoreRegion
+        ? editRegionDetected.recognized
+          ? editRegionDetected.group.name
+          : infoForm.region || meeting.region || ''
+        : infoForm.region || meeting.region || '',
       advanceDeposit: Number(infoForm.advanceDeposit) || 0,
       requestAttendance: infoForm.requestAttendance,
       treasurerUid: infoForm.treasurerUid,
-      type: adminUser ? infoForm.type : meeting.type,
+      ...(isHealing78Scope
+        ? { type: (adminUser ? infoForm.type : meeting.type) || 'Casual' }
+        : {}),
       description: infoForm.description.trim()
     });
     setEditingInfo(false);
@@ -1432,14 +1536,15 @@ export default function MeetingDetailPage({
     setShowAdvanceDepositModal(false);
   };
 
-  // Apply Manual Adjustment (Q4-A: 동일 금액 대상자 일괄 적용 옵션)
-  const handleApplyManualAdjustment = async (targetUid) => {
+  // Apply Manual Adjustment (Q4-A: 동일 금액 대상자 일괄 적용 옵션, 2-tap confirm)
+  const handleApplyManualAdjustment = (targetUid) => {
     if (!canManage) return;
     const adj = Number(manualAdjInput);
     if (isNaN(adj) || adj === 0) {
-      alert('유효한 조정 금액을 입력해 주세요.');
+      setManualAdjError('유효한 조정 금액을 입력해 주세요.');
       return;
     }
+    setManualAdjError('');
 
     const targetRow = settlement.participantRows.find((r) => r.uid === targetUid);
     if (!targetRow) return;
@@ -1455,33 +1560,27 @@ export default function MeetingDetailPage({
         .map((r) => r.uid);
     }
 
-    const isDiscount = adj > 0;
-    const confirmMsg =
-      applySameAmountToAll && uidsToApply.length > 1
-        ? `현재 금액(${curBase.toLocaleString()}원)이 같은 참석자 ${uidsToApply.length}명에게 일괄로 ${
-            isDiscount ? `${adj.toLocaleString()}원 할인` : `${Math.abs(adj).toLocaleString()}원 추가`
-          }을 적용하시겠습니까?\n\n(적용 후 부담금: ${newBase.toLocaleString()}원)`
-        : `조정 금액(${isDiscount ? `-${adj.toLocaleString()}원` : `+${Math.abs(adj).toLocaleString()}원`})을 적용하시겠습니까?\n\n(적용 후 부담금: ${newBase.toLocaleString()}원)`;
+    runArmed(`manual-adj:${targetUid}`, async () => {
+      const nextManuals = { ...(meeting.manualAmounts || {}) };
+      uidsToApply.forEach((u) => {
+        nextManuals[u] = newBase;
+      });
 
-    if (!window.confirm(confirmMsg)) return;
-
-    const nextManuals = { ...(meeting.manualAmounts || {}) };
-    uidsToApply.forEach((u) => {
-      nextManuals[u] = newBase;
+      await onUpdateMeeting(meeting.id, { manualAmounts: nextManuals });
+      setAdjustingUid(null);
+      setManualAdjInput('');
+      setManualAdjError('');
     });
-
-    await onUpdateMeeting(meeting.id, { manualAmounts: nextManuals });
-    setAdjustingUid(null);
-    setManualAdjInput('');
   };
 
   // Add 1-line compact sponsorship
   const handleAddInlineSponsorship = async () => {
     const numeric = Number(inlineSponsorAmount);
     if (!inlineSponsorUid || !numeric || numeric <= 0) {
-      alert('찬조자와 찬조 금액을 올바르게 입력해 주세요.');
+      setInlineSponsorError('찬조자와 찬조 금액을 올바르게 입력해 주세요.');
       return;
     }
+    setInlineSponsorError('');
     const entry = {
       id: `sp-${Date.now()}`,
       uid: inlineSponsorUid,
@@ -1503,9 +1602,10 @@ export default function MeetingDetailPage({
   const handleAddPreExpense = async () => {
     const numeric = Number(preExpenseAmount);
     if (!preExpenseTitle.trim() || !preExpensePayerUid || !numeric || numeric <= 0) {
-      alert('항목명, 결제자, 지출 금액을 올바르게 입력해 주세요.');
+      setPreExpenseError('항목명, 결제자, 지출 금액을 올바르게 입력해 주세요.');
       return;
     }
+    setPreExpenseError('');
     const entry = {
       id: `pe-${Date.now()}`,
       title: preExpenseTitle.trim(),
@@ -1525,17 +1625,18 @@ export default function MeetingDetailPage({
     setPreExpensePayerSearchQuery('');
   };
 
-  const handleDeletePreExpense = async (peId) => {
+  const handleDeletePreExpense = (peId) => {
     if (!canManage) return;
-    if (!window.confirm('해당 사전 지출 항목을 삭제하시겠습니까?')) return;
-    const nextPre = (meeting.preExpenses || []).filter((p) => p.id !== peId);
-    await onUpdateMeeting(meeting.id, { preExpenses: nextPre });
+    runArmed(`del-pre-exp:${peId}`, async () => {
+      const nextPre = (meeting.preExpenses || []).filter((p) => p.id !== peId);
+      await onUpdateMeeting(meeting.id, { preExpenses: nextPre });
+    });
   };
 
-  // Finalize meeting & grant attendance/expedition scores
+  // Finalize meeting & grant attendance/expedition scores (Healing78 scored only)
   const handleFinalizeSettlement = async () => {
     if (!canManage || meeting.status === 'settled') return;
-    if (!regionDetection.recognized && !settleFallbackRegion) {
+    if (requiresScoreRegion && !regionDetection.recognized && !settleFallbackRegion) {
       setShowRegionRequiredMsg(true);
       return;
     }
@@ -1550,25 +1651,41 @@ export default function MeetingDetailPage({
         ].filter(Boolean)
       )
     );
-    const resolvedLoc = resolveMeetingRegionLocation(meeting, regionDetection, settleFallbackRegion);
+    const resolvedLoc = requiresScoreRegion
+      ? resolveMeetingRegionLocation(meeting, regionDetection, settleFallbackRegion)
+      : (meeting.region || meeting.location || '');
     await onSettleMeeting(meeting.id, finalUids, resolvedLoc);
   };
 
   // Copy meeting settlement summary report text for KakaoTalk
   const handleCopySettlementReport = async () => {
+    const origin =
+      typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : 'https://healing78.web.app';
+    const reportBrand = isHealing78Scope
+      ? `Healing78 정산 리포트 #${meeting.id}`
+      : `${effectiveScope.spaceName || meeting.title || '모임'} 정산 리포트`;
+    const inviteQuery =
+      (effectiveScope.kind === 'standalone' ||
+        (isHealing78Scope && isHealing78SecretMeeting(meeting))) &&
+      meeting.inviteToken
+        ? `?invite=${encodeURIComponent(meeting.inviteToken)}`
+        : '';
+    const detailUrl = `${origin}${effectiveScope.baseSharePath}${inviteQuery}`;
     const lines = [
-      `[Healing78 정산 리포트 #${meeting.id}]`,
+      `[${reportBrand}]`,
       `■ 일정명: ${meeting.title}`,
-      `■ 일시/지역: ${meeting.date} (${meeting.location})`,
-      `■ 벙주: ${hostMember ? formatMemberNickname(hostMember) : meeting.hostUid}`,
+      `■ 일시/지역: ${meeting.date}${meeting.location ? ` (${meeting.location})` : ''}`,
+      `■ 벙주: ${hostMember ? displayMemberName(hostMember) : meeting.hostUid}`,
       `■ 총무(입금계좌): ${
-        treasurerMember ? formatMemberNickname(treasurerMember) : treasurerUid
+        treasurerMember ? displayMemberName(treasurerMember) : treasurerUid
       } / ${treasurerMember?.bankAccount || '계좌 미등록'}`,
       `■ 총 비용: ${settlement.totalGrossCost.toLocaleString()}원 (골든벨 ${settlement.totalGoldenBellCost.toLocaleString()}원 / 찬조금 ${settlement.totalSponsorship.toLocaleString()}원)`,
       `--- 개인별 정산 내역 ---`,
       ...settlement.participantRows.map((row) => {
         const m = members.find((mem) => mem.uid === row.uid);
-        const nick = m ? m.realName : row.uid;
+        const nick = m ? shortMemberName(m) : row.uid;
         const statusText = row.confirmed
           ? '컨펌완료'
           : row.paid
@@ -1580,7 +1697,7 @@ export default function MeetingDetailPage({
             : `받을 정산금 ${Math.abs(row.netToPay).toLocaleString()}원`;
         return `· ${nick} (${row.attendedRounds.join(',') || '미참석'}): 부담 ${row.finalShare.toLocaleString()}원 / ${netLabel} [${statusText}]`;
       }),
-      `상세 보기: https://healing78.web.app/meetings/${meeting.id}`
+      `상세 보기: ${detailUrl}`
     ];
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
@@ -1610,6 +1727,7 @@ export default function MeetingDetailPage({
     const newComment = {
       id: `cmt-${Date.now()}`,
       uid: currentUser.uid,
+      authorName: displayMemberName(currentUser),
       text: commentInput.trim(),
       createdAt: `${hh}:${mm}`
     };
@@ -1634,7 +1752,10 @@ export default function MeetingDetailPage({
     setUploadError('');
     setUploadStatus(`총 ${files.length}개 파일 준비 중...`);
 
-    const bridgeUrl = getGoogleDriveBridgeUrl(communityConfig);
+    const bridgeUrl = isHealing78Scope ? getGoogleDriveBridgeUrl(communityConfig) : '';
+    const uploaderLabel = isHealing78Scope
+      ? currentUser.realName || '회원'
+      : currentUser.displayName || currentUser.realName || currentUser.nickname || '참석자';
     const newItems = [];
     const uploadErrors = [];
 
@@ -1660,7 +1781,7 @@ export default function MeetingDetailPage({
               bridgeUrl,
               meetingId: meeting.id,
               meetingTitle: meeting.title,
-              uploaderName: currentUser.realName || '회원',
+              uploaderName: uploaderLabel,
               mimeType: file.type,
               base64Data
             });
@@ -1670,7 +1791,7 @@ export default function MeetingDetailPage({
             id: `media-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
             meetingId: meeting.id,
             uploaderUid: currentUser.uid,
-            uploaderName: currentUser.realName || '회원',
+            uploaderName: uploaderLabel,
             mediaType: 'video',
             url: driveRes?.viewUrl || base64Data,
             thumbUrl: videoThumb.thumbUrl,
@@ -1690,7 +1811,7 @@ export default function MeetingDetailPage({
               bridgeUrl,
               meetingId: meeting.id,
               meetingTitle: meeting.title,
-              uploaderName: currentUser.realName || '회원',
+              uploaderName: uploaderLabel,
               mimeType: compressed.mimeType,
               base64Data: compressed.dataUrl
             });
@@ -1705,7 +1826,7 @@ export default function MeetingDetailPage({
             id: `media-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
             meetingId: meeting.id,
             uploaderUid: currentUser.uid,
-            uploaderName: currentUser.realName || '회원',
+            uploaderName: uploaderLabel,
             mediaType: 'image',
             url: driveViewUrl || compressed.dataUrl,
             thumbUrl: compressed.thumbUrl,
@@ -1793,13 +1914,13 @@ export default function MeetingDetailPage({
     if ((!textToSend?.trim() && !photoItem) || !currentUser || !onUpdateMeeting)
       return;
     const cleanText = (textToSend || '').trim();
+    const senderLabel = isHealing78Scope
+      ? currentUser.realName || currentUser.displayName || currentUser.nickname || '참석자'
+      : currentUser.displayName || currentUser.realName || currentUser.nickname || '참석자';
     const newMsg = {
       id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       senderUid: currentUser.uid,
-      senderName:
-        currentUser.realName ||
-        currentUser.nickname ||
-        '참석자',
+      senderName: senderLabel,
       text: cleanText,
       imageUrl: photoItem?.url || '',
       thumbUrl: photoItem?.thumbUrl || photoItem?.url || '',
@@ -1820,10 +1941,13 @@ export default function MeetingDetailPage({
     if (!file || !currentUser || !onUpdateMeeting) return;
     try {
       const compressed = await compressImage(file);
+      const senderLabel = isHealing78Scope
+        ? currentUser.realName || currentUser.displayName || currentUser.nickname || '참석자'
+        : currentUser.displayName || currentUser.realName || currentUser.nickname || '참석자';
       const mediaItem = {
         id: `photo-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         uploaderUid: currentUser.uid,
-        uploaderName: currentUser.realName || '회원',
+        uploaderName: senderLabel,
         mediaType: 'image',
         url: compressed.dataUrl,
         thumbUrl: compressed.thumbUrl,
@@ -1835,10 +1959,7 @@ export default function MeetingDetailPage({
       const newMsg = {
         id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         senderUid: currentUser.uid,
-        senderName:
-          currentUser.realName ||
-          currentUser.nickname ||
-          '참석자',
+        senderName: senderLabel,
         text: '',
         imageUrl: compressed.dataUrl,
         thumbUrl: compressed.thumbUrl,
@@ -1944,31 +2065,34 @@ export default function MeetingDetailPage({
     }
   };
 
-  // 마감탭 전용 정렬: 1순위 본인, 2순위 운영진, 3순위 가나다순
+  // 마감탭 전용 정렬: 1순위 본인, 2순위 운영진(점수 반영 힐링78만), 3순위 가나다순
   const sortedClosingAttendeeUids = useMemo(() => {
     return [...displayAttendeeUids].sort((a, b) => {
       if (a === currentUser?.uid) return -1;
       if (b === currentUser?.uid) return 1;
       const ma = members.find((m) => m.uid === a);
       const mb = members.find((m) => m.uid === b);
-      const isOpA =
-        ma?.role === 'Leader' ||
-        ma?.role === 'Deputy' ||
-        ma?.uid === communityConfig?.leaderUid;
-      const isOpB =
-        mb?.role === 'Leader' ||
-        mb?.role === 'Deputy' ||
-        mb?.uid === communityConfig?.leaderUid;
-      if (isOpA && !isOpB) return -1;
-      if (!isOpA && isOpB) return 1;
-      const nameA = ma?.realName || '';
-      const nameB = mb?.realName || '';
+      if (requiresScoreRegion) {
+        const isOpA =
+          ma?.role === 'Leader' ||
+          ma?.role === 'Deputy' ||
+          ma?.uid === communityConfig?.leaderUid;
+        const isOpB =
+          mb?.role === 'Leader' ||
+          mb?.role === 'Deputy' ||
+          mb?.uid === communityConfig?.leaderUid;
+        if (isOpA && !isOpB) return -1;
+        if (!isOpA && isOpB) return 1;
+      }
+      const nameA = ma?.realName || ma?.displayName || '';
+      const nameB = mb?.realName || mb?.displayName || '';
       return nameA.localeCompare(nameB, 'ko');
     });
-  }, [displayAttendeeUids, currentUser?.uid, members, communityConfig]);
+  }, [displayAttendeeUids, currentUser?.uid, members, communityConfig, requiresScoreRegion]);
 
-  // 마감탭 승급 및 뱃지 변경 감지 (신입 -> 정회원 승급 또는 마일스톤 티어 뱃지 획득 시에만 축하 섹션 노출)
+  // 마감탭 승급 및 뱃지 변경 감지 (힐링78 점수 반영 모임에서만 노출)
   const closingCelebrations = useMemo(() => {
+    if (!requiresScoreRegion) return [];
     const list = [];
     displayAttendeeUids.forEach((uid) => {
       const m = members.find((mem) => mem.uid === uid);
@@ -1993,6 +2117,7 @@ export default function MeetingDetailPage({
     });
     return list;
   }, [
+    requiresScoreRegion,
     displayAttendeeUids,
     members,
     regionDetection,
@@ -2017,9 +2142,10 @@ export default function MeetingDetailPage({
     return nonAttendees
       .filter((m) => {
         const real = (m.realName || '').toLowerCase();
+        const disp = (m.displayName || '').toLowerCase();
         const nick = (m.nickname || '').toLowerCase();
         const city = (m.city || m.homeCity || '').toLowerCase();
-        return real.includes(q) || nick.includes(q) || city.includes(q);
+        return real.includes(q) || disp.includes(q) || nick.includes(q) || city.includes(q);
       })
       .slice(0, 20);
   }, [sortedMembers, displayAttendeeUids, attendeeSearchQuery]);
@@ -2035,9 +2161,10 @@ export default function MeetingDetailPage({
     return sortedMembers
       .filter((m) => {
         const real = (m.realName || '').toLowerCase();
+        const disp = (m.displayName || '').toLowerCase();
         const nick = (m.nickname || '').toLowerCase();
         const city = (m.city || m.homeCity || '').toLowerCase();
-        return real.includes(q) || nick.includes(q) || city.includes(q);
+        return real.includes(q) || disp.includes(q) || nick.includes(q) || city.includes(q);
       })
       .slice(0, 25);
   }, [sortedMembers, attendeeMembers, displayAttendeeUids, sponsorSearchQuery]);
@@ -2048,9 +2175,10 @@ export default function MeetingDetailPage({
     return sortedMembers
       .filter((m) => {
         const real = (m.realName || '').toLowerCase();
+        const disp = (m.displayName || '').toLowerCase();
         const nick = (m.nickname || '').toLowerCase();
         const city = (m.city || m.homeCity || '').toLowerCase();
-        return real.includes(q) || nick.includes(q) || city.includes(q);
+        return real.includes(q) || disp.includes(q) || nick.includes(q) || city.includes(q);
       })
       .slice(0, 20);
   }, [sortedMembers, inlineSponsorSearchQuery]);
@@ -2061,12 +2189,98 @@ export default function MeetingDetailPage({
     return sortedMembers
       .filter((m) => {
         const real = (m.realName || '').toLowerCase();
+        const disp = (m.displayName || '').toLowerCase();
         const nick = (m.nickname || '').toLowerCase();
         const city = (m.city || m.homeCity || '').toLowerCase();
-        return real.includes(q) || nick.includes(q) || city.includes(q);
+        return real.includes(q) || disp.includes(q) || nick.includes(q) || city.includes(q);
       })
       .slice(0, 20);
   }, [sortedMembers, preExpensePayerSearchQuery]);
+
+  const isSecretHealingMeeting = isHealing78Scope && isHealing78SecretMeeting(meeting);
+  const showInviteLinkBar = effectiveScope.kind === 'standalone' || isSecretHealingMeeting;
+  const showSecretMemberPicker = isSecretHealingMeeting && canManage;
+
+  const secretAllowedUids = useMemo(() => {
+    const raw = Array.isArray(meeting.allowedUids) ? meeting.allowedUids : [];
+    return Array.from(new Set([meeting.hostUid, ...raw].filter(Boolean)));
+  }, [meeting.hostUid, meeting.allowedUids]);
+
+  const filteredSecretInviteCandidates = useMemo(() => {
+    const allowedSet = new Set(secretAllowedUids);
+    const nonInvited = sortedMembers.filter((m) => m?.uid && !allowedSet.has(m.uid));
+    const q = secretMemberSearchQuery.trim().toLowerCase();
+    if (!q) return nonInvited.slice(0, 15);
+    return nonInvited
+      .filter((m) => {
+        const real = (m.realName || '').toLowerCase();
+        const disp = (m.displayName || '').toLowerCase();
+        const nick = (m.nickname || '').toLowerCase();
+        const city = (m.city || m.homeCity || '').toLowerCase();
+        return real.includes(q) || disp.includes(q) || nick.includes(q) || city.includes(q);
+      })
+      .slice(0, 20);
+  }, [sortedMembers, secretAllowedUids, secretMemberSearchQuery]);
+
+  const handleCopyInviteLink = async () => {
+    const origin =
+      typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : 'https://healing78.web.app';
+    const tokenPart = meeting.inviteToken || '';
+    const inviteUrl = `${origin}${effectiveScope.baseSharePath}?invite=${tokenPart}`;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(inviteUrl);
+        setCopiedInviteLink(true);
+        setInviteTokenNotice('');
+        setTimeout(() => setCopiedInviteLink(false), 2000);
+      }
+    } catch (err) {
+      console.warn('Copy invite link failed:', err);
+      setInviteTokenNotice('초대 링크 복사에 실패했습니다.');
+    }
+  };
+
+  const handleRegenerateInviteLink = () => {
+    if (!canManage || !onRegenerateInviteToken || isRegeneratingInvite) return;
+    runArmed('regen-invite-token', async () => {
+      setIsRegeneratingInvite(true);
+      setInviteTokenNotice('');
+      try {
+        await onRegenerateInviteToken(meeting.id);
+        setInviteTokenNotice('초대 링크가 재발급되었습니다.');
+        setTimeout(() => setInviteTokenNotice(''), 2500);
+      } catch (err) {
+        console.error('Regenerate invite token failed:', err);
+        setInviteTokenNotice('링크 재발급에 실패했습니다.');
+      } finally {
+        setIsRegeneratingInvite(false);
+      }
+    });
+  };
+
+  const handleAddSecretAllowedUid = async (targetUid) => {
+    if (!showSecretMemberPicker || !targetUid) return;
+    const currentAllowed = Array.isArray(meeting.allowedUids) ? meeting.allowedUids : [];
+    const nextAllowed = Array.from(
+      new Set([meeting.hostUid, ...currentAllowed, targetUid].filter(Boolean))
+    );
+    if (onUpdateMeeting) {
+      await onUpdateMeeting(meeting.id, { allowedUids: nextAllowed });
+    } else if (onInviteHealingMember) {
+      await onInviteHealingMember(meeting.id, targetUid);
+    }
+    setSecretMemberSearchQuery('');
+  };
+
+  const handleRemoveSecretAllowedUid = async (targetUid) => {
+    if (!showSecretMemberPicker || !targetUid || targetUid === meeting.hostUid) return;
+    if (!onUpdateMeeting) return;
+    const currentAllowed = Array.isArray(meeting.allowedUids) ? meeting.allowedUids : [];
+    const nextAllowed = currentAllowed.filter((uid) => uid !== targetUid);
+    await onUpdateMeeting(meeting.id, { allowedUids: nextAllowed });
+  };
 
   return (
     <div
@@ -2109,7 +2323,7 @@ export default function MeetingDetailPage({
                 >
                   {editingInfo
                     ? '수정 닫기'
-                    : adminUser
+                    : adminUser && isHealing78Scope
                     ? '운영진 일정 수정'
                     : '일정 수정'}
                 </button>
@@ -2130,7 +2344,7 @@ export default function MeetingDetailPage({
             <button
               type="button"
               className="btn btn-outline btn-sm"
-              onClick={() => onShareMeeting(meeting)}
+              onClick={() => onShareMeeting && onShareMeeting(meeting)}
             >
               공유
             </button>
@@ -2205,7 +2419,9 @@ export default function MeetingDetailPage({
                           className={`detail-attend-pill ${
                             isApplied ? 'is-attending' : ''
                           }`}
-                          onClick={() => onToggleApplyMeeting(meeting.id)}
+                          onClick={() =>
+                            onToggleApplyMeeting && onToggleApplyMeeting(meeting.id)
+                          }
                         >
                           {isApplied ? '참석 ✓' : '참석'}
                         </button>
@@ -2256,10 +2472,19 @@ export default function MeetingDetailPage({
                           className="feed-avatar-circle sm"
                           style={{ backgroundColor: getAvatarBg(uid) }}
                         >
-                          {(mem.realName || mem.name || mem.nickname || '회').slice(0, 1)}
+                          {(
+                            mem.realName ||
+                            mem.displayName ||
+                            mem.name ||
+                            mem.nickname ||
+                            '회'
+                          ).slice(0, 1)}
                         </span>
-                        <span className="detail-attendee-nick">
-                          {formatMemberNickname(mem)}
+                        <span
+                          className="detail-attendee-nick"
+                          style={{ color: 'var(--color-text, #0f172a)' }}
+                        >
+                          {displayMemberName(mem)}
                         </span>
                         {isHost && (
                           <span className="platform-badge">벙주</span>
@@ -2275,6 +2500,168 @@ export default function MeetingDetailPage({
             </div>
           )}
         </div>
+
+        {/* Invite Link Bar & Healing78 Secret Member Picker */}
+        {(showInviteLinkBar || showSecretMemberPicker) && (
+          <div
+            className="card-box"
+            style={{
+              marginTop: '10px',
+              padding: '12px 14px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px',
+              background: 'var(--color-surface, #ffffff)',
+              border: '1px solid var(--color-divider, #e2e8f0)',
+              borderRadius: 'var(--radius-base)'
+            }}
+          >
+            {showInviteLinkBar && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '8px',
+                  flexWrap: 'wrap'
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+                  <strong style={{ fontSize: '13px', color: 'var(--color-text, #0f172a)' }}>
+                    {isSecretHealingMeeting ? '🔒 비밀벙 초대' : '초대 링크'}
+                  </strong>
+                  {inviteTokenNotice && (
+                    <span style={{ fontSize: '11.5px', color: 'var(--color-text-muted, #64748b)' }}>
+                      {inviteTokenNotice}
+                    </span>
+                  )}
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    onClick={handleCopyInviteLink}
+                  >
+                    {copiedInviteLink ? '복사됨 ✓' : '초대 링크 복사'}
+                  </button>
+                  {canManage && onRegenerateInviteToken && (
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${
+                        isArmed('regen-invite-token') ? 'btn-primary' : 'btn-outline'
+                      }`}
+                      disabled={isRegeneratingInvite}
+                      onClick={handleRegenerateInviteLink}
+                    >
+                      {isRegeneratingInvite
+                        ? '재발급 중...'
+                        : isArmed('regen-invite-token')
+                        ? '재발급 확인'
+                        : '링크 재발급'}
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {showSecretMemberPicker && (
+              <div
+                style={{
+                  paddingTop: showInviteLinkBar ? '8px' : 0,
+                  borderTop: showInviteLinkBar
+                    ? '1px solid var(--color-divider, #e2e8f0)'
+                    : 'none',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '8px'
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '8px'
+                  }}
+                >
+                  <strong style={{ fontSize: '12.5px', color: 'var(--color-text, #0f172a)' }}>
+                    초대된 회원 ({secretAllowedUids.length}명)
+                  </strong>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-xs"
+                    onClick={() => setIsSecretMemberSearchOpen((prev) => !prev)}
+                  >
+                    {isSecretMemberSearchOpen ? '검색 닫기' : '+ 회원 초대'}
+                  </button>
+                </div>
+
+                <div className="admin-edit-chip-wrap">
+                  {secretAllowedUids.map((uid) => {
+                    const mem = members.find((m) => m.uid === uid);
+                    const isHostUid = uid === meeting.hostUid;
+                    const label = mem ? displayMemberName(mem) : uid;
+                    return (
+                      <button
+                        key={uid}
+                        type="button"
+                        disabled={isHostUid}
+                        className={`admin-edit-member-chip ${isHostUid ? 'is-host' : ''}`}
+                        style={{ color: 'var(--color-text, #0f172a)' }}
+                        onClick={() => handleRemoveSecretAllowedUid(uid)}
+                      >
+                        <span style={{ color: 'var(--color-text, #0f172a)' }}>{label}</span>
+                        <span className="admin-edit-role-tag">
+                          {isHostUid ? '벙주' : '제외 ✕'}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {isSecretMemberSearchOpen && (
+                  <div className="admin-edit-search-box">
+                    <input
+                      type="text"
+                      className="admin-edit-search-input"
+                      placeholder="초대할 회원 검색 (이름·닉네임·지역)"
+                      value={secretMemberSearchQuery}
+                      onChange={(e) => setSecretMemberSearchQuery(e.target.value)}
+                    />
+                    <div className="admin-edit-search-list">
+                      {filteredSecretInviteCandidates.length === 0 ? (
+                        <div
+                          style={{
+                            padding: '8px',
+                            fontSize: '12px',
+                            color: 'var(--color-text-muted, #64748b)'
+                          }}
+                        >
+                          검색 결과가 없습니다.
+                        </div>
+                      ) : (
+                        filteredSecretInviteCandidates.map((m) => (
+                          <button
+                            key={m.uid}
+                            type="button"
+                            className="admin-edit-search-item"
+                            style={{ color: 'var(--color-text, #0f172a)' }}
+                            onClick={() => handleAddSecretAllowedUid(m.uid)}
+                          >
+                            <span style={{ color: 'var(--color-text, #0f172a)' }}>
+                              {displayMemberName(m)}
+                            </span>
+                            <span className="admin-edit-role-tag">+ 초대</span>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Host / Treasurer / Admin Basic Info Edit Form (Matches Calendar Card Style) */}
         {editingInfo && canManage && (
@@ -2471,8 +2858,8 @@ export default function MeetingDetailPage({
                     ))}
                   </datalist>
 
-                  {/* Smart Region Detection / Fallback Dropdown */}
-                  {infoForm.placeDetail.trim() && (
+                  {/* Smart Region Detection / Fallback Dropdown (점수 반영 힐링78 모임 전용) */}
+                  {requiresScoreRegion && infoForm.placeDetail.trim() && (
                     <div style={{ marginTop: '4px', fontSize: '11px' }}>
                       {editRegionDetected.recognized ? (
                         <span style={{ color: '#059669', fontWeight: 600 }}>
@@ -2667,12 +3054,12 @@ export default function MeetingDetailPage({
                 <div className="admin-edit-accordion-meta">
                   <span>
                     {hostMember
-                      ? formatMemberNickname(hostMember)
+                      ? displayMemberName(hostMember)
                       : meeting.hostUid}
                     {treasurerUid &&
                     treasurerUid !== meeting.hostUid &&
                     treasurerMember
-                      ? ` · 총무 ${treasurerMember.realName || treasurerMember.name || '회원'}`
+                      ? ` · 총무 ${shortMemberName(treasurerMember)}`
                       : ''}
                   </span>
                   <span className="admin-edit-accordion-arrow">
@@ -2688,7 +3075,7 @@ export default function MeetingDetailPage({
                     <span className="admin-edit-row-label">벙주</span>
                     <span className="admin-edit-row-value">
                       {hostMember
-                        ? formatMemberNickname(hostMember)
+                        ? displayMemberName(hostMember)
                         : meeting.hostUid}
                     </span>
                     <button
@@ -2705,7 +3092,7 @@ export default function MeetingDetailPage({
                       <input
                         type="text"
                         className="admin-edit-search-input"
-                        placeholder="벙주 이름·닉네임·지역 검색"
+                        placeholder="벙주 이름·닉네임 검색"
                         value={hostSearchQuery}
                         onChange={(e) => setHostSearchQuery(e.target.value)}
                       />
@@ -2719,7 +3106,7 @@ export default function MeetingDetailPage({
                             }`}
                             onClick={() => handleAdminChangeHost(m.uid)}
                           >
-                            <span>{formatMemberNickname(m)}</span>
+                            <span>{displayMemberName(m)}</span>
                             <span className="sub-meta">{m.city || ''}</span>
                           </button>
                         ))}
@@ -2734,10 +3121,10 @@ export default function MeetingDetailPage({
                       {!meeting.treasurerUid ||
                       meeting.treasurerUid === meeting.hostUid
                         ? hostMember
-                          ? formatMemberNickname(hostMember)
+                          ? displayMemberName(hostMember)
                           : '벙주'
                         : treasurerMember
-                          ? formatMemberNickname(treasurerMember)
+                          ? displayMemberName(treasurerMember)
                           : meeting.treasurerUid}
                     </span>
                     <div className="btn-row">
@@ -2770,7 +3157,7 @@ export default function MeetingDetailPage({
                       <input
                         type="text"
                         className="admin-edit-search-input"
-                        placeholder="총무 이름·닉네임·지역 검색"
+                        placeholder="총무 이름·닉네임 검색"
                         value={treasurerSearchQuery}
                         onChange={(e) =>
                           setTreasurerSearchQuery(e.target.value)
@@ -2786,7 +3173,7 @@ export default function MeetingDetailPage({
                             }`}
                             onClick={() => handleAdminChangeTreasurer(m.uid)}
                           >
-                            <span>{formatMemberNickname(m)}</span>
+                            <span>{displayMemberName(m)}</span>
                             <span className="sub-meta">
                               {m.bankAccount ? '계좌등록' : m.city || ''}
                             </span>
@@ -2877,7 +3264,7 @@ export default function MeetingDetailPage({
                           }`}
                           onClick={() => handleAdminToggleAttendee(uid)}
                         >
-                          <span>{formatMemberNickname(mem)}</span>
+                          <span>{displayMemberName(mem)}</span>
                           {isHost ? (
                             <span className="admin-edit-role-tag">벙주</span>
                           ) : (
@@ -2908,13 +3295,13 @@ export default function MeetingDetailPage({
                             onClick={() => handleAdminToggleAttendee(uid)}
                             title={
                               primaryMember
-                                ? `${primaryMember.realName} 님의 계정 연계 전 구 UID입니다. 클릭 시 현재 본계정으로 복원됩니다.`
+                                ? `${shortMemberName(primaryMember)} 님의 계정 연계 전 구 UID입니다. 클릭 시 현재 본계정으로 복원됩니다.`
                                 : '회원 DB에 없는 삭제된 계정입니다. 클릭 시 명단에서 즉시 영구 삭제됩니다.'
                             }
                           >
                             <span>
                               {primaryMember
-                                ? `🔄 구계정 (${primaryMember.realName})`
+                                ? `🔄 구계정 (${shortMemberName(primaryMember)})`
                                 : `⚠️ 미확인 (${String(uid).slice(0, 14)})`}
                             </span>
                             <span
@@ -2952,7 +3339,7 @@ export default function MeetingDetailPage({
                             setAttendeeSearchQuery('');
                           }}
                         >
-                          <span>{formatMemberNickname(m)}</span>
+                          <span>{displayMemberName(m)}</span>
                           <span className="admin-edit-role-tag">+ 참석</span>
                         </button>
                       ))}
@@ -3080,7 +3467,9 @@ export default function MeetingDetailPage({
               <h3 style={{ margin: 0, fontSize: '17px' }}>벙대기실 입장 불가</h3>
               <p className="muted-text" style={{ marginTop: '10px', fontSize: '14px' }}>
                 {!canAccessLounge
-                  ? '모임 참석 신청자 또는 운영진만 벙대기실에 입장할 수 있습니다.'
+                  ? isHealing78Scope
+                    ? '모임 참석 신청자 또는 운영진만 벙대기실에 입장할 수 있습니다.'
+                    : '모임 참석 신청자 또는 관리자만 벙대기실에 입장할 수 있습니다.'
                   : '벙대기실은 모임 당일(00:00)에 자동 오픈되거나 운영진 사전 승인 후 입장할 수 있습니다.'}
               </p>
               <button
@@ -3134,6 +3523,33 @@ export default function MeetingDetailPage({
                 </span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                {onOpenMeetingGameRoom && (
+                  <button
+                    type="button"
+                    className="btn btn-xs btn-outline"
+                    style={{
+                      padding: '3px 7px',
+                      fontSize: '11px',
+                      borderRadius: 'var(--radius-base)',
+                      fontWeight: 600,
+                      lineHeight: '1.2',
+                      whiteSpace: 'nowrap'
+                    }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (activeMeetingGameRooms.length > 0) {
+                        onOpenMeetingGameRoom(meeting, activeMeetingGameRooms[0]);
+                      } else {
+                        onOpenMeetingGameRoom(meeting);
+                      }
+                    }}
+                    title="모임 게임방 열기"
+                  >
+                    {activeMeetingGameRooms.length > 0
+                      ? `게임방 (${activeMeetingGameRooms.length})`
+                      : '게임방'}
+                  </button>
+                )}
                 <button
                   type="button"
                   className="btn btn-xs btn-outline lounge-share-btn"
@@ -3198,15 +3614,36 @@ export default function MeetingDetailPage({
                     {meeting.location && <span> · {meeting.location}</span>}
                     <span>
                       {' '}· 벙주:{' '}
-                      {hostMember ? hostMember.realName : meeting.hostUid} ·
+                      {hostMember ? shortMemberName(hostMember) : meeting.hostUid} ·
                       총무:{' '}
                       {treasurerMember
-                        ? treasurerMember.realName
+                        ? shortMemberName(treasurerMember)
                         : treasurerUid}
                     </span>
                   </div>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  {onOpenMeetingGameRoom && (
+                    <button
+                      type="button"
+                      className="btn btn-xs btn-outline"
+                      style={{
+                        padding: '4px 8px',
+                        fontSize: '11.5px',
+                        borderRadius: 'var(--radius-base)',
+                        fontWeight: 600,
+                        lineHeight: '1.2',
+                        whiteSpace: 'nowrap'
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onOpenMeetingGameRoom(meeting);
+                      }}
+                      title="모임 게임방 만들기/열기"
+                    >
+                      게임방
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="btn btn-xs btn-outline lounge-share-btn"
@@ -3237,6 +3674,36 @@ export default function MeetingDetailPage({
                   </button>
                 </div>
               </div>
+
+              {onOpenMeetingGameRoom && activeMeetingGameRooms.length > 0 && (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    flexWrap: 'wrap',
+                    marginTop: '6px'
+                  }}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {activeMeetingGameRooms.map((room) => (
+                    <button
+                      key={room.id}
+                      type="button"
+                      className="btn btn-xs btn-primary"
+                      style={{
+                        padding: '3px 8px',
+                        fontSize: '11px',
+                        borderRadius: 'var(--radius-pill)',
+                        fontWeight: 600
+                      }}
+                      onClick={() => onOpenMeetingGameRoom(meeting, room)}
+                    >
+                      🎮 {room.title || '게임방 참여'} ({(room.players || []).length}명)
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {/* Subway Route Map Progress Bar & Driver Button */}
               <div
@@ -3271,7 +3738,7 @@ export default function MeetingDetailPage({
 
                 {/* Single Progress Driver Button */}
                 {isMeetingSettled ? (
-                  adminUser ? (
+                  canManage && (onReopenMeeting || onRollbackMeeting) ? (
                     <button
                       type="button"
                       className="lounge-metro-btn is-rose"
@@ -3279,9 +3746,13 @@ export default function MeetingDetailPage({
                         e.stopPropagation();
                         handleAdminReopenForEdit();
                       }}
-                      title="클릭 시 마감을 롤백하고 모임을 다시 오픈하여 수정합니다"
+                      title="클릭 시 모임을 다시 오픈하여 수정합니다"
                     >
-                      운영진 수정
+                      {isArmed('reopen-settled-meeting')
+                        ? '재오픈 확인'
+                        : isHealing78Scope && adminUser
+                        ? '운영진 수정'
+                        : '마감 해제'}
                     </button>
                   ) : (
                     <button
@@ -3420,11 +3891,13 @@ export default function MeetingDetailPage({
           <div className="lounge-body">
             {!canAccessLounge && loungeTab !== 'album' ? (
             <div className="lounge-locked-box">
-              <strong>🔒 참석자 및 운영진 전용 공간입니다</strong>
+              <strong>
+                🔒 {isHealing78Scope ? '참석자 및 운영진 전용 공간입니다' : '참석자 전용 공간입니다'}
+              </strong>
               <p className="muted-text">
                 상단 카드에서 [참석] 버튼을 누르면 1·2차 장소 코스, 회비 정산, 귀가
                 현황을 확인할 수 있습니다.
-                (사진은 [앨범] 탭에서 랜덤 박스를 통해 열람하실 수 있습니다.)
+                {isHealing78Scope && ' (사진은 [앨범] 탭에서 랜덤 박스를 통해 열람하실 수 있습니다.)'}
               </p>
             </div>
           ) : (
@@ -3530,7 +4003,7 @@ export default function MeetingDetailPage({
                               title={isEditingChatUsers ? '클릭 시 미입장으로 변경' : undefined}
                             >
                               {isHost ? '👑 ' : ''}
-                              {m.realName}
+                              {shortMemberName(m)}
                               {isEditingChatUsers && <span style={{ marginLeft: '4px', opacity: 0.6 }}>✕</span>}
                             </button>
                           );
@@ -3603,7 +4076,7 @@ export default function MeetingDetailPage({
                               }}
                               title={isEditingChatUsers ? '클릭 시 입장 완료로 변경' : undefined}
                             >
-                              {m.realName}
+                              {shortMemberName(m)}
                               {isEditingChatUsers && <span style={{ marginLeft: '4px', opacity: 0.6 }}>+</span>}
                             </button>
                           );
@@ -3654,16 +4127,22 @@ export default function MeetingDetailPage({
                                 backgroundColor: getAvatarBg(msg.senderUid)
                               }}
                             >
-                              {(msg.senderName || '참').slice(0, 1)}
+                              {(senderMember
+                                ? shortMemberName(senderMember)
+                                : msg.senderName || '참'
+                              ).slice(0, 1)}
                             </div>
                           )}
 
                           <div className="lounge-chat-content-wrap">
                             {!isMe && (
-                              <span className="lounge-chat-sender-name">
+                              <span
+                                className="lounge-chat-sender-name"
+                                style={{ color: 'var(--color-text, #0f172a)' }}
+                              >
                                 {senderMember
-                                  ? formatMemberNickname(senderMember)
-                                  : msg.senderName}
+                                  ? displayMemberName(senderMember)
+                                  : msg.senderName || '참석자'}
                               </span>
                             )}
 
@@ -3952,13 +4431,14 @@ export default function MeetingDetailPage({
                                     onClick={async () => {
                                       try {
                                         await navigator.clipboard.writeText(r.placeName || r.mapUrl || '');
-                                        alert('장소 원문이 복사되었습니다.');
+                                        setCopiedRawPlaceIdx(idx);
+                                        setTimeout(() => setCopiedRawPlaceIdx(null), 2000);
                                       } catch {
                                         // ignore
                                       }
                                     }}
                                   >
-                                    원문 복사
+                                    {copiedRawPlaceIdx === idx ? '복사됨 ✓' : '원문 복사'}
                                   </button>
                                 </div>
                                 <div
@@ -3988,8 +4468,12 @@ export default function MeetingDetailPage({
                                   style={{ fontSize: '11px', padding: '1px 6px' }}
                                 >
                                   골든벨 (
-                                  {members.find((m) => m.uid === r.goldenBellUid)
-                                    ?.realName || '찬조'}
+                                  {(() => {
+                                    const gbMember = members.find(
+                                      (m) => m.uid === r.goldenBellUid
+                                    );
+                                    return gbMember ? shortMemberName(gbMember) : '찬조';
+                                  })()}
                                   )
                                 </span>
                               )}
@@ -4053,7 +4537,7 @@ export default function MeetingDetailPage({
                                       }
                                     >
                                       {isHost ? '👑 ' : ''}
-                                      {m.realName}
+                                      {shortMemberName(m)}
                                     </button>
                                   );
                                 })}
@@ -4079,7 +4563,7 @@ export default function MeetingDetailPage({
                                 >
                                   <span>
                                     {myMember.uid === meeting.hostUid ? '👑 ' : ''}
-                                    {myMember.realName}
+                                    {shortMemberName(myMember)}
                                   </span>
                                   <span className="my-round-badge-status">
                                     {isMyChecked ? '참석' : '미참석'}
@@ -4123,7 +4607,7 @@ export default function MeetingDetailPage({
                                     />
 
                                     {/* Smart Region Detection / Fallback Dropdown for 1차 장소 */}
-                                    {idx === 0 && (r.placeName || '').trim() && (
+                                    {requiresScoreRegion && idx === 0 && (r.placeName || '').trim() && (
                                       <div style={{ marginTop: '4px', fontSize: '11px' }}>
                                         {detectRegionFromText(r.placeName).recognized ? (
                                           <span style={{ color: '#059669', fontWeight: 600 }}>
@@ -4174,7 +4658,7 @@ export default function MeetingDetailPage({
                                     >
                                       {attendeeMembers.map((m) => (
                                         <option key={m.uid} value={m.uid}>
-                                          {formatMemberNickname(m)}
+                                          {displayMemberName(m)}
                                         </option>
                                       ))}
                                     </select>
@@ -4228,7 +4712,7 @@ export default function MeetingDetailPage({
                                       >
                                         {attendeeMembers.map((m) => (
                                           <option key={m.uid} value={m.uid}>
-                                            {formatMemberNickname(m)}
+                                            {displayMemberName(m)}
                                           </option>
                                         ))}
                                       </select>
@@ -4613,7 +5097,7 @@ export default function MeetingDetailPage({
                           <span style={{ fontSize: '15px' }}>🏦</span>
                           <div style={{ minWidth: 0 }}>
                             <div style={{ fontSize: '11px', color: 'var(--color-text-muted, #64748b)', fontWeight: 600 }}>
-                              총무 입금 계좌 {treasurerMember?.realName ? `(${treasurerMember.realName})` : ''}
+                              총무 입금 계좌 {treasurerMember ? `(${shortMemberName(treasurerMember)})` : ''}
                             </div>
                             <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--color-text-primary, #0f172a)', wordBreak: 'break-all' }}>
                               {treasurerMember?.bankAccount || '등록된 계좌가 없습니다.'}
@@ -4913,8 +5397,8 @@ export default function MeetingDetailPage({
                                               {attendees.length === 0
                                                 ? '참석자 없음'
                                                 : attendees.length <= 3
-                                                ? attendees.map((a) => a.realName).join(', ')
-                                                : `${attendees.slice(0, 3).map((a) => a.realName).join(', ')} 외 ${attendees.length - 3}명 ▸`}
+                                                ? attendees.map((a) => shortMemberName(a)).join(', ')
+                                                : `${attendees.slice(0, 3).map((a) => shortMemberName(a)).join(', ')} 외 ${attendees.length - 3}명 ▸`}
                                             </span>
                                           </div>
 
@@ -4944,7 +5428,7 @@ export default function MeetingDetailPage({
                                                     className="settle-name-badge"
                                                     style={{ fontSize: '11px', padding: '2px 8px' }}
                                                   >
-                                                    {att.realName}
+                                                    {shortMemberName(att)}
                                                   </span>
                                                 ))}
                                               </div>
@@ -4987,18 +5471,19 @@ export default function MeetingDetailPage({
                                             type="button"
                                             className="btn btn-xs"
                                             style={{
-                                              padding: '0 4px',
+                                              padding: isArmed(`del-pre-exp:${pe.id}`) ? '0 6px' : '0 4px',
                                               height: '18px',
                                               fontSize: '10px',
                                               color: '#dc2626',
-                                              background: 'transparent',
-                                              border: 'none',
+                                              background: isArmed(`del-pre-exp:${pe.id}`) ? '#fee2e2' : 'transparent',
+                                              border: isArmed(`del-pre-exp:${pe.id}`) ? '1px solid #fca5a5' : 'none',
+                                              borderRadius: 'var(--radius-base)',
                                               cursor: 'pointer'
                                             }}
                                             onClick={() => handleDeletePreExpense(pe.id)}
                                             title="사전지출 삭제"
                                           >
-                                            ✕
+                                            {isArmed(`del-pre-exp:${pe.id}`) ? '삭제 확인' : '✕'}
                                           </button>
                                         )}
                                       </div>
@@ -5037,7 +5522,7 @@ export default function MeetingDetailPage({
                                             color: '#6b21a8'
                                           }}
                                         >
-                                          {payerMember?.realName || '결제자'}
+                                          {payerMember ? shortMemberName(payerMember) : '결제자'}
                                         </span>
                                         {pe.memo && <span className="sub-meta" style={{ fontSize: '11px' }}>({pe.memo})</span>}
                                       </div>
@@ -5071,7 +5556,7 @@ export default function MeetingDetailPage({
                                           찬조금
                                         </span>
                                         <span style={{ fontWeight: 700, color: '#166534' }}>
-                                          {spMember?.realName || '찬조자'}
+                                          {spMember ? shortMemberName(spMember) : '찬조자'}
                                         </span>
                                         {canManage && !isMeetingSettled && (
                                           <button
@@ -5250,7 +5735,10 @@ export default function MeetingDetailPage({
                               >
                                 <span>
                                   {inlineSponsorUid
-                                    ? members.find((m) => m.uid === inlineSponsorUid)?.realName || '찬조자 선택됨'
+                                    ? (() => {
+                                        const sel = members.find((m) => m.uid === inlineSponsorUid);
+                                        return sel ? shortMemberName(sel) : '찬조자 선택됨';
+                                      })()
                                     : '찬조자 검색 선택'}
                                 </span>
                                 <span style={{ fontSize: '10px' }}>▼</span>
@@ -5285,10 +5773,11 @@ export default function MeetingDetailPage({
                                         className={`admin-edit-search-item ${inlineSponsorUid === m.uid ? 'is-selected' : ''}`}
                                         onClick={() => {
                                           setInlineSponsorUid(m.uid);
+                                          setInlineSponsorError('');
                                           setIsInlineSponsorSearchOpen(false);
                                         }}
                                       >
-                                        <span>{m.realName} {m.nickname ? `(${m.nickname})` : ''}</span>
+                                        <span>{displayMemberName(m)}</span>
                                         <span className="sub-meta">{m.city || ''}</span>
                                       </button>
                                     ))}
@@ -5304,7 +5793,10 @@ export default function MeetingDetailPage({
                               className="settle-input-tall"
                               style={{ flex: 1, minWidth: '95px' }}
                               value={inlineSponsorAmount}
-                              onChange={(e) => setInlineSponsorAmount(e.target.value)}
+                              onChange={(e) => {
+                                setInlineSponsorAmount(e.target.value);
+                                if (inlineSponsorError) setInlineSponsorError('');
+                              }}
                             />
 
                             <input
@@ -5331,11 +5823,25 @@ export default function MeetingDetailPage({
                               onClick={() => {
                                 setShowSponsorInlineForm(false);
                                 setIsInlineSponsorSearchOpen(false);
+                                setInlineSponsorError('');
                               }}
                             >
                               취소
                             </button>
                           </div>
+                          {inlineSponsorError && (
+                            <div
+                              role="alert"
+                              style={{
+                                fontSize: '12px',
+                                color: '#dc2626',
+                                fontWeight: 600,
+                                marginTop: '4px'
+                              }}
+                            >
+                              {inlineSponsorError}
+                            </div>
+                          )}
                         </div>
                       )}
 
@@ -5351,7 +5857,10 @@ export default function MeetingDetailPage({
                                 type="button"
                                 className="btn btn-xs btn-outline"
                                 style={{ fontSize: '10.5px', padding: '1px 6px', height: '22px' }}
-                                onClick={() => setPreExpenseTitle(tag)}
+                                onClick={() => {
+                                  setPreExpenseTitle(tag);
+                                  if (preExpenseError) setPreExpenseError('');
+                                }}
                               >
                                 {tag}
                               </button>
@@ -5365,7 +5874,10 @@ export default function MeetingDetailPage({
                               className="settle-input-tall"
                               style={{ flex: 1.2, minWidth: '120px' }}
                               value={preExpenseTitle}
-                              onChange={(e) => setPreExpenseTitle(e.target.value)}
+                              onChange={(e) => {
+                                setPreExpenseTitle(e.target.value);
+                                if (preExpenseError) setPreExpenseError('');
+                              }}
                             />
 
                             {/* 결제자 선택 (회원 검색) */}
@@ -5378,7 +5890,10 @@ export default function MeetingDetailPage({
                               >
                                 <span>
                                   {preExpensePayerUid
-                                    ? members.find((m) => m.uid === preExpensePayerUid)?.realName || '결제자 선택됨'
+                                    ? (() => {
+                                        const sel = members.find((m) => m.uid === preExpensePayerUid);
+                                        return sel ? shortMemberName(sel) : '결제자 선택됨';
+                                      })()
                                     : '결제자 검색 선택'}
                                 </span>
                                 <span style={{ fontSize: '10px' }}>▼</span>
@@ -5413,10 +5928,11 @@ export default function MeetingDetailPage({
                                         className={`admin-edit-search-item ${preExpensePayerUid === m.uid ? 'is-selected' : ''}`}
                                         onClick={() => {
                                           setPreExpensePayerUid(m.uid);
+                                          setPreExpenseError('');
                                           setIsPreExpensePayerSearchOpen(false);
                                         }}
                                       >
-                                        <span>{m.realName} {m.nickname ? `(${m.nickname})` : ''}</span>
+                                        <span>{displayMemberName(m)}</span>
                                         <span className="sub-meta">{m.city || ''}</span>
                                       </button>
                                     ))}
@@ -5432,7 +5948,10 @@ export default function MeetingDetailPage({
                               className="settle-input-tall"
                               style={{ flex: 1, minWidth: '95px' }}
                               value={preExpenseAmount}
-                              onChange={(e) => setPreExpenseAmount(e.target.value)}
+                              onChange={(e) => {
+                                setPreExpenseAmount(e.target.value);
+                                if (preExpenseError) setPreExpenseError('');
+                              }}
                             />
 
                             <input
@@ -5459,11 +5978,25 @@ export default function MeetingDetailPage({
                               onClick={() => {
                                 setShowPreExpenseForm(false);
                                 setIsPreExpensePayerSearchOpen(false);
+                                setPreExpenseError('');
                               }}
                             >
                               취소
                             </button>
                           </div>
+                          {preExpenseError && (
+                            <div
+                              role="alert"
+                              style={{
+                                fontSize: '12px',
+                                color: '#dc2626',
+                                fontWeight: 600,
+                                marginTop: '4px'
+                              }}
+                            >
+                              {preExpenseError}
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
@@ -5544,8 +6077,9 @@ export default function MeetingDetailPage({
                           const q = personalSearchQuery.trim().toLowerCase();
                           const m = members.find((mem) => mem.uid === r.uid);
                           const real = (m?.realName || '').toLowerCase();
+                          const disp = (m?.displayName || '').toLowerCase();
                           const nick = (m?.nickname || '').toLowerCase();
-                          return real.includes(q) || nick.includes(q);
+                          return real.includes(q) || disp.includes(q) || nick.includes(q);
                         });
 
                         if (personalSortMode === 'unconfirmedFirst') {
@@ -5554,8 +6088,10 @@ export default function MeetingDetailPage({
                           displayedRows.sort((a, b) => Math.abs(b.netToPay) - Math.abs(a.netToPay));
                         } else if (personalSortMode === 'nameAsc') {
                           displayedRows.sort((a, b) => {
-                            const ma = members.find((m) => m.uid === a.uid)?.realName || '';
-                            const mb = members.find((m) => m.uid === b.uid)?.realName || '';
+                            const maObj = members.find((m) => m.uid === a.uid);
+                            const mbObj = members.find((m) => m.uid === b.uid);
+                            const ma = maObj?.realName || maObj?.displayName || '';
+                            const mb = mbObj?.realName || mbObj?.displayName || '';
                             return ma.localeCompare(mb, 'ko');
                           });
                         }
@@ -5591,7 +6127,10 @@ export default function MeetingDetailPage({
                             (r) => r.calculatedShare === row.calculatedShare
                           );
                           const sameAmountNames = sameAmountRows
-                            .map((r) => members.find((mem) => mem.uid === r.uid)?.realName)
+                            .map((r) => {
+                              const mem = members.find((mItem) => mItem.uid === r.uid);
+                              return mem ? shortMemberName(mem) : '';
+                            })
                             .filter(Boolean);
 
                           return (
@@ -5631,8 +6170,8 @@ export default function MeetingDetailPage({
                                   <span className="settle-chevron" style={{ fontSize: '10px', color: '#64748b', flexShrink: 0 }}>
                                     {isPersonOpen ? '▼' : '▶'}
                                   </span>
-                                  <strong style={{ fontSize: '13.5px', color: '#1e293b', whiteSpace: 'nowrap', flexShrink: 0 }}>
-                                    {m.realName}
+                                  <strong style={{ fontSize: '13.5px', color: 'var(--color-text, #1e293b)', whiteSpace: 'nowrap', flexShrink: 0 }}>
+                                    {shortMemberName(m)}
                                   </strong>
 
                                   {/* 참석 차수 뱃지들 */}
@@ -5861,9 +6400,11 @@ export default function MeetingDetailPage({
                                         onClick={() => {
                                           if (isAdjustingThis) {
                                             setAdjustingUid(null);
+                                            setManualAdjError('');
                                           } else {
                                             setAdjustingUid(row.uid);
                                             setManualAdjInput('');
+                                            setManualAdjError('');
                                           }
                                         }}
                                       >
@@ -5935,7 +6476,10 @@ export default function MeetingDetailPage({
                                               className="settle-input-tall"
                                               style={{ flex: 1, minWidth: '150px' }}
                                               value={manualAdjInput}
-                                              onChange={(e) => setManualAdjInput(e.target.value)}
+                                              onChange={(e) => {
+                                                setManualAdjInput(e.target.value);
+                                                if (manualAdjError) setManualAdjError('');
+                                              }}
                                             />
                                             <button
                                               type="button"
@@ -5943,9 +6487,35 @@ export default function MeetingDetailPage({
                                               style={{ padding: '0 16px', height: '36px', whiteSpace: 'nowrap' }}
                                               onClick={() => handleApplyManualAdjustment(row.uid)}
                                             >
-                                              적용
+                                              {isArmed(`manual-adj:${row.uid}`) ? '적용 확인' : '적용'}
                                             </button>
                                           </div>
+                                          {manualAdjError && (
+                                            <div
+                                              role="alert"
+                                              style={{
+                                                fontSize: '12px',
+                                                color: '#dc2626',
+                                                fontWeight: 600
+                                              }}
+                                            >
+                                              {manualAdjError}
+                                            </div>
+                                          )}
+                                          {isArmed(`manual-adj:${row.uid}`) && !manualAdjError && (
+                                            <div
+                                              role="status"
+                                              style={{
+                                                fontSize: '11.5px',
+                                                color: '#0369a1',
+                                                fontWeight: 600
+                                              }}
+                                            >
+                                              {applySameAmountToAll && sameAmountRows.length > 1
+                                                ? `다시 누르면 동일 금액 ${sameAmountRows.length}명에게 일괄 반영됩니다.`
+                                                : '다시 누르면 조정 금액이 반영됩니다.'}
+                                            </div>
+                                          )}
                                         </div>
                                       )}
                                     </div>
@@ -5964,12 +6534,25 @@ export default function MeetingDetailPage({
 
             {/* TAB 3: 귀가현황 (One-Click Safe Return Check & Member Status List) */}
             {loungeTab === 'returns' && (() => {
-              const activeRegionGroup = regionDetection.recognized
-                ? regionDetection.group
-                : settleFallbackRegion
-                ? (REGION_GROUPS.find((g) => g.keywords[0] === settleFallbackRegion || g.name === settleFallbackRegion) || null)
-                : (meeting.region ? (REGION_GROUPS.find((g) => g.name === meeting.region || g.keywords.some((k) => meeting.region.includes(k))) || null) : null);
+              const activeRegionGroup = requiresScoreRegion
+                ? regionDetection.recognized
+                  ? regionDetection.group
+                  : settleFallbackRegion
+                  ? REGION_GROUPS.find(
+                      (g) =>
+                        g.keywords[0] === settleFallbackRegion ||
+                        g.name === settleFallbackRegion
+                    ) || null
+                  : meeting.region
+                  ? REGION_GROUPS.find(
+                      (g) =>
+                        g.name === meeting.region ||
+                        g.keywords.some((k) => meeting.region.includes(k))
+                    ) || null
+                  : null
+                : null;
               const hasSettlementRegion = Boolean(activeRegionGroup);
+              const canFinalizeNow = !requiresScoreRegion || hasSettlementRegion;
 
               const handleSelectSettlementRegion = async (group) => {
                 setSettleFallbackRegion(group.keywords[0]);
@@ -5994,47 +6577,49 @@ export default function MeetingDetailPage({
                           ? '귀가 확인 제외'
                           : mySafeReturn || '귀가 전'}
                       </div>
-                      {/* 상시 권역 정보 노출 */}
-                      <div style={{ marginTop: '6px' }}>
-                        {hasSettlementRegion ? (
-                          <span
-                            className="platform-badge"
-                            style={{
-                              background: 'rgba(16, 185, 129, 0.12)',
-                              color: '#065f46',
-                              borderColor: '#a7f3d0',
-                              fontSize: '11.5px',
-                              padding: '3px 8px',
-                              fontWeight: 600,
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '4px'
-                            }}
-                          >
-                            <span>📍 권역:</span>
-                            <strong>{activeRegionGroup.name}</strong>
-                            {regionDetection.recognized && regionDetection.matchedKeyword && (
-                              <span style={{ opacity: 0.8, fontSize: '11px', fontWeight: 500 }}>
-                                ({regionDetection.matchedKeyword} 감지)
-                              </span>
-                            )}
-                          </span>
-                        ) : (
-                          <span
-                            className="platform-badge"
-                            style={{
-                              background: 'rgba(239, 68, 68, 0.12)',
-                              color: '#991b1b',
-                              borderColor: '#fecaca',
-                              fontSize: '11.5px',
-                              padding: '3px 8px',
-                              fontWeight: 700
-                            }}
-                          >
-                            ⚠️ 권역: 미설정 (마감 전 설정 필요)
-                          </span>
-                        )}
-                      </div>
+                      {/* 상시 권역 정보 노출 (점수 반영 힐링78 모임 전용) */}
+                      {requiresScoreRegion && (
+                        <div style={{ marginTop: '6px' }}>
+                          {hasSettlementRegion ? (
+                            <span
+                              className="platform-badge"
+                              style={{
+                                background: 'rgba(16, 185, 129, 0.12)',
+                                color: '#065f46',
+                                borderColor: '#a7f3d0',
+                                fontSize: '11.5px',
+                                padding: '3px 8px',
+                                fontWeight: 600,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '4px'
+                              }}
+                            >
+                              <span>📍 권역:</span>
+                              <strong>{activeRegionGroup.name}</strong>
+                              {regionDetection.recognized && regionDetection.matchedKeyword && (
+                                <span style={{ opacity: 0.8, fontSize: '11px', fontWeight: 500 }}>
+                                  ({regionDetection.matchedKeyword} 감지)
+                                </span>
+                              )}
+                            </span>
+                          ) : (
+                            <span
+                              className="platform-badge"
+                              style={{
+                                background: 'rgba(239, 68, 68, 0.12)',
+                                color: '#991b1b',
+                                borderColor: '#fecaca',
+                                fontSize: '11.5px',
+                                padding: '3px 8px',
+                                fontWeight: 700
+                              }}
+                            >
+                              ⚠️ 권역: 미설정 (마감 전 설정 필요)
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
                     <div
                       style={{
@@ -6070,13 +6655,13 @@ export default function MeetingDetailPage({
                         <button
                           type="button"
                           className="btn btn-settle-blue"
-                          disabled={!hasSettlementRegion}
+                          disabled={!canFinalizeNow}
                           style={{
-                            opacity: hasSettlementRegion ? 1 : 0.45,
-                            cursor: hasSettlementRegion ? 'pointer' : 'not-allowed'
+                            opacity: canFinalizeNow ? 1 : 0.45,
+                            cursor: canFinalizeNow ? 'pointer' : 'not-allowed'
                           }}
-                          onClick={hasSettlementRegion ? handleFinalizeSettlement : undefined}
-                          title={hasSettlementRegion ? '최종 마감 실행' : '권역을 먼저 설정해야 마감할 수 있습니다'}
+                          onClick={canFinalizeNow ? handleFinalizeSettlement : undefined}
+                          title={canFinalizeNow ? '최종 마감 실행' : '권역을 먼저 설정해야 마감할 수 있습니다'}
                         >
                           최종 마감
                         </button>
@@ -6094,7 +6679,7 @@ export default function MeetingDetailPage({
                           >
                             마감 완료 ✓
                           </span>
-                          {canManage && (
+                          {requiresScoreRegion && canManage && (
                             <button
                               type="button"
                               className="btn btn-outline btn-sm"
@@ -6127,8 +6712,8 @@ export default function MeetingDetailPage({
                   </div>
                 </div>
 
-                {/* 마감 모임 권역 교정 및 재정산 아코디언 */}
-                {showResettleSection && canManage && meeting.status === 'settled' && (
+                {/* 마감 모임 권역 교정 및 재정산 아코디언 (점수 반영 힐링78 모임 전용) */}
+                {requiresScoreRegion && showResettleSection && canManage && meeting.status === 'settled' && (
                   <div
                     className="participants-box stack-gap"
                     style={{
@@ -6239,8 +6824,8 @@ export default function MeetingDetailPage({
                   </div>
                 )}
 
-                {/* 권역 설정 안 되어 있을 때 서브탭과 개인별 섹션 사이에 권역 설정 섹션 표시 */}
-                {!hasSettlementRegion && canManage && meeting.status === 'open' && (
+                {/* 권역 설정 안 되어 있을 때 서브탭과 개인별 섹션 사이에 권역 설정 섹션 표시 (점수 반영 힐링78 모임 전용) */}
+                {requiresScoreRegion && !hasSettlementRegion && canManage && meeting.status === 'open' && (
                   <div
                     className="participants-box stack-gap"
                     style={{
@@ -6410,16 +6995,34 @@ export default function MeetingDetailPage({
                     const m = members.find((mem) => mem.uid === uid);
                     if (!m) return null;
                     const returnTime = safeReturns[uid];
-                    const resolvedLoc = resolveMeetingRegionLocation(meeting, regionDetection, settleFallbackRegion);
-                    const hist = getHistoricalScoreInfo(m, meeting, allMeetings, resolvedLoc);
-                    if (!hist) return null;
-                    const { beforeScore, afterScore, isRookiePromotion, isBadgePromoted, afterBadge, scoreInfo } = hist;
+                    const resolvedLoc = requiresScoreRegion
+                      ? resolveMeetingRegionLocation(
+                          meeting,
+                          regionDetection,
+                          settleFallbackRegion
+                        )
+                      : '';
+                    const hist = requiresScoreRegion
+                      ? getHistoricalScoreInfo(m, meeting, allMeetings, resolvedLoc)
+                      : null;
+                    const {
+                      beforeScore = 0,
+                      afterScore = 0,
+                      isRookiePromotion = false,
+                      isBadgePromoted = false,
+                      afterBadge = '',
+                      scoreInfo = null
+                    } = hist || {};
                     const isMe = uid === currentUser?.uid;
                     const isOp =
-                      m.role === 'Leader' ||
-                      m.role === 'Deputy' ||
-                      m.uid === communityConfig?.leaderUid;
+                      requiresScoreRegion &&
+                      (m.role === 'Leader' ||
+                        m.role === 'Deputy' ||
+                        m.uid === communityConfig?.leaderUid);
                     const isSettled = isMeetingSettled;
+                    const rowDisplayName = requiresScoreRegion
+                      ? formatMemberNickname(m, isSettled ? afterBadge : undefined)
+                      : displayMemberName(m);
 
                     return (
                       <div
@@ -6447,15 +7050,15 @@ export default function MeetingDetailPage({
                           <strong
                             style={{
                               fontSize: '13.5px',
-                              color: '#1e293b',
+                              color: 'var(--color-text, #1e293b)',
                               whiteSpace: 'nowrap',
                               overflow: 'hidden',
                               textOverflow: 'ellipsis',
                               flexShrink: 1
                             }}
-                            title={formatMemberNickname(m, isSettled ? hist.afterBadge : undefined)}
+                            title={rowDisplayName}
                           >
-                            {formatMemberNickname(m, isSettled ? hist.afterBadge : undefined)}
+                            {rowDisplayName}
                           </strong>
                           {isMe && (
                             <span
@@ -6489,7 +7092,7 @@ export default function MeetingDetailPage({
                               운영진
                             </span>
                           )}
-                          {scoreInfo?.isExpedition && (
+                          {requiresScoreRegion && scoreInfo?.isExpedition && (
                             <button
                               type="button"
                               className="expedition-pill"
@@ -6515,7 +7118,7 @@ export default function MeetingDetailPage({
                               {scoreInfo?.isOverseas ? '해외 +2' : '원정 +1'}
                             </button>
                           )}
-                          {isRookiePromotion && (
+                          {requiresScoreRegion && isRookiePromotion && (
                             <span
                               className="platform-badge"
                               style={{
@@ -6530,7 +7133,7 @@ export default function MeetingDetailPage({
                               {isSettled ? '정회원 승급 🎊' : '정회원 승급 예정 🎊'}
                             </span>
                           )}
-                          {isBadgePromoted && (
+                          {requiresScoreRegion && isBadgePromoted && (
                             <span
                               className="platform-badge"
                               style={{
@@ -6547,45 +7150,47 @@ export default function MeetingDetailPage({
                           )}
                         </div>
 
-                        {/* 점수 변화: 현재점수 -> 바뀐점수 (숫자만, 시작/끝 위치 완벽 일치) */}
-                        <div
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            width: '80px',
-                            fontVariantNumeric: 'tabular-nums',
-                            fontSize: '13px',
-                            fontWeight: 600,
-                            color: '#334155',
-                            flexShrink: 0,
-                            margin: '0 8px'
-                          }}
-                          title={`기존 점수 ${beforeScore}점 → 마감 반영 점수 ${afterScore}점`}
-                        >
-                          <span style={{ width: '30px', textAlign: 'right' }}>
-                            {beforeScore}
-                          </span>
-                          <span
+                        {/* 점수 변화: 현재점수 -> 바뀐점수 (점수 반영 힐링78 모임 전용) */}
+                        {requiresScoreRegion && hist && (
+                          <div
                             style={{
-                              margin: '0 3px',
-                              color: '#94a3b8',
-                              fontSize: '11px'
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              width: '80px',
+                              fontVariantNumeric: 'tabular-nums',
+                              fontSize: '13px',
+                              fontWeight: 600,
+                              color: '#334155',
+                              flexShrink: 0,
+                              margin: '0 8px'
                             }}
+                            title={`기존 점수 ${beforeScore}점 → 마감 반영 점수 ${afterScore}점`}
                           >
-                            →
-                          </span>
-                          <span
-                            style={{
-                              width: '30px',
-                              textAlign: 'left',
-                              color: '#0284c7',
-                              fontWeight: 700
-                            }}
-                          >
-                            {afterScore}
-                          </span>
-                        </div>
+                            <span style={{ width: '30px', textAlign: 'right' }}>
+                              {beforeScore}
+                            </span>
+                            <span
+                              style={{
+                                margin: '0 3px',
+                                color: '#94a3b8',
+                                fontSize: '11px'
+                              }}
+                            >
+                              →
+                            </span>
+                            <span
+                              style={{
+                                width: '30px',
+                                textAlign: 'left',
+                                color: '#0284c7',
+                                fontWeight: 700
+                              }}
+                            >
+                              {afterScore}
+                            </span>
+                          </div>
+                        )}
 
                         {/* 귀가 상태 뱃지 */}
                         <span
@@ -6798,7 +7403,7 @@ export default function MeetingDetailPage({
                       </div>
                     </div>
 
-                    {meeting.randomBoxConfig?.enabled !== false ? (
+                    {isHealing78Scope && meeting.randomBoxConfig?.enabled !== false ? (
                       <div className="random-box-panel">
                         <div className="random-box-header">
                           <span className="random-box-badge">랜덤 박스</span>
@@ -6901,7 +7506,7 @@ export default function MeetingDetailPage({
                                   .description
                               }{' '}
                               (벙주:{' '}
-                              {hostMember ? hostMember.realName : '벙주'})
+                              {hostMember ? shortMemberName(hostMember) : '벙주'})
                             </div>
                             <div className="random-box-progress">
                               {RandomBoxQuestRegistry.HOST_RELATIONSHIP.getProgressText(
@@ -7011,9 +7616,17 @@ export default function MeetingDetailPage({
                     key={uid}
                     className="feed-avatar-circle sm overlap"
                     style={{ backgroundColor: getAvatarBg(uid) }}
-                    title={m ? formatMemberNickname(m) : uid}
+                    title={m ? displayMemberName(m) : uid}
                   >
-                    {m ? (m.realName || m.name || m.nickname || '회').slice(0, 1) : '회'}
+                    {m
+                      ? (
+                          m.realName ||
+                          m.displayName ||
+                          m.name ||
+                          m.nickname ||
+                          '회'
+                        ).slice(0, 1)
+                      : '회'}
                   </span>
                 );
               })}
@@ -7031,8 +7644,8 @@ export default function MeetingDetailPage({
             comments.map((cmt) => {
               const author = members.find((m) => m.uid === cmt.uid);
               const authorNick = author
-                ? formatMemberNickname(author)
-                : cmt.uid;
+                ? displayMemberName(author)
+                : cmt.authorName || cmt.uid;
               const canDelete =
                 currentUser?.uid === cmt.uid || adminUser || canManage;
 
@@ -7042,11 +7655,22 @@ export default function MeetingDetailPage({
                     className="feed-avatar-circle"
                     style={{ backgroundColor: getAvatarBg(cmt.uid) }}
                   >
-                    {author ? (author.realName || author.name || author.nickname || '회').slice(0, 1) : '회'}
+                    {author
+                      ? (
+                          author.realName ||
+                          author.displayName ||
+                          author.name ||
+                          author.nickname ||
+                          '회'
+                        ).slice(0, 1)
+                      : (cmt.authorName || '회').slice(0, 1)}
                   </div>
                   <div className="feed-comment-body">
                     <div className="feed-comment-header">
-                      <strong className="feed-comment-author">
+                      <strong
+                        className="feed-comment-author"
+                        style={{ color: 'var(--color-text, #0f172a)' }}
+                      >
                         {authorNick}
                       </strong>
                       {canDelete && (
