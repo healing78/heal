@@ -135,7 +135,11 @@ export function isHealing78SecretMeeting(meeting) {
  * Public meetings always count; secret meetings count only when scoreEnabled === true.
  */
 export function isHealing78ScoredMeeting(meeting) {
-  return Boolean(meeting) && (!isHealing78SecretMeeting(meeting) || meeting.scoreEnabled === true);
+  return (
+    Boolean(meeting) &&
+    meeting.requestAttendance !== false &&
+    (!isHealing78SecretMeeting(meeting) || meeting.scoreEnabled === true)
+  );
 }
 
 /**

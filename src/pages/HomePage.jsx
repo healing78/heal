@@ -41,6 +41,7 @@ export default function HomePage({
   activityEvents = [],
   onOpenActivityTarget = null,
   expandNoticeNonce = 0,
+  focusPostIntent = null,
   discoverableCommunity = null,
   onOpenSpace,
   onOpenPrivateMeeting,
@@ -124,6 +125,13 @@ export default function HomePage({
       }
     }
   }, [expandNoticeNonce]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (focusPostIntent?.postId) {
+      setHomeTab('messages');
+      setFeedFilter('ALL');
+    }
+  }, [focusPostIntent?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const validFilters = isHealing78Member
     ? ['ALL', 'healing78', 'mine']
@@ -1302,6 +1310,7 @@ export default function HomePage({
             adminSpaceIds={adminSpaceIds}
             spaceNamesMap={spaceNamesMap}
             communityConfig={communityConfig}
+            focusPostIntent={focusPostIntent}
             showCategoryBar={true}
             onToggleLike={onTogglePostLike}
             onTogglePin={onTogglePostPin}

@@ -12,11 +12,13 @@ import {
 import { INITIAL_COMMUNITY_CONFIG } from './core/initialData';
 import {
   buildRouteMeta,
+  getTodayDateString,
   parseCurrentRoute,
   pushRouteUrl,
   shareRouteInfo,
   syncDocumentMeta
 } from './core/routeMeta';
+import { getTodayBirthdayEntries } from './core/birthdayRules';
 import {
   buildMeetingScope,
   buildScopedMembersList,
@@ -37,6 +39,7 @@ import {
   approveAccountLinkRequest,
   approveSubPhoneRequest,
   batchSyncCommunityData,
+  bulkUpdateMemberBirthdays,
   createMeeting,
   deleteMember,
   deleteMeeting,
@@ -95,6 +98,7 @@ import {
   createPost,
   deletePost,
   deletePostReply,
+  ensureBirthdayPost,
   subscribePostsForSpaces,
   togglePostLike,
   togglePostPin,
@@ -239,6 +243,9 @@ export default function App() {
       return r.tab === 'private' && Boolean(r.meetingId);
     });
   const [posts, setPosts] = useState([]);
+  const [postsLoaded, setPostsLoaded] = useState(false);
+  const [homeFocusPostIntent, setHomeFocusPostIntent] = useState(null);
+  const autoBirthdayTriedRef = useRef(new Set());
   const [directAlbums, setDirectAlbums] = useState([]);
   const [activityEvents, setActivityEvents] = useState([]);
   const [myGameRooms, setMyGameRooms] = useState([]);
@@ -511,10 +518,15 @@ export default function App() {
   useEffect(() => {
     if (visibleSpaceIds.length === 0) {
       setPosts([]);
+      setPostsLoaded(false);
       setDirectAlbums([]);
       return undefined;
     }
-    const unsubPosts = subscribePostsForSpaces(visibleSpaceIds, setPosts);
+    setPostsLoaded(false);
+    const unsubPosts = subscribePostsForSpaces(visibleSpaceIds, (list) => {
+      setPosts(list);
+      setPostsLoaded(true);
+    });
     const unsubAlbums = subscribeDirectAlbumsForSpaces(
       visibleSpaceIds,
       setDirectAlbums
@@ -524,6 +536,40 @@ export default function App() {
       unsubAlbums();
     };
   }, [visibleSpaceIdsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Option B: Automatically ensure deterministic birthday posts on the birthday itself
+  useEffect(() => {
+    if (
+      !isHealing78Member ||
+      !healingMember?.uid ||
+      !communityDataLoaded ||
+      !postsLoaded ||
+      members.length === 0
+    ) {
+      return;
+    }
+    const todayEntries = getTodayBirthdayEntries(members, getTodayDateString());
+    if (todayEntries.length === 0) return;
+
+    const existingIds = new Set((posts || []).map((p) => String(p?.id || '')));
+    for (const entry of todayEntries) {
+      if (
+        existingIds.has(entry.postId) ||
+        autoBirthdayTriedRef.current.has(entry.postId)
+      ) {
+        continue;
+      }
+      autoBirthdayTriedRef.current.add(entry.postId);
+      ensureBirthdayPost({
+        member: entry.member,
+        birthdayYear: entry.birthdayYear,
+        solarDateOnly: entry.solarDateOnly,
+        lunarLabel: entry.lunarLabel
+      }).catch((err) => {
+        console.warn('Auto birthday post creation skipped:', err?.message || err);
+      });
+    }
+  }, [isHealing78Member, healingMember?.uid, communityDataLoaded, postsLoaded, members, posts]);
 
   useEffect(() => {
     if (visibleSpaceIds.length === 0 && !canonicalUid) {
@@ -1785,6 +1831,24 @@ export default function App() {
       visibility: isSpaceMtg ? 'public' : 'secret',
       allowedUids
     };
+  };
+
+  const handleOpenBirthdayPost = async (entry) => {
+    if (!entry?.member?.uid || !entry?.birthdayYear) return;
+    try {
+      const post = await ensureBirthdayPost({
+        member: entry.member,
+        birthdayYear: entry.birthdayYear,
+        solarDateOnly: entry.solarDateOnly,
+        lunarLabel: entry.lunarLabel
+      });
+      if (post?.id) {
+        setHomeFocusPostIntent({ postId: post.id, nonce: Date.now() });
+        navigateToTab('home');
+      }
+    } catch (err) {
+      showSyncError(err, '생일 축하 게시글을 여는 데 실패했습니다.');
+    }
   };
 
   const handleCreateSpace = async ({
@@ -3368,6 +3432,7 @@ export default function App() {
           mySpaces={mySpaces}
           myPrivateMeetings={allPrivateMeetings}
           canonicalUid={canonicalUid}
+          onOpenBirthdayPost={handleOpenBirthdayPost}
           onOpenPrivateMeeting={(mtgId, subView, spaceId) => {
             if (spaceId) {
               navigateToTab('space', {
@@ -3524,6 +3589,7 @@ export default function App() {
           onAdminApproveNewMember={handleAdminApproveNewMember}
           onAdminRejectNewMember={handleAdminRejectNewMember}
           onRecalculateSingleMemberScore={recalculateSingleMemberScore}
+          onBulkUpdateBirthdays={bulkUpdateMemberBirthdays}
         />
       );
     }
@@ -3583,6 +3649,7 @@ export default function App() {
         activityEvents={activityEvents}
         onOpenActivityTarget={handleOpenActivityTarget}
         expandNoticeNonce={homeNoticeExpandNonce}
+        focusPostIntent={homeFocusPostIntent}
         onOpenSpace={(spaceId) =>
           navigateToTab('space', { spaceId, spaceSubTab: 'home' })
         }

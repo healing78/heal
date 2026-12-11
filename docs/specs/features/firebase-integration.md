@@ -84,7 +84,7 @@ Firestore 콘솔에서 수동으로 복합 색인(Composite Index)을 생성·�
 ## Data Schema & API
 
 ### Legacy Firestore Collections (Preserved)
-- `members/{uid}`: Healing78 정회원 프로필, `role`, `attendanceCount`, 점수, `subUids`, `aliases`, `unlockedAlbums`, `approvalStatus`.
+- `members/{uid}`: Healing78 정회원 프로필, `role`, `attendanceCount`, 점수, `subUids`, `aliases`, `unlockedAlbums`, `approvalStatus`, 선택적 생일 필드(`birthMonth?`, `birthDay?`, `birthdayCalendar?: 'solar' | 'lunar'`, `birthdayIsLeapMonth?`, `birthdayPublic?`).
 - `meetings/{meetingId}`: Healing78 모임 정보, 차수(`rounds`), 정산·선입금·귀가, 앨범, 선택적 비밀벙 필드(`visibility?: 'public' | 'secret'`, `inviteToken?`, `allowedUids?`, `scoreEnabled?`).
 - `scoreLogs/{logId}`: Healing78 회원별 점수 가감 상세 이력.
 - `settings/community`: Healing78 공지사항, `superAdminUids`, `regionAliases`, `googleDriveBridgeUrl`.
@@ -181,6 +181,10 @@ Firestore 콘솔에서 수동으로 복합 색인(Composite Index)을 생성·�
   spaceId: null,               // string | null (scope === 'space'일 때 공간 ID)
   authorUid: "kakao:1001",
   authorName: "카일",
+  postKind: "birthday",        // 선택 ('birthday'일 때 authorUid: "system:birthday", id: "bday_{YYYY}_{uid}")
+  birthdayTargetUid: "kakao:1009", // 선택 (생일자 UID)
+  birthdayYear: 2026,          // 선택
+  birthdayDateOnly: "2026-08-04", // 선택 (양력 환산 일자)
   content: "오늘 한강 번개 즐거웠습니다 #한강 #번개", // 최대 500자
   media: [                     // 최대 4개 (답글은 최대 1개)
     { id: "m_1", dataUrl: "...", thumbUrl: "...", driveUrl: "", width: 960, height: 720 }

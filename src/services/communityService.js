@@ -675,6 +675,10 @@ export const createMeeting = async (hostUid, meetingInput) => {
   const dateOnly = meetingInput.dateOnly || '2026-11-04';
   const endDateOnly = meetingInput.endDateOnly || dateOnly;
   const allDay = Boolean(meetingInput.allDay);
+  const requestAttendance =
+    meetingInput.requestAttendance !== undefined
+      ? Boolean(meetingInput.requestAttendance)
+      : true;
   const startTime = allDay ? '00:00' : meetingInput.startTime || '12:00';
   const endTime = allDay ? '23:59' : meetingInput.endTime || '13:00';
   const combinedDate = `${dateOnly} ${startTime}`;
@@ -689,8 +693,9 @@ export const createMeeting = async (hostUid, meetingInput) => {
     ? extractRegionFromLocationInput(rawPlaceInput, '')
     : '';
 
-  const inputRounds =
-    Array.isArray(meetingInput.rounds) && meetingInput.rounds.length > 0
+  const inputRounds = !requestAttendance
+    ? []
+    : Array.isArray(meetingInput.rounds) && meetingInput.rounds.length > 0
       ? meetingInput.rounds.map((r, idx) => ({
           id: r.id || `r-${idx + 1}`,
           label: `${idx + 1}차`,
@@ -744,16 +749,13 @@ export const createMeeting = async (hostUid, meetingInput) => {
     endTime,
     allDay,
     reminder: meetingInput.reminder || '15분 전',
-    requestAttendance:
-      meetingInput.requestAttendance !== undefined
-        ? Boolean(meetingInput.requestAttendance)
-        : true,
+    requestAttendance,
     date: combinedDate,
     location: resolvedLocation,
     placeDetail: rawPlaceInput,
     region: finalRegion,
     hostUid,
-    treasurerUid: meetingInput.treasurerUid || hostUid,
+    treasurerUid: requestAttendance ? meetingInput.treasurerUid || hostUid : '',
     type: meetingInput.type || 'Casual',
     status: 'open',
     visibility: isSecretMeeting ? 'secret' : 'public',
@@ -765,8 +767,12 @@ export const createMeeting = async (hostUid, meetingInput) => {
           new Set([hostUid, ...(meetingInput.allowedUids || [])].filter(Boolean))
         )
       : [],
-    scoreEnabled: isSecretMeeting ? Boolean(meetingInput.scoreEnabled) : true,
-    applicants: [hostUid],
+    scoreEnabled: requestAttendance
+      ? isSecretMeeting
+        ? Boolean(meetingInput.scoreEnabled)
+        : true
+      : false,
+    applicants: requestAttendance ? [hostUid] : [],
     confirmedParticipants: [],
     description: (meetingInput.description || '').trim(),
     roundingRule: 'floor100',
@@ -2882,4 +2888,67 @@ export const resettleMeetingRegion = async (meetingId, newRegionName) => {
     meeting: updatedMeeting,
     affectedCount: uniqueUids.length
   };
+};
+
+/**
+ * Batch updates ONLY birthday fields on existing members without touching scores or profiles.
+ */
+export const bulkUpdateMemberBirthdays = async (updates = []) => {
+  const list = (updates || []).filter((u) => u && u.uid);
+  if (list.length === 0) return { updatedCount: 0 };
+
+  const updateMap = new Map();
+  for (const item of list) {
+    const m = Number(item.birthMonth);
+    const d = Number(item.birthDay);
+    const isClearing = !item.birthMonth || !item.birthDay;
+    const cal = item.birthdayCalendar === 'lunar' ? 'lunar' : 'solar';
+    const patch = isClearing
+      ? {
+          birthMonth: null,
+          birthDay: null,
+          birthdayCalendar: 'solar',
+          birthdayIsLeapMonth: false
+        }
+      : {
+          birthMonth: m,
+          birthDay: d,
+          birthdayCalendar: cal,
+          birthdayIsLeapMonth:
+            cal === 'lunar' ? Boolean(item.birthdayIsLeapMonth) : false,
+          ...(item.birthdayPublic !== undefined
+            ? { birthdayPublic: Boolean(item.birthdayPublic) }
+            : {})
+        };
+    updateMap.set(String(item.uid), patch);
+  }
+
+  const { members } = getLocalState();
+  const nextMembers = members.map((mem) => {
+    const patch = updateMap.get(String(mem.uid));
+    return patch ? { ...mem, ...patch } : mem;
+  });
+  writeLocalJson(STORAGE_KEYS.members, nextMembers);
+  notifyLocalListeners();
+
+  if (isFirebaseConfigured && db) {
+    const entries = Array.from(updateMap.entries());
+    for (let i = 0; i < entries.length; i += 400) {
+      const chunk = entries.slice(i, i + 400);
+      try {
+        const batch = writeBatch(db);
+        for (const [uid, patch] of chunk) {
+          batch.update(doc(db, 'members', uid), patch);
+        }
+        await batch.commit();
+      } catch (err) {
+        console.warn(
+          'Firestore write fallback (bulkUpdateMemberBirthdays):',
+          err?.code || err?.message
+        );
+      }
+    }
+  }
+
+  return { updatedCount: updateMap.size };
 };

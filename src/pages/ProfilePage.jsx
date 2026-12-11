@@ -13,6 +13,7 @@ import {
   resolveMemberBadge,
   ROLE_META
 } from '../core/communityRules';
+import { formatMemberBirthdayLabel } from '../core/birthdayRules';
 import { isFirebaseConfigured } from '../services/firebase';
 
 const WEEKDAY_NAMES = ['일', '월', '화', '수', '목', '금', '토'];
@@ -81,7 +82,12 @@ export default function ProfilePage({
     homeCity: currentUser.homeCity || currentUser.city || '',
     maritalStatus: currentUser.maritalStatus || 'single',
     gender: currentUser.gender || '남',
-    bankAccount: currentUser.bankAccount || ''
+    bankAccount: currentUser.bankAccount || '',
+    birthMonth: currentUser.birthMonth || '',
+    birthDay: currentUser.birthDay || '',
+    birthdayCalendar: currentUser.birthdayCalendar === 'lunar' ? 'lunar' : 'solar',
+    birthdayIsLeapMonth: Boolean(currentUser.birthdayIsLeapMonth),
+    birthdayPublic: currentUser.birthdayPublic !== false
   });
   const [hasCustomHomeCity, setHasCustomHomeCity] = useState(
     Boolean(
@@ -107,7 +113,12 @@ export default function ProfilePage({
       homeCity: currentUser.homeCity || currentUser.city || '',
       maritalStatus: currentUser.maritalStatus || 'single',
       gender: currentUser.gender || '남',
-      bankAccount: currentUser.bankAccount || ''
+      bankAccount: currentUser.bankAccount || '',
+      birthMonth: currentUser.birthMonth || '',
+      birthDay: currentUser.birthDay || '',
+      birthdayCalendar: currentUser.birthdayCalendar === 'lunar' ? 'lunar' : 'solar',
+      birthdayIsLeapMonth: Boolean(currentUser.birthdayIsLeapMonth),
+      birthdayPublic: currentUser.birthdayPublic !== false
     });
     setHasCustomHomeCity(
       Boolean(
@@ -291,7 +302,15 @@ export default function ProfilePage({
       realName: trimmedName,
       legalName: (form.legalName || '').trim(),
       city: form.city.trim(),
-      homeCity: finalHomeCity
+      homeCity: finalHomeCity,
+      birthMonth: form.birthMonth ? Number(form.birthMonth) : null,
+      birthDay: form.birthDay ? Number(form.birthDay) : null,
+      birthdayCalendar: form.birthdayCalendar === 'lunar' ? 'lunar' : 'solar',
+      birthdayIsLeapMonth:
+        form.birthdayCalendar === 'lunar'
+          ? Boolean(form.birthdayIsLeapMonth)
+          : false,
+      birthdayPublic: form.birthdayPublic !== false
     });
     setIsEditing(false);
     setSavedBanner(true);
@@ -446,6 +465,16 @@ export default function ProfilePage({
                 <div>
                   <strong>정산 계좌:</strong>{' '}
                   {currentUser.bankAccount || '미등록'}
+                </div>
+                <div>
+                  <strong>생일:</strong>{' '}
+                  {formatMemberBirthdayLabel(currentUser) || '미등록'}
+                  {currentUser.birthMonth &&
+                    currentUser.birthdayPublic === false && (
+                      <span className="sub-meta" style={{ marginLeft: '6px' }}>
+                        (비공개)
+                      </span>
+                    )}
                 </div>
                 <div>
                   <strong>뱃지:</strong> {currentBadge} (가입일{' '}
@@ -686,6 +715,96 @@ export default function ProfilePage({
                   </select>
                 </div>
                 <div className="form-field">
+                  <label htmlFor="prof-bday-cal">생일 구분</label>
+                  <select
+                    id="prof-bday-cal"
+                    value={form.birthdayCalendar}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        birthdayCalendar: e.target.value,
+                        birthdayIsLeapMonth:
+                          e.target.value === 'lunar'
+                            ? form.birthdayIsLeapMonth
+                            : false
+                      })
+                    }
+                  >
+                    <option value="solar">양력</option>
+                    <option value="lunar">음력</option>
+                  </select>
+                </div>
+                <div className="form-field">
+                  <label>생일 (월/일)</label>
+                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                    <select
+                      aria-label="생일 월"
+                      value={form.birthMonth}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          birthMonth: e.target.value ? Number(e.target.value) : ''
+                        })
+                      }
+                    >
+                      <option value="">미등록</option>
+                      {Array.from({ length: 12 }, (_, idx) => idx + 1).map((m) => (
+                        <option key={m} value={m}>
+                          {m}월
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label="생일 일"
+                      value={form.birthDay}
+                      disabled={!form.birthMonth}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          birthDay: e.target.value ? Number(e.target.value) : ''
+                        })
+                      }
+                    >
+                      <option value="">일</option>
+                      {Array.from({ length: 31 }, (_, idx) => idx + 1).map((d) => (
+                        <option key={d} value={d}>
+                          {d}일
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', marginTop: '6px' }}>
+                    {form.birthdayCalendar === 'lunar' && (
+                      <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '12.5px', cursor: 'pointer' }}>
+                        <input
+                          type="checkbox"
+                          checked={Boolean(form.birthdayIsLeapMonth)}
+                          onChange={(e) =>
+                            setForm({
+                              ...form,
+                              birthdayIsLeapMonth: e.target.checked
+                            })
+                          }
+                        />
+                        <span>윤달</span>
+                      </label>
+                    )}
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '12.5px', cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={form.birthdayPublic !== false}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            birthdayPublic: e.target.checked
+                          })
+                        }
+                      />
+                      <span>일정 공개</span>
+                    </label>
+                  </div>
+                </div>
+                <div className="form-field">
                   <label>뱃지</label>
                   <input
                     type="text"
@@ -715,9 +834,16 @@ export default function ProfilePage({
                       realName: currentUser.realName || '',
                       legalName: currentUser.legalName || '',
                       city: currentUser.city || '',
+                      homeCity: currentUser.homeCity || currentUser.city || '',
                       maritalStatus: currentUser.maritalStatus || 'single',
                       gender: currentUser.gender || '남',
-                      bankAccount: currentUser.bankAccount || ''
+                      bankAccount: currentUser.bankAccount || '',
+                      birthMonth: currentUser.birthMonth || '',
+                      birthDay: currentUser.birthDay || '',
+                      birthdayCalendar:
+                        currentUser.birthdayCalendar === 'lunar' ? 'lunar' : 'solar',
+                      birthdayIsLeapMonth: Boolean(currentUser.birthdayIsLeapMonth),
+                      birthdayPublic: currentUser.birthdayPublic !== false
                     });
                     setIsEditing(false);
                   }}

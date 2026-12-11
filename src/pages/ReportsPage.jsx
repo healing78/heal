@@ -6,6 +6,7 @@ import {
   getMeetingConfirmedUids,
   ROLE_META
 } from '../core/communityRules';
+import { isPastMeeting } from '../core/routeMeta';
 
 export default function ReportsPage({
   currentUser,
@@ -181,10 +182,22 @@ export default function ReportsPage({
                     <span className="platform-badge">#{mtg.id}</span>
                     <span
                       className={`status-pill ${
-                        mtg.status === 'settled' ? 'settled' : 'open'
+                        mtg.requestAttendance === false
+                          ? isPastMeeting(mtg)
+                            ? 'settled'
+                            : 'open'
+                          : mtg.status === 'settled'
+                            ? 'settled'
+                            : 'open'
                       }`}
                     >
-                      {mtg.status === 'settled' ? '정산 완료' : '진행중'}
+                      {mtg.requestAttendance === false
+                        ? isPastMeeting(mtg)
+                          ? '종료'
+                          : '예정'
+                        : mtg.status === 'settled'
+                          ? '정산 완료'
+                          : '진행중'}
                     </span>
                     <span className="location-pill">{mtg.location}</span>
                     <span className="muted-text">{mtg.date}</span>

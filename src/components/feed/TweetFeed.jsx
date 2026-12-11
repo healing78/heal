@@ -140,6 +140,7 @@ export default function TweetFeed({
   onToggleReplyLike,
   onOpenMeeting,
   onOpenActivityTarget,
+  focusPostIntent = null,
   showCategoryBar = false,
   emptyText = '게시글이 없습니다.'
 }) {
@@ -148,6 +149,7 @@ export default function TweetFeed({
   const [searchQuery, setSearchQuery] = useState('');
   const [activeHashtag, setActiveHashtag] = useState('');
   const [displayLimit, setDisplayLimit] = useState(PAGE_CHUNK);
+  const [focusedPostId, setFocusedPostId] = useState('');
   const sentinelRef = useRef(null);
 
   const [expandedReplyIds, setExpandedReplyIds] = useState(() => new Set());
@@ -274,6 +276,53 @@ export default function TweetFeed({
     () => filteredAndSortedItems.slice(0, displayLimit),
     [filteredAndSortedItems, displayLimit]
   );
+
+  useEffect(() => {
+    const targetId = focusPostIntent?.postId;
+    if (!targetId) return undefined;
+
+    const strId = String(targetId);
+    setActiveCategory('all');
+    setSearchQuery('');
+    setActiveHashtag('');
+    setExpandedReplyIds((prev) => {
+      const next = new Set(prev);
+      next.add(strId);
+      return next;
+    });
+
+    const matchIndex = filteredAndSortedItems.findIndex(
+      (item) => item && String(item.id) === strId
+    );
+    const rawIndex = (posts || []).findIndex(
+      (p) => p && String(p.id) === strId
+    );
+    const targetIdx = Math.max(matchIndex, rawIndex, 0);
+    setDisplayLimit((prev) => Math.max(prev, targetIdx + PAGE_CHUNK));
+    setFocusedPostId(strId);
+
+    const scrollTimer = setTimeout(() => {
+      if (typeof document !== 'undefined') {
+        const escaped =
+          typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+            ? CSS.escape(strId)
+            : strId.replace(/"/g, '\\"');
+        const el = document.querySelector(`[data-post-id="${escaped}"]`);
+        if (el && typeof el.scrollIntoView === 'function') {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }
+    }, 160);
+
+    const clearTimer = setTimeout(() => {
+      setFocusedPostId((prev) => (prev === strId ? '' : prev));
+    }, 2500);
+
+    return () => {
+      clearTimeout(scrollTimer);
+      clearTimeout(clearTimer);
+    };
+  }, [focusPostIntent?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!sentinelRef.current) return undefined;
@@ -853,7 +902,10 @@ export default function TweetFeed({
             return (
               <article
                 key={post.id}
-                className="tweet-card"
+                data-post-id={post.id}
+                className={`tweet-card ${
+                  focusedPostId === post.id ? 'is-focused-post' : ''
+                }`}
                 style={{
                   background: 'var(--color-surface, #ffffff)',
                   border: '1px solid var(--color-divider, #e2e8f0)',
@@ -917,6 +969,12 @@ export default function TweetFeed({
                       >
                         {post.authorName || '회원'}
                       </strong>
+                      {post.postKind === 'birthday' && (
+                        <span className="community-tag">
+                          <span className="rose-only" aria-hidden="true">🎂 </span>
+                          생일
+                        </span>
+                      )}
                       {spaceLabel && (
                         <span
                           style={{

@@ -9,6 +9,7 @@ import {
   canViewHealing78Meeting,
   SPACE_CATEGORIES
 } from '../core/spaceRules';
+import { parseBirthdayListText } from '../core/birthdayRules';
 
 const AVATAR_BG_PALETTE = [
   '#f59e0b',
@@ -63,7 +64,8 @@ export default function AdminPage({
   onRejectAccountLink,
   onAdminApproveNewMember,
   onAdminRejectNewMember,
-  onRecalculateSingleMemberScore
+  onRecalculateSingleMemberScore,
+  onBulkUpdateBirthdays = null
 }) {
   const [subTab, setSubTab] = useState('login'); // 'login' | 'meetings' | 'requests' | 'scores' | 'config'
   const [expandedMeetingId, setExpandedMeetingId] = useState(null);
@@ -344,6 +346,39 @@ export default function AdminPage({
     });
     setConfigNotice('공지사항 및 시스템 연동 설정이 저장되었습니다.');
     setTimeout(() => setConfigNotice(''), 2500);
+  };
+
+  // Bulk birthday list importer state
+  const [birthdayBulkText, setBirthdayBulkText] = useState('');
+  const [birthdayPreview, setBirthdayPreview] = useState(null);
+  const [birthdayNotice, setBirthdayNotice] = useState('');
+  const [birthdayBusy, setBirthdayBusy] = useState(false);
+
+  const handlePreviewBirthdays = () => {
+    const parsed = parseBirthdayListText(birthdayBulkText, members);
+    setBirthdayPreview(parsed);
+    setBirthdayNotice('');
+  };
+
+  const handleApplyBirthdays = async () => {
+    if (!onBulkUpdateBirthdays) return;
+    const parsed = birthdayPreview || parseBirthdayListText(birthdayBulkText, members);
+    if (!birthdayPreview) setBirthdayPreview(parsed);
+    if (parsed.matched.length === 0) return;
+
+    setBirthdayBusy(true);
+    try {
+      const res = await onBulkUpdateBirthdays(parsed.matched);
+      setBirthdayNotice(
+        `${res?.updatedCount ?? parsed.matched.length}명 생일 반영 완료`
+      );
+      setTimeout(() => setBirthdayNotice(''), 4000);
+    } catch (err) {
+      console.error('Failed to bulk update birthdays:', err);
+      setBirthdayNotice(`생일 반영 실패: ${err?.message || '오류'}`);
+    } finally {
+      setBirthdayBusy(false);
+    }
   };
 
   return (
@@ -1716,6 +1751,104 @@ export default function AdminPage({
               </button>
             </div>
           </form>
+
+          <div
+            className="stack-gap"
+            style={{
+              marginTop: '20px',
+              paddingTop: '16px',
+              borderTop: '1px solid var(--color-divider, #e2e8f0)'
+            }}
+          >
+            <h4 style={{ margin: 0, fontSize: '0.95rem' }}>생일 일괄 등록</h4>
+            <div className="form-field">
+              <label htmlFor="cfg-birthday-bulk">생일 목록</label>
+              <textarea
+                id="cfg-birthday-bulk"
+                rows={6}
+                placeholder={'슈맨 음력 0622\n다온 1029'}
+                value={birthdayBulkText}
+                onChange={(e) => {
+                  setBirthdayBulkText(e.target.value);
+                  setBirthdayPreview(null);
+                  setBirthdayNotice('');
+                }}
+              />
+            </div>
+
+            <div className="btn-row">
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                disabled={birthdayBusy || !birthdayBulkText.trim()}
+                onClick={handlePreviewBirthdays}
+              >
+                검증 미리보기
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={
+                  birthdayBusy ||
+                  !onBulkUpdateBirthdays ||
+                  !(birthdayPreview?.matched?.length > 0 || birthdayBulkText.trim())
+                }
+                onClick={() =>
+                  runArmed('bulk-birthday-apply', handleApplyBirthdays)
+                }
+              >
+                {birthdayBusy
+                  ? '반영 중...'
+                  : isArmed('bulk-birthday-apply')
+                    ? '반영 확인'
+                    : '일괄 반영'}
+              </button>
+            </div>
+
+            {birthdayPreview && (
+              <div
+                className="stack-gap"
+                style={{
+                  padding: '10px 12px',
+                  background: 'var(--color-subtle-bg, #f8fafc)',
+                  border: '1px solid var(--color-border, #cbd5e1)',
+                  borderRadius: 'var(--radius-base, 6px)',
+                  fontSize: '12.5px'
+                }}
+              >
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', fontWeight: 700 }}>
+                  <span>매칭 {birthdayPreview.matched.length}명</span>
+                  <span>
+                    비활동 {birthdayPreview.matched.filter((m) => m.isInactive).length}명
+                  </span>
+                  <span>미매칭 {birthdayPreview.unmatched.length}건</span>
+                  <span>중복 {birthdayPreview.duplicates.length}건</span>
+                  <span>오류 {birthdayPreview.invalidLines.length}건</span>
+                </div>
+                {birthdayPreview.unmatched.length > 0 && (
+                  <div className="sub-meta">
+                    미매칭: {birthdayPreview.unmatched.map((u) => u.rawLine).join(', ')}
+                  </div>
+                )}
+                {birthdayPreview.duplicates.length > 0 && (
+                  <div className="sub-meta">
+                    중복: {birthdayPreview.duplicates.map((d) => d.rawLine).join(', ')}
+                  </div>
+                )}
+                {birthdayPreview.invalidLines.length > 0 && (
+                  <div className="sub-meta">
+                    오류: {birthdayPreview.invalidLines.map((x) => `${x.rawLine}(${x.reason})`).join(', ')}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {birthdayNotice && (
+              <div className="success-banner" role="status">
+                {birthdayNotice}
+              </div>
+            )}
+          </div>
         </section>
       )}
     </div>

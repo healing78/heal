@@ -100,6 +100,7 @@ Heal 플랫폼의 전체 화면 흐름과 하위 주소 라우팅(기존 Healing
 - **통합 캘린더 일정 및 세로 라이브 대기실 (`/meetings`, `/s/:spaceId/meetings`, `/my`):**
   - 사적 공간이나 번개를 함께 보유한 사용자에게는 상단 범위 필터(`전체 | 힐링78 | 내 모임` 또는 `전체 | 내 모임 | 번개`)를 제공합니다.
   - 1번 메인 서브탭을 **`지금·예정`** 으로 구성하여, 상단에는 마감되지 않고 날짜가 지나지 않은 실제 오픈 대기실(`isActiveOpenLounge`)만 **최신 일정 우선 내림차순(`compareMeetingsLatestFirst`)** 세로 라이브 리스트(`.live-lounge-row`, 1탭 대기실 직행, 대화·사진·참석 인원 표시)로 배치하고, 하단에는 **월별 캘린더 날짜 타일(`요일/일자`) `진행 예정 벙`**(참석 인원, `신청됨`, `D-Day` 배지 포함)을 중복 없이 정돈합니다. 그 외 `지나간 일정`, `내 일정` 및 운영진 전용 `🔒 벙기록` 서브탭을 제공합니다.
+  - **`생일` 전체 월별 토글(기본 `ON`) & 단순 일정 안전장치:** 활동 회원(`OnLeave`, `Wanderer`, `Expelled`, `Withdrawn`, 미승인, 비공개 제외)의 양력·음력(KST `korean-lunar-calendar`) 다음 생일을 월별 캘린더에 표시하며, 생일 행 클릭 또는 당일 접속(방식 B) 시 결정적 ID(`bday_{YYYY}_{uid}`)의 시스템 축하 게시글을 `posts`에 1회 생성해 홈 `메세지` 탭으로 포커스 이동합니다. 참석 응답이 없는 단순 일정(`requestAttendance: false`)은 `열린 대기실`·`🔒 벙기록`·벙점수 집계에서 제외되고 `rounds: []`·`applicants: []`·`treasurerUid: ''`로 저장됩니다.
   - Healing78 `visibility === 'secret'` 모임은 허용된 사용자(`allowedUids`, `applicants`, `hostUid`, `treasurerUid`, 운영진)에게만 목록에 노출됩니다.
 - **캘린더 스타일 일정 등록 카드 (`+ 일정 등록`):**
   - `일정 제목`, `시작/종료 일시`, `하루 종일` 토글, `위치 입력(선택)`(7대 권역 자동 감지 및 조건부 드롭다운), `선입금` 금액, `참석 여부 응답 요청` 토글, (Healing78 정회원 모임 개설 시) `비밀벙` 토글(`visibility: 'secret'`, `scoreEnabled: false` 기본값)을 제공합니다.
@@ -159,7 +160,7 @@ Heal 플랫폼의 전체 화면 흐름과 하위 주소 라우팅(기존 Healing
   - 자유 닉네임(`displayName`, 1~20자) 및 프로필 사진 수정, 참여 중인 공간·독립 모임 요약, 테마 전환, (희망 시) Healing78 정회원 가입 신청 진입을 제공합니다.
 
 #### H. Admin Management Page (`/admin`) & Master Management Page (`/master`)
-- **운영 관리 (`Leader`, `Deputy`, 최고관리자):** `[로그인 | 모임 관리 | 요청 | 수동 점수 가감 | 시스템 설정]` 5개 서브탭 유지. 모임 관리 리스트 무한 스크롤(초기 25건, +25건 확장), 요청 탭의 계정/서브폰/대기실 조기 오픈 심사(`useArmedAction` 2단계 탭 확인).
+- **운영 관리 (`Leader`, `Deputy`, 최고관리자):** `[로그인 | 모임 관리 | 요청 | 수동 점수 가감 | 시스템 설정]` 5개 서브탭 유지. 모임 관리 리스트 무한 스크롤(초기 25건, +25건 확장), 요청 탭의 계정/서브폰/대기실 조기 오픈 심사(`useArmedAction` 2단계 탭 확인), 시스템 설정 내 `생일 일괄 등록`(`parseBirthdayListText` 미리보기 및 2단계 반영 `bulkUpdateMemberBirthdays`) 제공.
 - **마스터 관리 센터 (스텔스 최고관리자 전용):** 시크릿 패널 활성화 시 노출, 전체 DB 백업, 구글 드라이브 앨범 브릿지 URL 설정, 슈퍼 관리자 화이트리스트, 온보딩 시뮬레이터 & `cleanupSimulationMembers`, 유령 참석자 일괄 정리(`cleanOrphanMeetingAttendees`), 회원 시점 열람(Impersonate) 유지.
 
 #### I. Private Space Settings Page (`/s/:spaceId/settings`)

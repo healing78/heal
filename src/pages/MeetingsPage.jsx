@@ -13,6 +13,7 @@ import {
   getTodayDateString,
   isActiveOpenLounge
 } from '../core/routeMeta';
+import { buildUpcomingBirthdayEntries } from '../core/birthdayRules';
 import {
   canAccessPrivateMeeting,
   canManageSpace,
@@ -141,11 +142,13 @@ export default function MeetingsPage({
   mySpaces = [],
   myPrivateMeetings = [],
   onOpenPrivateMeeting = null,
+  onOpenBirthdayPost = null,
   canonicalUid = '',
   onNavigateTab
 }) {
   const [subTab, setSubTab] = useState('open'); // 'open' | 'past' | 'mine' | 'records'
   const [scopeFilter, setScopeFilter] = useState('ALL'); // 'ALL' | 'healing78' | 'mine'
+  const [showBirthdays, setShowBirthdays] = useState(true);
   const [showAllLounges, setShowAllLounges] = useState(false);
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [createWarning, setCreateWarning] = useState('');
@@ -292,10 +295,10 @@ export default function MeetingsPage({
 
   const effectiveScope = hasOtherSpaces ? scopeFilter : 'healing78';
 
-  // Reset infinite scroll limit when switching tabs or scope
+  // Reset infinite scroll limit when switching tabs, scope, or birthday toggle
   useEffect(() => {
     setDisplayLimit(25);
-  }, [activeSubTab, effectiveScope]);
+  }, [activeSubTab, effectiveScope, showBirthdays]);
 
   const visibleMeetings = useMemo(() => {
     return (meetings || []).filter((m) =>
@@ -397,6 +400,15 @@ export default function MeetingsPage({
     [unifiedEntries]
   );
 
+  const upcomingBirthdayEntries = useMemo(() => {
+    if (effectiveScope === 'mine') return [];
+    return buildUpcomingBirthdayEntries(members, todayStr).map((b) => ({
+      ...b,
+      isBirthday: true,
+      sortDate: b.solarDateOnly
+    }));
+  }, [effectiveScope, members, todayStr]);
+
   const filteredEntries = useMemo(() => {
     return unifiedEntries.filter((e) => {
       if (activeSubTab === 'open') return !e.isPast;
@@ -410,12 +422,28 @@ export default function MeetingsPage({
   // For past meetings, sort in descending order (most recent first)
   const isPastTab = activeSubTab === 'past' || activeSubTab === 'settled';
   const sortedEntries = useMemo(() => {
-    return [...filteredEntries].sort((a, b) => {
-      const da = String(a.meeting.date || a.meeting.dateOnly || '');
-      const db = String(b.meeting.date || b.meeting.dateOnly || '');
+    const meetingItems = filteredEntries.map((e) => ({
+      ...e,
+      isBirthday: false,
+      sortDate: String(e.meeting.date || e.meeting.dateOnly || '')
+    }));
+    const combined =
+      activeSubTab === 'open' && showBirthdays
+        ? [...meetingItems, ...upcomingBirthdayEntries]
+        : meetingItems;
+
+    return combined.sort((a, b) => {
+      const da = String(a.sortDate || '');
+      const db = String(b.sortDate || '');
       return isPastTab ? db.localeCompare(da) : da.localeCompare(db);
     });
-  }, [filteredEntries, isPastTab]);
+  }, [
+    filteredEntries,
+    activeSubTab,
+    showBirthdays,
+    upcomingBirthdayEntries,
+    isPastTab
+  ]);
 
   // Infinite Scroll slice
   const displayedEntries = useMemo(() => {
@@ -442,13 +470,18 @@ export default function MeetingsPage({
 
     observer.observe(sentinelRef.current);
     return () => observer.disconnect();
-  }, [sortedEntries.length, activeSubTab, effectiveScope]);
+  }, [sortedEntries.length, activeSubTab, effectiveScope, showBirthdays]);
 
   const monthGroups = useMemo(() => {
     const groups = [];
     for (const entry of displayedEntries) {
-      const mtg = entry.meeting;
-      const meta = buildScheduleMeta(mtg);
+      const meta = entry.isBirthday
+        ? buildScheduleMeta({
+            dateOnly: entry.solarDateOnly,
+            allDay: true,
+            title: entry.realName
+          })
+        : buildScheduleMeta(entry.meeting);
       let group = groups.find((g) => g.monthKey === meta.monthKey);
       if (!group) {
         group = {
@@ -458,7 +491,7 @@ export default function MeetingsPage({
         };
         groups.push(group);
       }
-      group.items.push({ entry, mtg, meta });
+      group.items.push({ entry, mtg: entry.meeting || null, meta });
     }
     return groups;
   }, [displayedEntries]);
@@ -545,31 +578,54 @@ export default function MeetingsPage({
           </div>
         )}
 
-        {hasOtherSpaces && activeSubTab !== 'records' && (
+        {((hasOtherSpaces && activeSubTab !== 'records') ||
+          (activeSubTab === 'open' &&
+            effectiveScope !== 'mine' &&
+            upcomingBirthdayEntries.length > 0)) && (
           <div
             className="home-feed-filter-bar"
             style={{ marginBottom: '10px' }}
             role="tablist"
-            aria-label="일정 범위 필터"
+            aria-label="일정 범위 및 생일 필터"
           >
-            {[
-              { key: 'ALL', label: '전체' },
-              { key: 'healing78', label: '힐링78' },
-              { key: 'mine', label: '내 모임' }
-            ].map((chip) => (
-              <button
-                key={chip.key}
-                type="button"
-                role="tab"
-                aria-selected={effectiveScope === chip.key}
-                className={`home-feed-filter-chip ${
-                  effectiveScope === chip.key ? 'active' : ''
-                }`}
-                onClick={() => setScopeFilter(chip.key)}
-              >
-                {chip.label}
-              </button>
-            ))}
+            {hasOtherSpaces &&
+              activeSubTab !== 'records' &&
+              [
+                { key: 'ALL', label: '전체' },
+                { key: 'healing78', label: '힐링78' },
+                { key: 'mine', label: '내 모임' }
+              ].map((chip) => (
+                <button
+                  key={chip.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={effectiveScope === chip.key}
+                  className={`home-feed-filter-chip ${
+                    effectiveScope === chip.key ? 'active' : ''
+                  }`}
+                  onClick={() => setScopeFilter(chip.key)}
+                >
+                  {chip.label}
+                </button>
+              ))}
+            {activeSubTab === 'open' &&
+              effectiveScope !== 'mine' &&
+              upcomingBirthdayEntries.length > 0 && (
+                <button
+                  type="button"
+                  aria-pressed={showBirthdays}
+                  className={`home-feed-filter-chip ${
+                    showBirthdays ? 'active' : ''
+                  }`}
+                  style={hasOtherSpaces ? { marginLeft: 'auto' } : undefined}
+                  onClick={() => setShowBirthdays((prev) => !prev)}
+                >
+                  <span className="rose-only" aria-hidden="true">
+                    🎂{' '}
+                  </span>
+                  생일 ({upcomingBirthdayEntries.length})
+                </button>
+              )}
           </div>
         )}
 
@@ -1050,6 +1106,63 @@ export default function MeetingsPage({
                           prevMeta && prevMeta.dateKey === meta.dateKey;
                         const isSameDateAsNext =
                           nextMeta && nextMeta.dateKey === meta.dateKey;
+
+                        if (entry.isBirthday) {
+                          return (
+                            <article
+                              key={entry.key}
+                              role="button"
+                              tabIndex={0}
+                              className={`schedule-row ${
+                                isSameDateAsNext ? 'same-date-next' : ''
+                              }`}
+                              onClick={() => onOpenBirthdayPost?.(entry)}
+                              onKeyDown={(e) =>
+                                e.key === 'Enter' && onOpenBirthdayPost?.(entry)
+                              }
+                            >
+                              <div className="schedule-date-col">
+                                {!isSameDateAsPrev && (
+                                  <>
+                                    <span className="schedule-weekday">
+                                      {meta.weekday}
+                                    </span>
+                                    <span className="schedule-day-num">
+                                      {meta.day}
+                                    </span>
+                                  </>
+                                )}
+                              </div>
+
+                              <div className="schedule-bar-col" aria-hidden="true">
+                                <span className="schedule-bar is-birthday" />
+                              </div>
+
+                              <div className="schedule-info-col">
+                                <h3 className="schedule-title">
+                                  <span className="rose-only" aria-hidden="true">
+                                    🎂{' '}
+                                  </span>
+                                  {entry.realName} 생일
+                                </h3>
+                                <div className="schedule-time">
+                                  하루 종일
+                                  {entry.lunarLabel ? ` · ${entry.lunarLabel}` : ''}
+                                </div>
+                                <div className="schedule-meta-badges">
+                                  <span className="community-tag">생일</span>
+                                  {entry.ddayLabel && (
+                                    <span className="schedule-dday-tag">
+                                      {entry.ddayLabel}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </article>
+                          );
+                        }
+
+                        const isSimpleSchedule = mtg.requestAttendance === false;
                         const openDetail = () => {
                           if (entry.sourceKind === 'healing78') {
                             onSelectMeetingId?.(mtg.id, null);
@@ -1122,10 +1235,14 @@ export default function MeetingsPage({
                                     {entry.sourceTag}
                                   </span>
                                 ) : null}
-                                <span className="sub-meta">
-                                  {entry.attendeeCount}명
-                                </span>
-                                {!entry.isPast && entry.isAttendee && (
+                                {isSimpleSchedule ? (
+                                  <span className="community-tag">일정</span>
+                                ) : (
+                                  <span className="sub-meta">
+                                    {entry.attendeeCount}명
+                                  </span>
+                                )}
+                                {!isSimpleSchedule && !entry.isPast && entry.isAttendee && (
                                   <span className="schedule-applied-tag">
                                     신청됨
                                   </span>

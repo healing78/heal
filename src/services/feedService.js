@@ -8,8 +8,10 @@ import {
 import {
   canRepostAcrossSpaces,
   extractHashtags,
-  generateSecureToken
+  generateSecureToken,
+  HEALING78_SPACE_ID
 } from '../core/spaceRules';
+import { buildBirthdayPostId } from '../core/birthdayRules';
 import { db, isFirebaseConfigured } from './firebase';
 import {
   assertPayloadWithinLimit,
@@ -356,4 +358,79 @@ export const toggleReplyLike = async (postId, replyId, uid) => {
     const patch = { replies: nextReplies, updatedAt: now };
     return { post: { ...post, ...patch }, patch };
   });
+};
+
+/**
+ * Ensures at most one system birthday celebration post exists per member per year.
+ */
+export const ensureBirthdayPost = async ({
+  member,
+  birthdayYear,
+  solarDateOnly,
+  lunarLabel = ''
+}) => {
+  if (!member?.uid || !birthdayYear) {
+    throw new Error('생일 회원 정보가 필요합니다.');
+  }
+
+  const targetUid = String(member.uid);
+  const yearNum = Number(birthdayYear);
+  const postId = buildBirthdayPostId(yearNum, targetUid);
+  const now = new Date().toISOString();
+  const displayName = (member.realName || '회원').trim() || '회원';
+  const lunarSuffix = lunarLabel ? ` (${lunarLabel})` : '';
+
+  const post = {
+    id: postId,
+    spaceId: HEALING78_SPACE_ID,
+    authorUid: 'system:birthday',
+    authorName: 'Healing78',
+    postKind: 'birthday',
+    birthdayTargetUid: targetUid,
+    birthdayYear: yearNum,
+    birthdayDateOnly: String(solarDateOnly || ''),
+    content: `${displayName}님의 생일을 축하합니다!${lunarSuffix} #생일축하`,
+    hashtags: ['생일축하'],
+    images: [],
+    attachedMeeting: null,
+    repostOf: null,
+    isQuote: false,
+    likes: [],
+    replies: [],
+    isPinned: false,
+    createdAt: now,
+    updatedAt: now
+  };
+
+  let resolvedPost = null;
+
+  if (isFirebaseConfigured && db) {
+    try {
+      const postRef = doc(db, 'posts', postId);
+      resolvedPost = await runTransaction(db, async (tx) => {
+        const snap = await tx.get(postRef);
+        if (snap.exists()) {
+          const data = snap.data();
+          return { ...data, id: data.id || snap.id };
+        }
+        tx.set(postRef, post);
+        return post;
+      });
+    } catch (err) {
+      console.warn(
+        'Firestore tx fallback (ensureBirthdayPost):',
+        err?.code || err?.message
+      );
+      throw new Error('생일 축하 게시글을 여는 데 실패했습니다.');
+    }
+  } else {
+    const existing = readLocalPosts().find(
+      (p) => p && String(p.id) === postId
+    );
+    resolvedPost = existing || post;
+  }
+
+  upsertLocalPost(resolvedPost);
+  notifyPostListeners();
+  return resolvedPost;
 };

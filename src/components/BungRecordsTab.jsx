@@ -74,8 +74,11 @@ export default function BungRecordsTab({
   };
 
   const accessibleMeetings = useMemo(() => {
-    return (meetings || []).filter((m) =>
-      canViewHealing78Meeting(m, currentUser, communityConfig)
+    return (meetings || []).filter(
+      (m) =>
+        m &&
+        m.requestAttendance !== false &&
+        canViewHealing78Meeting(m, currentUser, communityConfig)
     );
   }, [meetings, currentUser, communityConfig]);
 
