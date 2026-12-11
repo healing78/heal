@@ -439,25 +439,17 @@ export default function HomePage({
     setTimeout(() => setInlineToast(''), 2200);
   };
 
-  const handleToggleCreator = (preferredTab = null, presetVisibility = null) => {
+  const handleToggleCreator = (preferredTab = null) => {
     if (!actorUid) {
       onNavigateTab?.('login');
       return;
     }
     setCreatorError('');
-    if (presetVisibility) {
-      setSpaceForm((prev) => ({
-        ...prev,
-        visibility: presetVisibility
-      }));
-    }
     if (preferredTab) {
       setCreatorTab(preferredTab);
-      if (presetVisibility) {
-        setShowCreatorPanel(true);
-      } else {
-        setShowCreatorPanel((prev) => (prev && creatorTab === preferredTab ? false : true));
-      }
+      setShowCreatorPanel((prev) =>
+        prev && creatorTab === preferredTab ? false : true
+      );
       return;
     }
     if (!showCreatorPanel) {
@@ -708,6 +700,254 @@ export default function HomePage({
         { key: 'standalone', label: '번개' }
       ];
 
+  const renderCreatorPanel = () => {
+    if (!onCreateStandaloneMeeting && !onCreateSpace) return null;
+    return (
+      <div
+        className="stack-gap highlight-section"
+        style={{
+          marginTop: '10px',
+          padding: '12px',
+          borderRadius: 'var(--radius-base, 6px)',
+          border: '1px solid var(--color-border, #cbd5e1)'
+        }}
+      >
+        {effectiveCreatorTab === 'meeting' && onCreateStandaloneMeeting && (
+          <form onSubmit={handleCreateMeetingSubmit} className="stack-gap">
+            <div className="form-grid">
+              <div className="form-field">
+                <label htmlFor="home-mtg-title">제목 *</label>
+                <input
+                  id="home-mtg-title"
+                  type="text"
+                  required
+                  maxLength={100}
+                  autoFocus
+                  placeholder="번개 제목"
+                  value={meetingForm.title}
+                  onChange={(e) => {
+                    setMeetingForm({ ...meetingForm, title: e.target.value });
+                    setCreatorError('');
+                  }}
+                />
+              </div>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr',
+                  gap: '8px'
+                }}
+              >
+                <div className="form-field">
+                  <label htmlFor="home-mtg-date">날짜</label>
+                  <input
+                    id="home-mtg-date"
+                    type="date"
+                    value={meetingForm.dateOnly}
+                    onChange={(e) =>
+                      setMeetingForm({ ...meetingForm, dateOnly: e.target.value })
+                    }
+                  />
+                </div>
+                <div className="form-field">
+                  <label htmlFor="home-mtg-time">시간</label>
+                  <input
+                    id="home-mtg-time"
+                    type="time"
+                    value={meetingForm.startTime}
+                    onChange={(e) =>
+                      setMeetingForm({ ...meetingForm, startTime: e.target.value })
+                    }
+                  />
+                </div>
+              </div>
+              <div className="form-field">
+                <label htmlFor="home-mtg-place">장소</label>
+                <input
+                  id="home-mtg-place"
+                  type="text"
+                  maxLength={100}
+                  placeholder="장소 (선택)"
+                  value={meetingForm.placeDetail}
+                  onChange={(e) =>
+                    setMeetingForm({
+                      ...meetingForm,
+                      placeDetail: e.target.value
+                    })
+                  }
+                />
+              </div>
+            </div>
+            {creatorError && (
+              <div className="warning-banner" role="alert">
+                {creatorError}
+              </div>
+            )}
+            <div className="btn-row">
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                disabled={creatorSubmitting}
+                onClick={() => setShowCreatorPanel(false)}
+              >
+                취소
+              </button>
+              <button
+                type="submit"
+                className="btn btn-primary btn-sm"
+                disabled={creatorSubmitting || !meetingForm.title.trim()}
+              >
+                {creatorSubmitting ? '생성 중...' : '만들기'}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {effectiveCreatorTab === 'space' && onCreateSpace && (
+          <form onSubmit={handleCreateSpaceSubmit} className="stack-gap">
+            <div className="form-grid">
+              <div className="form-field">
+                <label htmlFor="home-space-name">모임명 *</label>
+                <input
+                  id="home-space-name"
+                  type="text"
+                  required
+                  maxLength={30}
+                  autoFocus
+                  placeholder="1~30자"
+                  value={spaceForm.name}
+                  onChange={(e) => {
+                    setSpaceForm({ ...spaceForm, name: e.target.value });
+                    setCreatorError('');
+                  }}
+                />
+              </div>
+              <div className="form-field">
+                <label htmlFor="home-space-category">카테고리</label>
+                <select
+                  id="home-space-category"
+                  value={spaceForm.category}
+                  onChange={(e) =>
+                    setSpaceForm({ ...spaceForm, category: e.target.value })
+                  }
+                >
+                  {SPACE_CATEGORIES.map((cat) => (
+                    <option key={cat.key} value={cat.key}>
+                      {cat.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="form-field">
+              <label htmlFor="home-space-desc">한 줄 소개</label>
+              <input
+                id="home-space-desc"
+                type="text"
+                maxLength={200}
+                placeholder="모임 소개 (선택)"
+                value={spaceForm.description}
+                onChange={(e) =>
+                  setSpaceForm({ ...spaceForm, description: e.target.value })
+                }
+              />
+            </div>
+
+            <div className="form-grid">
+              <div className="form-field">
+                <label>공개 범위</label>
+                <div
+                  className="ranking-segmented-bar"
+                  role="group"
+                  aria-label="공개 범위"
+                >
+                  <button
+                    type="button"
+                    className={`ranking-seg-btn ${
+                      spaceForm.visibility === 'private' ? 'active' : ''
+                    }`}
+                    onClick={() =>
+                      setSpaceForm({ ...spaceForm, visibility: 'private' })
+                    }
+                  >
+                    비공개
+                  </button>
+                  <button
+                    type="button"
+                    className={`ranking-seg-btn ${
+                      spaceForm.visibility === 'public' ? 'active' : ''
+                    }`}
+                    onClick={() =>
+                      setSpaceForm({ ...spaceForm, visibility: 'public' })
+                    }
+                  >
+                    공개
+                  </button>
+                </div>
+              </div>
+
+              <div className="form-field">
+                <label>가입 방식</label>
+                <div
+                  className="ranking-segmented-bar"
+                  role="group"
+                  aria-label="가입 방식"
+                >
+                  <button
+                    type="button"
+                    className={`ranking-seg-btn ${
+                      spaceForm.joinPolicy === 'open' ? 'active' : ''
+                    }`}
+                    onClick={() =>
+                      setSpaceForm({ ...spaceForm, joinPolicy: 'open' })
+                    }
+                  >
+                    바로 가입
+                  </button>
+                  <button
+                    type="button"
+                    className={`ranking-seg-btn ${
+                      spaceForm.joinPolicy === 'approval' ? 'active' : ''
+                    }`}
+                    onClick={() =>
+                      setSpaceForm({ ...spaceForm, joinPolicy: 'approval' })
+                    }
+                  >
+                    방장 승인
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {creatorError && (
+              <div className="warning-banner" role="alert">
+                {creatorError}
+              </div>
+            )}
+            <div className="btn-row">
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                disabled={creatorSubmitting}
+                onClick={() => setShowCreatorPanel(false)}
+              >
+                취소
+              </button>
+              <button
+                type="submit"
+                className="btn btn-primary btn-sm"
+                disabled={creatorSubmitting || !isSpaceNameValid}
+              >
+                {creatorSubmitting ? '생성 중...' : '만들기'}
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div className="list-container home-page-container">
       {/* 1. Clean Home 2-Tab Bar ('메세지' | '모임') + Filter & Single Create Action */}
@@ -724,7 +964,10 @@ export default function HomePage({
             className={`ranking-seg-btn ${
               homeTab === 'messages' ? 'active' : ''
             }`}
-            onClick={() => setHomeTab('messages')}
+            onClick={() => {
+              setHomeTab('messages');
+              setShowCreatorPanel(false);
+            }}
           >
             메세지
           </button>
@@ -735,7 +978,10 @@ export default function HomePage({
             className={`ranking-seg-btn ${
               homeTab === 'meetings' ? 'active' : ''
             }`}
-            onClick={() => setHomeTab('meetings')}
+            onClick={() => {
+              setHomeTab('meetings');
+              setShowCreatorPanel(false);
+            }}
           >
             모임
           </button>
@@ -758,16 +1004,20 @@ export default function HomePage({
               ))}
             </div>
 
-            {(onCreateStandaloneMeeting || onCreateSpace) && (
+            {onCreateStandaloneMeeting && (
               <button
                 type="button"
                 className={`btn btn-sm ${
-                  showCreatorPanel ? 'btn-primary' : 'btn-outline'
+                  showCreatorPanel && effectiveCreatorTab === 'meeting'
+                    ? 'btn-primary'
+                    : 'btn-outline'
                 }`}
                 style={{ flexShrink: 0 }}
-                onClick={() => handleToggleCreator()}
+                onClick={() => handleToggleCreator('meeting')}
               >
-                {showCreatorPanel ? '닫기' : '+ 만들기'}
+                {showCreatorPanel && effectiveCreatorTab === 'meeting'
+                  ? '닫기'
+                  : '+ 번개'}
               </button>
             )}
           </div>
@@ -779,286 +1029,7 @@ export default function HomePage({
           </div>
         )}
 
-        {showCreatorPanel && (onCreateStandaloneMeeting || onCreateSpace) && (
-          <div
-            className="stack-gap highlight-section"
-            style={{
-              padding: '12px',
-              borderRadius: 'var(--radius-base, 6px)',
-              border: '1px solid var(--color-border, #cbd5e1)'
-            }}
-          >
-            {onCreateStandaloneMeeting && onCreateSpace && (
-              <div
-                className="home-creator-tabs"
-                role="tablist"
-                aria-label="만들기 유형"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={effectiveCreatorTab === 'meeting'}
-                  className={`home-feed-filter-chip ${
-                    effectiveCreatorTab === 'meeting' ? 'active' : ''
-                  }`}
-                  onClick={() => {
-                    setCreatorError('');
-                    setCreatorTab('meeting');
-                  }}
-                >
-                  일회성 번개
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={effectiveCreatorTab === 'space'}
-                  className={`home-feed-filter-chip ${
-                    effectiveCreatorTab === 'space' ? 'active' : ''
-                  }`}
-                  onClick={() => {
-                    setCreatorError('');
-                    setCreatorTab('space');
-                  }}
-                >
-                  새 모임
-                </button>
-              </div>
-            )}
-
-            {effectiveCreatorTab === 'meeting' && onCreateStandaloneMeeting && (
-              <form onSubmit={handleCreateMeetingSubmit} className="stack-gap">
-                <div className="form-grid">
-                  <div className="form-field">
-                    <label htmlFor="home-mtg-title">제목 *</label>
-                    <input
-                      id="home-mtg-title"
-                      type="text"
-                      required
-                      maxLength={100}
-                      autoFocus
-                      placeholder="번개 제목"
-                      value={meetingForm.title}
-                      onChange={(e) => {
-                        setMeetingForm({ ...meetingForm, title: e.target.value });
-                        setCreatorError('');
-                      }}
-                    />
-                  </div>
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: '1fr 1fr',
-                      gap: '8px'
-                    }}
-                  >
-                    <div className="form-field">
-                      <label htmlFor="home-mtg-date">날짜</label>
-                      <input
-                        id="home-mtg-date"
-                        type="date"
-                        value={meetingForm.dateOnly}
-                        onChange={(e) =>
-                          setMeetingForm({ ...meetingForm, dateOnly: e.target.value })
-                        }
-                      />
-                    </div>
-                    <div className="form-field">
-                      <label htmlFor="home-mtg-time">시간</label>
-                      <input
-                        id="home-mtg-time"
-                        type="time"
-                        value={meetingForm.startTime}
-                        onChange={(e) =>
-                          setMeetingForm({ ...meetingForm, startTime: e.target.value })
-                        }
-                      />
-                    </div>
-                  </div>
-                  <div className="form-field">
-                    <label htmlFor="home-mtg-place">장소</label>
-                    <input
-                      id="home-mtg-place"
-                      type="text"
-                      maxLength={100}
-                      placeholder="장소 (선택)"
-                      value={meetingForm.placeDetail}
-                      onChange={(e) =>
-                        setMeetingForm({
-                          ...meetingForm,
-                          placeDetail: e.target.value
-                        })
-                      }
-                    />
-                  </div>
-                </div>
-                {creatorError && (
-                  <div className="warning-banner" role="alert">
-                    {creatorError}
-                  </div>
-                )}
-                <div className="btn-row">
-                  <button
-                    type="button"
-                    className="btn btn-outline btn-sm"
-                    disabled={creatorSubmitting}
-                    onClick={() => setShowCreatorPanel(false)}
-                  >
-                    취소
-                  </button>
-                  <button
-                    type="submit"
-                    className="btn btn-primary btn-sm"
-                    disabled={creatorSubmitting || !meetingForm.title.trim()}
-                  >
-                    {creatorSubmitting ? '생성 중...' : '만들기'}
-                  </button>
-                </div>
-              </form>
-            )}
-
-            {effectiveCreatorTab === 'space' && onCreateSpace && (
-              <form onSubmit={handleCreateSpaceSubmit} className="stack-gap">
-                <div className="form-grid">
-                  <div className="form-field">
-                    <label htmlFor="home-space-name">모임명 *</label>
-                    <input
-                      id="home-space-name"
-                      type="text"
-                      required
-                      maxLength={30}
-                      autoFocus
-                      placeholder="1~30자"
-                      value={spaceForm.name}
-                      onChange={(e) => {
-                        setSpaceForm({ ...spaceForm, name: e.target.value });
-                        setCreatorError('');
-                      }}
-                    />
-                  </div>
-                  <div className="form-field">
-                    <label htmlFor="home-space-category">카테고리</label>
-                    <select
-                      id="home-space-category"
-                      value={spaceForm.category}
-                      onChange={(e) =>
-                        setSpaceForm({ ...spaceForm, category: e.target.value })
-                      }
-                    >
-                      {SPACE_CATEGORIES.map((cat) => (
-                        <option key={cat.key} value={cat.key}>
-                          {cat.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div className="form-field">
-                  <label htmlFor="home-space-desc">한 줄 소개</label>
-                  <input
-                    id="home-space-desc"
-                    type="text"
-                    maxLength={200}
-                    placeholder="모임 소개 (선택)"
-                    value={spaceForm.description}
-                    onChange={(e) =>
-                      setSpaceForm({ ...spaceForm, description: e.target.value })
-                    }
-                  />
-                </div>
-
-                <div className="form-grid">
-                  <div className="form-field">
-                    <label>공개 범위</label>
-                    <div
-                      className="ranking-segmented-bar"
-                      role="group"
-                      aria-label="공개 범위"
-                    >
-                      <button
-                        type="button"
-                        className={`ranking-seg-btn ${
-                          spaceForm.visibility === 'private' ? 'active' : ''
-                        }`}
-                        onClick={() =>
-                          setSpaceForm({ ...spaceForm, visibility: 'private' })
-                        }
-                      >
-                        비공개
-                      </button>
-                      <button
-                        type="button"
-                        className={`ranking-seg-btn ${
-                          spaceForm.visibility === 'public' ? 'active' : ''
-                        }`}
-                        onClick={() =>
-                          setSpaceForm({ ...spaceForm, visibility: 'public' })
-                        }
-                      >
-                        공개
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="form-field">
-                    <label>가입 방식</label>
-                    <div
-                      className="ranking-segmented-bar"
-                      role="group"
-                      aria-label="가입 방식"
-                    >
-                      <button
-                        type="button"
-                        className={`ranking-seg-btn ${
-                          spaceForm.joinPolicy === 'open' ? 'active' : ''
-                        }`}
-                        onClick={() =>
-                          setSpaceForm({ ...spaceForm, joinPolicy: 'open' })
-                        }
-                      >
-                        바로 가입
-                      </button>
-                      <button
-                        type="button"
-                        className={`ranking-seg-btn ${
-                          spaceForm.joinPolicy === 'approval' ? 'active' : ''
-                        }`}
-                        onClick={() =>
-                          setSpaceForm({ ...spaceForm, joinPolicy: 'approval' })
-                        }
-                      >
-                        방장 승인
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                {creatorError && (
-                  <div className="warning-banner" role="alert">
-                    {creatorError}
-                  </div>
-                )}
-                <div className="btn-row">
-                  <button
-                    type="button"
-                    className="btn btn-outline btn-sm"
-                    disabled={creatorSubmitting}
-                    onClick={() => setShowCreatorPanel(false)}
-                  >
-                    취소
-                  </button>
-                  <button
-                    type="submit"
-                    className="btn btn-primary btn-sm"
-                    disabled={creatorSubmitting || !isSpaceNameValid}
-                  >
-                    {creatorSubmitting ? '생성 중...' : '만들기'}
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
-        )}
+        {homeTab === 'messages' && showCreatorPanel && renderCreatorPanel()}
       </section>
 
       {/* TAB 1: 메세지 (1-line notice bar + collapsible composer + timeline) */}
@@ -1345,20 +1316,29 @@ export default function HomePage({
                     className="btn btn-primary btn-sm"
                     onClick={() => handleToggleCreator('space')}
                   >
-                    + 새 모임 만들기
+                    {showCreatorPanel && effectiveCreatorTab === 'space'
+                      ? '닫기'
+                      : '+ 새 모임 만들기'}
                   </button>
                 )}
                 {onCreateStandaloneMeeting && (
                   <button
                     type="button"
-                    className="btn btn-outline btn-sm"
+                    className={`btn btn-sm ${
+                      showCreatorPanel && effectiveCreatorTab === 'meeting'
+                        ? 'btn-primary'
+                        : 'btn-outline'
+                    }`}
                     onClick={() => handleToggleCreator('meeting')}
                   >
-                    일회성 번개
+                    {showCreatorPanel && effectiveCreatorTab === 'meeting'
+                      ? '닫기'
+                      : '일회성 번개'}
                   </button>
                 )}
               </div>
             )}
+            {showCreatorPanel && renderCreatorPanel()}
           </section>
 
           <section className="list-section">
@@ -1509,23 +1489,12 @@ export default function HomePage({
             </div>
 
             {displayedDiscoverableSpaces.length === 0 && !showDiscoverableCommunity ? (
-              <div className="stack-gap" style={{ padding: '12px 0' }}>
+              <div style={{ padding: '12px 0' }}>
                 <p className="muted-text" style={{ margin: 0 }}>
                   {discoverSearch.trim() || discoverCategory !== 'ALL'
                     ? '조건에 맞는 공개 모임이 없습니다.'
                     : '아직 공개된 모임이 없습니다.'}
                 </p>
-                {onCreateSpace && (
-                  <div className="btn-row">
-                    <button
-                      type="button"
-                      className="btn btn-outline btn-sm"
-                      onClick={() => handleToggleCreator('space', 'public')}
-                    >
-                      + 공개 모임 만들기
-                    </button>
-                  </div>
-                )}
               </div>
             ) : (
               <div className="divider-list">

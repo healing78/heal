@@ -209,13 +209,6 @@ export default function AppLayout({
     }
   };
 
-  const handleOpenCreator = () => {
-    setOpenSwitcher(null);
-    if (onOpenNewSpaceCreator) {
-      onOpenNewSpaceCreator();
-    }
-  };
-
   const handleBrandClick = () => {
     if (isApprovalGateActive) return;
     if (scopeContext === 'space') {
@@ -311,22 +304,6 @@ export default function AppLayout({
                 </button>
               );
             })}
-
-            {onOpenNewSpaceCreator && (
-              <button
-                type="button"
-                role="menuitem"
-                className="space-switcher-item"
-                onClick={handleOpenCreator}
-                style={{
-                  borderTop: '1px solid var(--color-divider)',
-                  marginTop: '2px',
-                  paddingTop: '9px'
-                }}
-              >
-                <span>+ 새 공간</span>
-              </button>
-            )}
           </div>
         )}
       </div>
