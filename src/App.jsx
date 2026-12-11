@@ -212,12 +212,18 @@ export default function App() {
   const [myStandaloneMeetings, setMyStandaloneMeetings] = useState([]);
   const [spacesBatchMeetings, setSpacesBatchMeetings] = useState([]);
   const [activeSingleSpace, setActiveSingleSpace] = useState(null);
-  const [loadingActiveSpace, setLoadingActiveSpace] = useState(false);
+  const [loadingActiveSpace, setLoadingActiveSpace] = useState(() => {
+    const r = parseCurrentRoute();
+    return r.tab === 'space' && Boolean(r.spaceId);
+  });
   const [activeSpaceMeetings, setActiveSpaceMeetings] = useState([]);
   const [activeSinglePrivateMeeting, setActiveSinglePrivateMeeting] =
     useState(null);
   const [loadingSinglePrivateMeeting, setLoadingSinglePrivateMeeting] =
-    useState(false);
+    useState(() => {
+      const r = parseCurrentRoute();
+      return r.tab === 'private' && Boolean(r.meetingId);
+    });
   const [posts, setPosts] = useState([]);
   const [directAlbums, setDirectAlbums] = useState([]);
   const [activityEvents, setActivityEvents] = useState([]);
@@ -225,7 +231,10 @@ export default function App() {
   const [healingGameRooms, setHealingGameRooms] = useState([]);
   const [spaceGameRooms, setSpaceGameRooms] = useState([]);
   const [activeSingleGameRoom, setActiveSingleGameRoom] = useState(null);
-  const [loadingSingleGameRoom, setLoadingSingleGameRoom] = useState(false);
+  const [loadingSingleGameRoom, setLoadingSingleGameRoom] = useState(() => {
+    const r = parseCurrentRoute();
+    return r.tab === 'games' && Boolean(r.roomId);
+  });
   const [communityDataLoaded, setCommunityDataLoaded] = useState(false);
   const [myGameMatches, setMyGameMatches] = useState([]);
   const [healingGameMatches, setHealingGameMatches] = useState([]);

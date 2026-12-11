@@ -199,20 +199,23 @@ export const subscribeSingleGameRoom = (roomId, cb) => {
   }
   const targetId = String(roomId);
 
-  const emitLocal = () => {
+  const emitLocal = (force = false) => {
     const found =
       readLocalList(STORAGE_KEYS.gameRooms).find(
         (r) => r && String(r.id) === targetId
       ) || null;
-    cb(found);
+    if (found || force || !isFirebaseConfigured || !db) {
+      cb(found);
+    }
   };
 
-  roomListeners.add(emitLocal);
-  emitLocal();
+  const handleLocalChange = () => emitLocal(false);
+  roomListeners.add(handleLocalChange);
+  emitLocal(false);
 
   if (!isFirebaseConfigured || !db) {
     return () => {
-      roomListeners.delete(emitLocal);
+      roomListeners.delete(handleLocalChange);
     };
   }
 
@@ -234,12 +237,12 @@ export const subscribeSingleGameRoom = (roomId, cb) => {
         'Firestore subscribeSingleGameRoom fallback:',
         err?.code || err?.message
       );
-      emitLocal();
+      emitLocal(true);
     }
   );
 
   return () => {
-    roomListeners.delete(emitLocal);
+    roomListeners.delete(handleLocalChange);
     unsub();
   };
 };

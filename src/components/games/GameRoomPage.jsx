@@ -116,6 +116,33 @@ export default function GameRoomPage({
   const isHost = Boolean(canonicalUid && room?.hostUid === canonicalUid);
   const isParticipant = Boolean(canonicalUid && playersMap[canonicalUid]);
   const mode = room?.mode === 'team' ? 'team' : 'solo';
+  const result = room?.result || null;
+
+  const sortedResultTeams = useMemo(() => {
+    if (!result?.teamScores || mode !== 'team') return [];
+    return teams
+      .map((t) => ({
+        ...t,
+        ...(result.teamScores[t.id] || { score: 0, rank: 99, won: false }),
+        members: playersList.filter((p) => p.teamId === t.id)
+      }))
+      .sort((a, b) => (a.rank || 99) - (b.rank || 99));
+  }, [result, mode, teams, playersList]);
+
+  const sortedResultPlayers = useMemo(() => {
+    if (!result?.playerScores) return [];
+    return playersList
+      .map((p) => ({
+        ...p,
+        ...(result.playerScores[p.uid] || {
+          score: 0,
+          rank: 99,
+          pointsAwarded: 1,
+          won: false
+        })
+      }))
+      .sort((a, b) => (a.rank || 99) - (b.rank || 99));
+  }, [result, playersList]);
 
   useEffect(() => {
     setSharedToMeeting(false);
@@ -501,34 +528,6 @@ export default function GameRoomPage({
       : room.status === 'finished'
         ? '종료'
         : '대기 중';
-
-  const result = room.result || null;
-
-  const sortedResultTeams = useMemo(() => {
-    if (!result?.teamScores || mode !== 'team') return [];
-    return teams
-      .map((t) => ({
-        ...t,
-        ...(result.teamScores[t.id] || { score: 0, rank: 99, won: false }),
-        members: playersList.filter((p) => p.teamId === t.id)
-      }))
-      .sort((a, b) => (a.rank || 99) - (b.rank || 99));
-  }, [result, mode, teams, playersList]);
-
-  const sortedResultPlayers = useMemo(() => {
-    if (!result?.playerScores) return [];
-    return playersList
-      .map((p) => ({
-        ...p,
-        ...(result.playerScores[p.uid] || {
-          score: 0,
-          rank: 99,
-          pointsAwarded: 1,
-          won: false
-        })
-      }))
-      .sort((a, b) => (a.rank || 99) - (b.rank || 99));
-  }, [result, playersList]);
 
   return (
     <div className="list-container">

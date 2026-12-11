@@ -504,17 +504,20 @@ export const subscribeSingleSpace = (spaceId, cb) => {
   }
   const targetId = String(spaceId);
 
-  const emitLocal = () => {
+  const emitLocal = (force = false) => {
     const found = readLocalSpaces().find((s) => s && String(s.id) === targetId) || null;
-    cb(found);
+    if (found || force || !isFirebaseConfigured || !db) {
+      cb(found);
+    }
   };
 
-  spaceListeners.add(emitLocal);
-  emitLocal();
+  const handleLocalChange = () => emitLocal(false);
+  spaceListeners.add(handleLocalChange);
+  emitLocal(false);
 
   if (!isFirebaseConfigured || !db) {
     return () => {
-      spaceListeners.delete(emitLocal);
+      spaceListeners.delete(handleLocalChange);
     };
   }
 
@@ -533,12 +536,12 @@ export const subscribeSingleSpace = (spaceId, cb) => {
     },
     (err) => {
       console.warn('Firestore subscribeSingleSpace fallback:', err?.code || err?.message);
-      emitLocal();
+      emitLocal(true);
     }
   );
 
   return () => {
-    spaceListeners.delete(emitLocal);
+    spaceListeners.delete(handleLocalChange);
     unsub();
   };
 };
@@ -1243,18 +1246,21 @@ export const subscribeSinglePrivateMeeting = (meetingId, cb) => {
   }
   const targetId = String(meetingId);
 
-  const emitLocal = () => {
+  const emitLocal = (force = false) => {
     const found =
       readLocalPrivateMeetings().find((m) => m && String(m.id) === targetId) || null;
-    cb(found);
+    if (found || force || !isFirebaseConfigured || !db) {
+      cb(found);
+    }
   };
 
-  privateMeetingListeners.add(emitLocal);
-  emitLocal();
+  const handleLocalChange = () => emitLocal(false);
+  privateMeetingListeners.add(handleLocalChange);
+  emitLocal(false);
 
   if (!isFirebaseConfigured || !db) {
     return () => {
-      privateMeetingListeners.delete(emitLocal);
+      privateMeetingListeners.delete(handleLocalChange);
     };
   }
 
@@ -1276,12 +1282,12 @@ export const subscribeSinglePrivateMeeting = (meetingId, cb) => {
         'Firestore subscribeSinglePrivateMeeting fallback:',
         err?.code || err?.message
       );
-      emitLocal();
+      emitLocal(true);
     }
   );
 
   return () => {
-    privateMeetingListeners.delete(emitLocal);
+    privateMeetingListeners.delete(handleLocalChange);
     unsub();
   };
 };
