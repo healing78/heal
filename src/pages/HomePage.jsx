@@ -14,6 +14,7 @@ import {
   HEALING78_SPACE_ID,
   isHealing78SecretMeeting
 } from '../core/spaceRules';
+import { buildUnifiedMessageStream } from '../core/messageStreamAggregator';
 import TweetComposer from '../components/feed/TweetComposer';
 import TweetFeed from '../components/feed/TweetFeed';
 import { isPastMeeting } from './MeetingsPage';
@@ -62,6 +63,12 @@ export default function HomePage({
   mySpaces = [],
   myPrivateMeetings = [],
   posts = [],
+  directAlbums = [],
+  gameRooms = [],
+  gameMatches = [],
+  activityEvents = [],
+  onOpenActivityTarget = null,
+  expandNoticeNonce = 0,
   onOpenSpace,
   onOpenPrivateMeeting,
   onCreateSpace,
@@ -120,6 +127,16 @@ export default function HomePage({
   useEffect(() => {
     setFeedFilter('ALL');
   }, [isHealing78Member]);
+
+  useEffect(() => {
+    if (expandNoticeNonce > 0) {
+      setHomeTab('messages');
+      setShowAllNotices(true);
+      if (noticeList[0]?.id) {
+        setExpandedNoticeId(noticeList[0].id);
+      }
+    }
+  }, [expandNoticeNonce]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const validFilters = isHealing78Member
     ? ['ALL', 'healing78', 'mine']
@@ -434,6 +451,41 @@ export default function HomePage({
         currentUser?.displayName ||
         currentUser?.realName ||
         '회원';
+
+  const streamActivityItems = useMemo(
+    () =>
+      buildUnifiedMessageStream({
+        isHealing78Member,
+        currentUser: isHealing78Member ? currentUser : globalUser,
+        canonicalUid: actorUid,
+        members,
+        healingMeetings: meetings,
+        privateMeetings: myPrivateMeetings,
+        spaces: mySpaces,
+        directAlbums,
+        gameRooms,
+        gameMatches,
+        activityEvents,
+        communityConfig,
+        filterSpaceId: activeFilter
+      }),
+    [
+      isHealing78Member,
+      currentUser,
+      globalUser,
+      actorUid,
+      members,
+      meetings,
+      myPrivateMeetings,
+      mySpaces,
+      directAlbums,
+      gameRooms,
+      gameMatches,
+      activityEvents,
+      communityConfig,
+      activeFilter
+    ]
+  );
 
   const defaultComposerSpaceId = useMemo(() => {
     if (isHealing78Member) {
@@ -1211,11 +1263,13 @@ export default function HomePage({
 
           <TweetFeed
             posts={filteredPosts}
+            activityItems={streamActivityItems}
             canonicalUid={actorUid}
             authorName={defaultAuthorName}
             adminSpaceIds={adminSpaceIds}
             spaceNamesMap={spaceNamesMap}
             communityConfig={communityConfig}
+            showCategoryBar={true}
             onToggleLike={onTogglePostLike}
             onTogglePin={onTogglePostPin}
             onDeletePost={onDeletePost}
@@ -1224,6 +1278,7 @@ export default function HomePage({
             onDeleteReply={onDeletePostReply}
             onToggleReplyLike={onToggleReplyLike}
             onOpenMeeting={handleOpenAttachedMeeting}
+            onOpenActivityTarget={onOpenActivityTarget}
             emptyText={
               !isHealing78Member && mySpaces.length === 0
                 ? '참여 중인 공간이 없습니다.'

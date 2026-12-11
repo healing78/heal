@@ -136,6 +136,7 @@ export default function MeetingsPage({
   onRegenerateInviteToken = null,
   onOpenMeetingGameRoom = null,
   activeMeetingGameRooms = [],
+  meetingNavIntent = null,
   onNavigateTab
 }) {
   const [subTab, setSubTab] = useState('open'); // 'open' | 'past' | 'mine' | 'records'
@@ -399,6 +400,9 @@ export default function MeetingsPage({
           onRegenerateInviteToken={onRegenerateInviteToken}
           onOpenMeetingGameRoom={onOpenMeetingGameRoom}
           activeMeetingGameRooms={activeMeetingGameRooms}
+          initialLoungeTab={meetingNavIntent?.loungeTab || null}
+          initialFocusSection={meetingNavIntent?.focusSection || null}
+          navIntentNonce={meetingNavIntent?.nonce || 0}
           onNavigateTab={onNavigateTab}
         />
         </Suspense>

@@ -4,6 +4,7 @@ import {
   extractHashtags,
   HEALING78_SPACE_ID
 } from '../../core/spaceRules';
+import { ACTIVITY_CATEGORIES } from '../../core/messageStreamAggregator';
 import {
   getGoogleDriveBridgeUrl,
   uploadMediaToGoogleDrive
@@ -124,6 +125,7 @@ function renderContentWithHashtags(text, onSelectTag) {
 
 export default function TweetFeed({
   posts = [],
+  activityItems = [],
   canonicalUid = '',
   authorName = '',
   adminSpaceIds = [],
@@ -137,8 +139,11 @@ export default function TweetFeed({
   onDeleteReply,
   onToggleReplyLike,
   onOpenMeeting,
+  onOpenActivityTarget,
+  showCategoryBar = false,
   emptyText = '게시글이 없습니다.'
 }) {
+  const [activeCategory, setActiveCategory] = useState('all');
   const [sortBy, setSortBy] = useState('latest'); // 'latest' | 'popular'
   const [searchQuery, setSearchQuery] = useState('');
   const [activeHashtag, setActiveHashtag] = useState('');
@@ -169,64 +174,105 @@ export default function TweetFeed({
     for (const p of posts || []) {
       if (p?.spaceId) ids.add(String(p.spaceId));
     }
+    for (const a of activityItems || []) {
+      if (a?.spaceId) ids.add(String(a.spaceId));
+    }
     return Array.from(ids).sort().join(',');
-  }, [posts]);
+  }, [posts, activityItems]);
 
   useEffect(() => {
     setDisplayLimit(PAGE_CHUNK);
-  }, [sortBy, searchQuery, activeHashtag, spaceSignature]);
+  }, [activeCategory, sortBy, searchQuery, activeHashtag, spaceSignature]);
 
-  const filteredAndSortedPosts = useMemo(() => {
+  const filteredAndSortedItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const tagFilter = activeHashtag.trim().toLowerCase();
 
-    const filtered = (posts || []).filter((post) => {
-      if (!post) return false;
+    const postEntries = (posts || [])
+      .filter(Boolean)
+      .map((post) => ({
+        ...post,
+        streamKind: 'post',
+        category: 'posts'
+      }));
+
+    const activityEntries = (activityItems || [])
+      .filter(Boolean)
+      .map((item) => ({
+        ...item,
+        streamKind: 'activity'
+      }));
+
+    const combined = [...postEntries, ...activityEntries];
+
+    const filtered = combined.filter((item) => {
       if (tagFilter) {
-        const postTags = Array.isArray(post.hashtags) && post.hashtags.length > 0
-          ? post.hashtags
-          : extractHashtags(post.content || '');
+        if (item.streamKind !== 'post') return false;
+        const postTags =
+          Array.isArray(item.hashtags) && item.hashtags.length > 0
+            ? item.hashtags
+            : extractHashtags(item.content || '');
         const hasTag = postTags.some(
           (t) => String(t || '').toLowerCase() === tagFilter
         );
         if (!hasTag) return false;
+      } else if (activeCategory !== 'all' && item.category !== activeCategory) {
+        return false;
       }
 
       if (q) {
-        const haystacks = [
-          post.content,
-          post.authorName,
-          post.attachedMeeting?.title,
-          post.repostOf?.content,
-          post.repostOf?.authorName,
-          ...(Array.isArray(post.hashtags) ? post.hashtags : [])
-        ]
-          .filter(Boolean)
-          .map((s) => String(s).toLowerCase());
-        const matches = haystacks.some((h) => h.includes(q));
-        if (!matches) return false;
+        const haystacks =
+          item.streamKind === 'post'
+            ? [
+                item.content,
+                item.authorName,
+                item.attachedMeeting?.title,
+                item.repostOf?.content,
+                item.repostOf?.authorName,
+                ...(Array.isArray(item.hashtags) ? item.hashtags : [])
+              ]
+            : [
+                item.content,
+                item.actorName,
+                item.contextTitle,
+                item.badgeLabel,
+                item.spaceName
+              ];
+        const cleanHay = haystacks.filter(Boolean).map((s) => String(s).toLowerCase());
+        if (!cleanHay.some((h) => h.includes(q))) return false;
       }
       return true;
     });
 
+    const allowPinnedBoost =
+      !tagFilter && (activeCategory === 'all' || activeCategory === 'posts');
+
     return [...filtered].sort((a, b) => {
-      const pinDiff = (b?.isPinned ? 1 : 0) - (a?.isPinned ? 1 : 0);
-      if (pinDiff !== 0) return pinDiff;
+      if (allowPinnedBoost) {
+        const pinA = a.streamKind === 'post' && a.isPinned ? 1 : 0;
+        const pinB = b.streamKind === 'post' && b.isPinned ? 1 : 0;
+        if (pinB !== pinA) return pinB - pinA;
+      }
 
       if (sortBy === 'popular') {
-        const likesDiff = (b?.likes?.length || 0) - (a?.likes?.length || 0);
-        if (likesDiff !== 0) return likesDiff;
-        const repliesDiff = (b?.replies?.length || 0) - (a?.replies?.length || 0);
-        if (repliesDiff !== 0) return repliesDiff;
+        const popA =
+          a.streamKind === 'post'
+            ? (a.likes?.length || 0) * 2 + (a.replies?.length || 0)
+            : -1;
+        const popB =
+          b.streamKind === 'post'
+            ? (b.likes?.length || 0) * 2 + (b.replies?.length || 0)
+            : -1;
+        if (popB !== popA) return popB - popA;
       }
 
       return String(b?.createdAt || '').localeCompare(String(a?.createdAt || ''));
     });
-  }, [posts, sortBy, searchQuery, activeHashtag]);
+  }, [posts, activityItems, activeCategory, sortBy, searchQuery, activeHashtag]);
 
-  const displayedPosts = useMemo(
-    () => filteredAndSortedPosts.slice(0, displayLimit),
-    [filteredAndSortedPosts, displayLimit]
+  const displayedItems = useMemo(
+    () => filteredAndSortedItems.slice(0, displayLimit),
+    [filteredAndSortedItems, displayLimit]
   );
 
   useEffect(() => {
@@ -235,7 +281,7 @@ export default function TweetFeed({
       (entries) => {
         if (entries[0]?.isIntersecting) {
           setDisplayLimit((prev) =>
-            prev < filteredAndSortedPosts.length ? prev + PAGE_CHUNK : prev
+            prev < filteredAndSortedItems.length ? prev + PAGE_CHUNK : prev
           );
         }
       },
@@ -243,7 +289,7 @@ export default function TweetFeed({
     );
     observer.observe(sentinelRef.current);
     return () => observer.disconnect();
-  }, [filteredAndSortedPosts.length]);
+  }, [filteredAndSortedItems.length]);
 
   useEffect(() => {
     if (!lightboxState) return undefined;
@@ -489,6 +535,25 @@ export default function TweetFeed({
 
   return (
     <div className="tweet-feed" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+      {(showCategoryBar || activityItems.length > 0) && (
+        <div className="message-category-bar" role="tablist" aria-label="메세지 분류">
+          {ACTIVITY_CATEGORIES.map((cat) => (
+            <button
+              key={cat.key}
+              type="button"
+              role="tab"
+              aria-selected={activeCategory === cat.key}
+              className={`home-feed-filter-chip ${
+                activeCategory === cat.key ? 'active' : ''
+              }`}
+              onClick={() => setActiveCategory(cat.key)}
+            >
+              {cat.label}
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Controls: Sort chips + Search */}
       <div
         style={{
@@ -597,7 +662,7 @@ export default function TweetFeed({
       )}
 
       {/* Feed List */}
-      {displayedPosts.length === 0 ? (
+      {displayedItems.length === 0 ? (
         <div
           style={{
             padding: '28px 16px',
@@ -613,7 +678,158 @@ export default function TweetFeed({
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          {displayedPosts.map((post) => {
+          {displayedItems.map((entry) => {
+            if (entry.streamKind === 'activity') {
+              const images = normalizeImageList(entry.images || []);
+              const timeLabel = formatCompactTimestamp(entry.createdAt);
+
+              if (entry.displayStyle === 'compact') {
+                return (
+                  <div
+                    key={entry.id}
+                    role={onOpenActivityTarget && entry.target ? 'button' : undefined}
+                    tabIndex={onOpenActivityTarget && entry.target ? 0 : undefined}
+                    className="activity-compact-row"
+                    onClick={() =>
+                      onOpenActivityTarget && entry.target && onOpenActivityTarget(entry.target)
+                    }
+                    onKeyDown={(e) => {
+                      if (
+                        (e.key === 'Enter' || e.key === ' ') &&
+                        onOpenActivityTarget &&
+                        entry.target
+                      ) {
+                        e.preventDefault();
+                        onOpenActivityTarget(entry.target);
+                      }
+                    }}
+                  >
+                    <div className="activity-compact-main">
+                      <div className="activity-compact-head">
+                        <span className="activity-badge">{entry.badgeLabel}</span>
+                        {entry.actorName && (
+                          <strong
+                            className="tweet-author-name"
+                            style={{ color: 'var(--color-text, #0f172a)' }}
+                          >
+                            {entry.actorName}
+                          </strong>
+                        )}
+                        {entry.contextTitle && entry.contextTitle !== entry.actorName && (
+                          <span className="activity-context-tag">{entry.contextTitle}</span>
+                        )}
+                      </div>
+                      {entry.content && (
+                        <div className="activity-compact-text">{entry.content}</div>
+                      )}
+                    </div>
+                    <div className="activity-compact-side">
+                      {timeLabel && <span className="sub-meta">{timeLabel}</span>}
+                      {onOpenActivityTarget && entry.target && (
+                        <span className="activity-source-label">원본</span>
+                      )}
+                    </div>
+                  </div>
+                );
+              }
+
+              return (
+                <article key={entry.id} className="tweet-card activity-card">
+                  <div className="activity-card-header">
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', minWidth: 0 }}>
+                      <span className="activity-badge">{entry.badgeLabel}</span>
+                      <strong
+                        className="tweet-author-name"
+                        style={{ color: 'var(--color-text, #0f172a)' }}
+                      >
+                        {entry.actorName || '회원'}
+                      </strong>
+                      {entry.contextTitle && (
+                        <span className="activity-context-tag">{entry.contextTitle}</span>
+                      )}
+                    </div>
+                    {timeLabel && (
+                      <span className="sub-meta" style={{ flexShrink: 0 }}>
+                        {timeLabel}
+                      </span>
+                    )}
+                  </div>
+
+                  {entry.content && (
+                    <div className="tweet-body" style={{ color: 'var(--color-text, #0f172a)' }}>
+                      {entry.content}
+                    </div>
+                  )}
+
+                  {entry.extraLabel && (
+                    <div className="sub-meta" style={{ fontSize: '12px' }}>
+                      {entry.extraLabel}
+                    </div>
+                  )}
+
+                  {images.length > 0 && (
+                    <div
+                      className={`tweet-img-grid cols-${Math.min(4, images.length)}`}
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns:
+                          images.length === 1 ? '1fr' : 'repeat(2, minmax(0, 1fr))',
+                        gap: '6px'
+                      }}
+                    >
+                      {images.map((img, idx) => (
+                        <button
+                          key={img.id || idx}
+                          type="button"
+                          onClick={() => setLightboxState({ images, index: idx })}
+                          style={{
+                            border: '1px solid var(--color-divider, #e2e8f0)',
+                            borderRadius: 'var(--radius-base, 6px)',
+                            padding: 0,
+                            overflow: 'hidden',
+                            background: 'var(--color-subtle-bg, #f8fafc)',
+                            cursor: 'pointer',
+                            aspectRatio: images.length === 1 ? '16 / 10' : '1 / 1',
+                            maxHeight: images.length === 1 ? '320px' : '220px'
+                          }}
+                        >
+                          <img
+                            src={img.thumbUrl}
+                            alt="활동 사진"
+                            style={{
+                              width: '100%',
+                              height: '100%',
+                              objectFit: 'cover',
+                              display: 'block'
+                            }}
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="activity-card-footer">
+                    {entry.spaceName && (
+                      <span className="sub-meta" style={{ fontSize: '11.5px' }}>
+                        {entry.spaceName}
+                      </span>
+                    )}
+                    {onOpenActivityTarget && entry.target && (
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm activity-source-btn"
+                        style={{ marginLeft: 'auto' }}
+                        onClick={() => onOpenActivityTarget(entry.target)}
+                      >
+                        원본 보기
+                      </button>
+                    )}
+                  </div>
+                </article>
+              );
+            }
+
+            const post = entry;
             const isAdmin = adminSpaceSet.has(String(post.spaceId));
             const isOwner = Boolean(canonicalUid && post.authorUid === canonicalUid);
             const likes = Array.isArray(post.likes) ? post.likes : [];
@@ -1554,9 +1770,9 @@ export default function TweetFeed({
             );
           })}
 
-          {displayLimit < filteredAndSortedPosts.length && (
+          {displayLimit < filteredAndSortedItems.length && (
             <div ref={sentinelRef} className="infinite-scroll-sentinel">
-              불러오는 중... ({displayedPosts.length}/{filteredAndSortedPosts.length})
+              불러오는 중... ({displayedItems.length}/{filteredAndSortedItems.length})
             </div>
           )}
         </div>

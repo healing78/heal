@@ -63,6 +63,21 @@ Heal 플랫폼의 **커뮤니티 트위터 피드(`posts/{postId}`)**와 **3대 
     - **2단계 삭제 (`2-Tap Delete`):** 업로더 본인 또는 공간 관리자에게만 노출되며 `useArmedAction` 2단계 탭으로 안전하게 삭제.
 - **무한 스크롤:** 그리드 렌더링 시 `IntersectionObserver` 센티넬을 통해 초기 24~30장만 마운트하고 스크롤 시 +24장씩 점진 확장합니다.
 
+### 3. Unified Activity & Message Stream (`messageStreamAggregator.js`)
+- **홈/공간 통합 메세지 타임라인:**
+  - `HomePage`의 `메세지` 탭과 `PrivateSpacePage`의 `메세지` 탭은 일반 게시글(`posts`)뿐만 아니라 커뮤니티 내 주요 이벤트를 단일 최신순 타임라인(`buildUnifiedMessageStream`)으로 통합 표시합니다.
+  - 상단 1줄 카테고리 필터 바 **`[전체 | 글 | 대화·댓글 | 모임·사진 | 게임·소식]`** 으로 관심 영역만 즉시 걸러낼 수 있습니다.
+- **실시간 프로젝션(이중 저장 없음) vs 경량 이벤트(`activityEvents`):**
+  1. **실시간 프로젝션 원천:** 모임 일정 댓글(`meeting_comment`), 벙대기실 대화 15분 버스트 묶음(`lounge_chat`), 모임/직접 앨범 30분 버스트 업로드(`album_upload`), 열린 게임방(`game_room`) 및 종료된 게임 결과(`game_match`), 최근 개설 일정(`meeting_created` 폴백).
+  2. **영속 이벤트 로그 (`activityEvents/{eventId}`):** `meeting_created`, `lounge_opened`, `golden_bell`, `meeting_settled`, `profile_updated`(닉네임·거주지 변경 전/후만 기록), `member_approved`, `member_role_changed`, `notice_created`, `space_member_joined`, `album_unlocked`.
+- **원본 바로가기 (`원본 보기` / `원본`) 1클릭 딥링크:**
+  - 모든 활동 카드와 컴팩트 소식 행은 원천 위치로 이동하는 딥링크 `target`을 포함하며, 클릭 시 `App.jsx`의 `handleOpenActivityTarget`이 해당 모임 댓글 영역 자동 스크롤(`focusSection: 'comments'`), 벙대기실 특정 탭(`loungeTab: 'chat' | 'album' | 'settlement'`), 공지 아코디언 자동 펼침(`expandNoticeNonce`), 앨범/게임방/사적 공간/회원 프로필로 즉시 이동합니다.
+- **엄격한 접근 제어 및 프라이버시 격리:**
+  - 벙대기실 대화는 해당 모임 참석자(`hostUid`, `treasurerUid`, `applicants`, `confirmedParticipants`) 또는 해당 범위 운영자(`isAdminUser` / `canManageSpace`)에게만 프로젝션됩니다.
+  - 랜덤박스 잠금 미해제 모임(`canViewMeetingAlbum === false`)은 사진 썸네일을 노출하지 않고(`images: []`, `isLocked: true`) 잠금 안내만 표시합니다.
+  - Healing78 `visibility === 'secret'` 모임, 타 사적 공간, 독립 모임(`standalone`)은 허용된 UID(`allowedUids`) 및 공간 멤버에게만 노출됩니다.
+  - 계좌번호(`bankAccount`), 실명(`legalName`), 송금/정산 귀가 상태(`paymentStatuses`, `safeReturns`), 좋아요·게임 개별 탭·참석 취소·관리자 반려/제명은 스트림에서 제외합니다.
+
 ## Data Schema & API
 
 ### Firestore Schemas (`posts`, `communityAlbums`)
@@ -104,6 +119,10 @@ Heal 플랫폼의 **커뮤니티 트위터 피드(`posts/{postId}`)**와 **3대 
   - `subscribeDirectAlbumsForSpaces(spaceIds, cb)`
   - `createDirectAlbumItem({ spaceId, uploaderUid, uploaderName, mediaType, url, thumbUrl, driveFileId, driveViewUrl, driveDownloadUrl, caption })`
   - `toggleDirectAlbumLike(mediaId, uid)` / `deleteDirectAlbumItem(mediaId)`
+- **Activity Stream (`src/core/messageStreamAggregator.js`, `src/services/activityService.js`):**
+  - `buildUnifiedMessageStream({ isHealing78Member, currentUser, canonicalUid, members, healingMeetings, privateMeetings, spaces, directAlbums, gameRooms, gameMatches, activityEvents, communityConfig, filterSpaceId })`
+  - `subscribeActivityEventsForSpaces(spaceIds, uid, cb)`
+  - `logActivityEvent({ spaceId, visibility, allowedUids, eventType, category, actorUid, actorName, title, summary, target })`
 
 ## Edge Cases & Validation
 - **850KB 페이로드 초과 방지:** 다중 사진(4장)을 첨부했을 때 압축 후에도 직렬화 크기가 850KB를 넘으면 품질/해상도 2차 압축 또는 업로드 차단 인라인 경고를 표시해 Firestore 쓰기 실패를 사전에 방지합니다.

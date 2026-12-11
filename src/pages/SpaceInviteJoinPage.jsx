@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { logActivityEvent } from '../services/activityService';
 import { joinSpaceByInvite } from '../services/spaceService';
 import QuickAuthOnboardingPage from './QuickAuthOnboardingPage';
 
@@ -126,6 +127,21 @@ export default function SpaceInviteJoinPage({
         await onAuthComplete(savedUser);
       }
       await joinSpaceByInvite(resolvedSpaceId, inviteToken, savedUser);
+      logActivityEvent({
+        spaceId: resolvedSpaceId,
+        visibility: 'space',
+        eventType: 'space_member_joined',
+        category: 'games',
+        actorUid: savedUser?.uid || authUid || '',
+        actorName: savedUser?.displayName || '멤버',
+        title: space?.name || '모임 공간',
+        summary: `${savedUser?.displayName || '새 멤버'}님이 공간에 참여했습니다.`,
+        target: {
+          kind: 'space',
+          scopeKind: 'space',
+          spaceId: resolvedSpaceId
+        }
+      });
       if (onJoinedSpace) {
         onJoinedSpace(resolvedSpaceId);
       }
@@ -167,6 +183,21 @@ export default function SpaceInviteJoinPage({
     setJoining(true);
     try {
       await joinSpaceByInvite(resolvedSpaceId, inviteToken, globalUser);
+      logActivityEvent({
+        spaceId: resolvedSpaceId,
+        visibility: 'space',
+        eventType: 'space_member_joined',
+        category: 'games',
+        actorUid: globalUser?.uid || authUid || '',
+        actorName: globalUser?.displayName || '멤버',
+        title: space?.name || '모임 공간',
+        summary: `${globalUser?.displayName || '새 멤버'}님이 공간에 참여했습니다.`,
+        target: {
+          kind: 'space',
+          scopeKind: 'space',
+          spaceId: resolvedSpaceId
+        }
+      });
       if (onJoinedSpace) {
         onJoinedSpace(resolvedSpaceId);
       }

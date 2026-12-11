@@ -445,7 +445,10 @@ export default function MeetingDetailPage({
   onRegenerateInviteToken = null,
   onOpenMeetingGameRoom = null,
   activeMeetingGameRooms = [],
-  onInviteHealingMember = null
+  onInviteHealingMember = null,
+  initialLoungeTab = null,
+  initialFocusSection = null,
+  navIntentNonce = 0
 }) {
   const effectiveScope = useMemo(() => {
     const baseScope =
@@ -545,7 +548,28 @@ export default function MeetingDetailPage({
   };
 
   const { isArmed, runArmed } = useArmedAction();
-  const [loungeTab, setLoungeTab] = useState('chat'); // 'chat' | 'rounds' | 'settlement' | 'returns' | 'album'
+  const VALID_LOUNGE_TABS = ['chat', 'rounds', 'settlement', 'returns', 'album'];
+  const [loungeTab, setLoungeTab] = useState(() =>
+    VALID_LOUNGE_TABS.includes(initialLoungeTab) ? initialLoungeTab : 'chat'
+  ); // 'chat' | 'rounds' | 'settlement' | 'returns' | 'album'
+  const commentsSectionRef = useRef(null);
+
+  useEffect(() => {
+    if (initialLoungeTab && VALID_LOUNGE_TABS.includes(initialLoungeTab)) {
+      setLoungeTab(initialLoungeTab);
+    }
+  }, [initialLoungeTab, navIntentNonce]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (viewMode !== 'detail' || initialFocusSection !== 'comments') return undefined;
+    const timer = setTimeout(() => {
+      commentsSectionRef.current?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start'
+      });
+    }, 90);
+    return () => clearTimeout(timer);
+  }, [viewMode, initialFocusSection, navIntentNonce, meeting?.id]);
   const [showAttendeeDrawer, setShowAttendeeDrawer] = useState(false);
   const [editingRoundIdx, setEditingRoundIdx] = useState(null);
   const [collapsedRoundIndices, setCollapsedRoundIndices] = useState({});
@@ -1729,7 +1753,8 @@ export default function MeetingDetailPage({
       uid: currentUser.uid,
       authorName: displayMemberName(currentUser),
       text: commentInput.trim(),
-      createdAt: `${hh}:${mm}`
+      createdAt: `${hh}:${mm}`,
+      createdAtIso: now.toISOString()
     };
     await onUpdateMeeting(meeting.id, {
       comments: [...comments, newComment]
@@ -7635,7 +7660,7 @@ export default function MeetingDetailPage({
         </div>
 
         {/* Comments List */}
-        <div className="feed-comments-list">
+        <div className="feed-comments-list" ref={commentsSectionRef}>
           {comments.length === 0 ? (
             <p className="muted-text" style={{ padding: '12px 0' }}>
               첫 번째 댓글을 남겨보세요.

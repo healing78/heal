@@ -5,7 +5,8 @@ import {
   formatMemberNickname,
   isAdminRole,
   isAdminUser,
-  isSuperAdmin
+  isSuperAdmin,
+  ROLE_META
 } from './core/communityRules';
 import { INITIAL_COMMUNITY_CONFIG } from './core/initialData';
 import {
@@ -95,6 +96,10 @@ import {
   toggleReplyLike
 } from './services/feedService';
 import { subscribeDirectAlbumsForSpaces } from './services/albumService';
+import {
+  logActivityEvent,
+  subscribeActivityEventsForSpaces
+} from './services/activityService';
 import {
   createGameRoom,
   deleteGameRoom,
@@ -215,6 +220,7 @@ export default function App() {
     useState(false);
   const [posts, setPosts] = useState([]);
   const [directAlbums, setDirectAlbums] = useState([]);
+  const [activityEvents, setActivityEvents] = useState([]);
   const [myGameRooms, setMyGameRooms] = useState([]);
   const [healingGameRooms, setHealingGameRooms] = useState([]);
   const [spaceGameRooms, setSpaceGameRooms] = useState([]);
@@ -262,6 +268,12 @@ export default function App() {
   // Shell UI states
   const [shareToast, setShareToast] = useState('');
   const [syncError, setSyncError] = useState('');
+  const [meetingNavIntent, setMeetingNavIntent] = useState({
+    loungeTab: null,
+    focusSection: null,
+    nonce: 0
+  });
+  const [homeNoticeExpandNonce, setHomeNoticeExpandNonce] = useState(0);
   const [theme, setTheme] = useState(() => getSavedTheme());
   const [isOnboardingSimulation, setIsOnboardingSimulation] = useState(
     () => initialRoute.debugMode === 'onboarding'
@@ -485,6 +497,18 @@ export default function App() {
       unsubAlbums();
     };
   }, [visibleSpaceIdsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (visibleSpaceIds.length === 0 && !canonicalUid) {
+      setActivityEvents([]);
+      return undefined;
+    }
+    return subscribeActivityEventsForSpaces(
+      visibleSpaceIds,
+      canonicalUid,
+      setActivityEvents
+    );
+  }, [visibleSpaceIdsKey, canonicalUid]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Mini-game subscriptions (my, healing78, active space, active room)
   useEffect(() => {
@@ -1097,6 +1121,107 @@ export default function App() {
     }
   };
 
+  const handleOpenActivityTarget = (target) => {
+    if (!target || typeof target !== 'object') return;
+    const bumpMeetingIntent = (loungeTab = null, focusSection = null) => {
+      setMeetingNavIntent((prev) => ({
+        loungeTab,
+        focusSection,
+        nonce: (prev?.nonce || 0) + 1
+      }));
+    };
+
+    if (target.kind === 'notice') {
+      setHomeNoticeExpandNonce((n) => n + 1);
+      navigateToTab('home');
+      return;
+    }
+
+    if (target.kind === 'space' && target.spaceId) {
+      navigateToTab('space', {
+        spaceId: target.spaceId,
+        spaceSubTab: target.spaceSubTab || 'home'
+      });
+      return;
+    }
+
+    if (target.kind === 'album') {
+      if (
+        target.scopeKind === 'space' &&
+        target.spaceId &&
+        target.spaceId !== HEALING78_SPACE_ID
+      ) {
+        navigateToTab('space', {
+          spaceId: target.spaceId,
+          spaceSubTab: 'albums'
+        });
+      } else {
+        navigateToTab('albums');
+      }
+      return;
+    }
+
+    if (target.kind === 'game') {
+      if (target.roomId) {
+        navigateToTab('games', { roomId: target.roomId });
+      } else if (
+        target.scopeKind === 'space' &&
+        target.spaceId &&
+        target.spaceId !== HEALING78_SPACE_ID
+      ) {
+        navigateToTab('space', {
+          spaceId: target.spaceId,
+          spaceSubTab: 'games'
+        });
+      } else {
+        navigateToTab('ranking', { sub: 'games' });
+      }
+      return;
+    }
+
+    if (target.kind === 'member' && target.uid) {
+      if (isHealing78Member) {
+        navigateToTab('members', { uid: target.uid });
+      }
+      return;
+    }
+
+    if ((target.kind === 'meeting' || target.kind === 'lounge') && target.meetingId) {
+      const isLounge = target.kind === 'lounge';
+      const subView = isLounge ? 'lounge' : null;
+      bumpMeetingIntent(
+        isLounge ? target.loungeTab || 'chat' : null,
+        !isLounge ? target.focusSection || null : null
+      );
+
+      if (
+        target.scopeKind === 'healing78' ||
+        target.spaceId === HEALING78_SPACE_ID
+      ) {
+        navigateToTab('meetings', {
+          id: target.meetingId,
+          ...(subView ? { subView } : {})
+        });
+      } else if (
+        target.scopeKind === 'space' &&
+        target.spaceId &&
+        target.spaceId !== 'standalone'
+      ) {
+        navigateToTab('space', {
+          spaceId: target.spaceId,
+          spaceSubTab: 'meetings',
+          id: target.meetingId,
+          ...(subView ? { subView } : {})
+        });
+      } else {
+        navigateToTab('private', {
+          id: target.meetingId,
+          ...(subView ? { subView } : {})
+        });
+      }
+    }
+  };
+
   const handleSwitchUser = (uid) => {
     if (uid === '__LOGOUT__') {
       logoutFromKakao();
@@ -1110,6 +1235,7 @@ export default function App() {
       setSpacesBatchMeetings([]);
       setPosts([]);
       setDirectAlbums([]);
+      setActivityEvents([]);
       setMyGameRooms([]);
       setHealingGameRooms([]);
       setSpaceGameRooms([]);
@@ -1180,10 +1306,80 @@ export default function App() {
     }
   };
 
+  const resolveHealingActorName = (m) =>
+    m ? formatMemberNickname(m) || m.realName || '회원' : '회원';
+
+  const findNewlyFlaggedGoldenBellRounds = (prevRounds = [], nextRounds = []) => {
+    const prevList = Array.isArray(prevRounds) ? prevRounds : [];
+    const nextList = Array.isArray(nextRounds) ? nextRounds : [];
+    const matched = [];
+    nextList.forEach((round, idx) => {
+      if (!round?.isGoldenBell) return;
+      const prevMatch =
+        (round.id
+          ? prevList.find((p) => p?.id && String(p.id) === String(round.id))
+          : null) || prevList[idx];
+      if (!prevMatch?.isGoldenBell) {
+        matched.push({ round, idx });
+      }
+    });
+    return matched;
+  };
+
+  const buildHealingMeetingEventMeta = (mtg, extraUid = '') => {
+    const isSecret = mtg?.visibility === 'secret';
+    const allowedUids = isSecret
+      ? Array.from(
+          new Set(
+            [
+              extraUid,
+              mtg?.hostUid,
+              mtg?.treasurerUid,
+              ...(Array.isArray(mtg?.allowedUids) ? mtg.allowedUids : []),
+              ...(Array.isArray(mtg?.applicants) ? mtg.applicants : [])
+            ].filter(Boolean)
+          )
+        )
+      : [];
+    return {
+      spaceId: HEALING78_SPACE_ID,
+      visibility: isSecret ? 'secret' : 'public',
+      allowedUids
+    };
+  };
+
   const handleCreateMeeting = async (meetingInput) => {
     if (!healingMember) return null;
     try {
-      return await createMeeting(healingMember.uid, meetingInput);
+      const created = await createMeeting(healingMember.uid, meetingInput);
+      if (created?.id) {
+        const meta = buildHealingMeetingEventMeta(created, healingMember.uid);
+        const whenPlace = [
+          created.dateOnly || String(created.date || '').slice(0, 10),
+          created.startTime || '',
+          created.placeDetail || created.location || ''
+        ]
+          .filter(Boolean)
+          .join(' · ');
+        void logActivityEvent({
+          ...meta,
+          eventType: 'meeting_created',
+          category: 'media',
+          actorUid: healingMember.uid,
+          actorName: resolveHealingActorName(healingMember),
+          title: created.title || '새 모임',
+          summary: whenPlace
+            ? `${created.title || '새 모임'} (${whenPlace})`
+            : `${created.title || '새 모임'} 일정을 등록했습니다.`,
+          target: {
+            kind: 'meeting',
+            scopeKind: 'healing78',
+            spaceId: HEALING78_SPACE_ID,
+            meetingId: created.id
+          }
+        });
+      }
+      return created;
     } catch (err) {
       showSyncError(err, '모임 생성 저장에 실패했습니다.');
       return null;
@@ -1195,6 +1391,7 @@ export default function App() {
     confirmedUids,
     overrideLocation = ''
   ) => {
+    const prev = meetings.find((m) => String(m.id) === String(meetingId));
     try {
       await settleMeetingWithScores(
         meetingId,
@@ -1203,6 +1400,26 @@ export default function App() {
         meetings,
         overrideLocation
       );
+      if (prev && healingMember) {
+        const meta = buildHealingMeetingEventMeta(prev, healingMember.uid);
+        const count = Array.isArray(confirmedUids) ? confirmedUids.length : 0;
+        void logActivityEvent({
+          ...meta,
+          eventType: 'meeting_settled',
+          category: 'media',
+          actorUid: healingMember.uid,
+          actorName: resolveHealingActorName(healingMember),
+          title: prev.title || '모임',
+          summary: `${prev.title || '모임'} 정산이 마감되었습니다 (${count}명 참석).`,
+          target: {
+            kind: 'lounge',
+            scopeKind: 'healing78',
+            spaceId: HEALING78_SPACE_ID,
+            meetingId: prev.id,
+            loungeTab: 'settlement'
+          }
+        });
+      }
     } catch (err) {
       showSyncError(err, '정산 결과 저장에 실패했습니다.');
     }
@@ -1217,8 +1434,63 @@ export default function App() {
   };
 
   const handleUpdateMeeting = async (meetingId, patch) => {
+    const prev = meetings.find((m) => String(m.id) === String(meetingId));
     try {
       await updateMeetingDetails(meetingId, patch);
+      if (prev && patch && healingMember) {
+        const meta = buildHealingMeetingEventMeta(prev, healingMember.uid);
+        if (patch.loungeStatus === 'approved' && prev.loungeStatus !== 'approved') {
+          void logActivityEvent({
+            ...meta,
+            eventType: 'lounge_opened',
+            category: 'media',
+            actorUid: healingMember.uid,
+            actorName: resolveHealingActorName(healingMember),
+            title: prev.title || '모임',
+            summary: `${prev.title || '모임'} 벙대기실이 열렸습니다.`,
+            target: {
+              kind: 'lounge',
+              scopeKind: 'healing78',
+              spaceId: HEALING78_SPACE_ID,
+              meetingId: prev.id,
+              loungeTab: 'chat'
+            }
+          });
+        }
+        if (Array.isArray(patch.rounds)) {
+          const newBellRounds = findNewlyFlaggedGoldenBellRounds(
+            prev.rounds,
+            patch.rounds
+          );
+          newBellRounds.forEach(({ round, idx }) => {
+            const donorMember = round.goldenBellUid
+              ? members.find((m) => m.uid === round.goldenBellUid)
+              : null;
+            const donorUid =
+              donorMember?.uid || round.goldenBellUid || healingMember.uid;
+            const donorName = donorMember
+              ? resolveHealingActorName(donorMember)
+              : resolveHealingActorName(healingMember);
+            const roundLabel = round.label || `${idx + 1}차`;
+            void logActivityEvent({
+              ...meta,
+              eventType: 'golden_bell',
+              category: 'media',
+              actorUid: donorUid,
+              actorName: donorName,
+              title: prev.title || '모임',
+              summary: `${donorName}님이 ${prev.title || '모임'} ${roundLabel} 골든벨을 울렸습니다!`,
+              target: {
+                kind: 'lounge',
+                scopeKind: 'healing78',
+                spaceId: HEALING78_SPACE_ID,
+                meetingId: prev.id,
+                loungeTab: 'settlement'
+              }
+            });
+          });
+        }
+      }
     } catch (err) {
       showSyncError(err, '모임 정보 저장에 실패했습니다.');
     }
@@ -1244,11 +1516,136 @@ export default function App() {
 
   const handleUpdateProfile = async (updatedFields) => {
     if (!healingMember) return;
+    const prev = healingMember;
     await updateMemberProfile(healingMember.uid, updatedFields);
+    if (!updatedFields || typeof updatedFields !== 'object') return;
+
+    const beforeNick = formatMemberNickname(prev);
+    const nextMember = { ...prev, ...updatedFields };
+    const afterNick = formatMemberNickname(nextMember);
+    if (
+      beforeNick &&
+      afterNick &&
+      beforeNick !== afterNick &&
+      (updatedFields.realName !== undefined ||
+        updatedFields.city !== undefined ||
+        updatedFields.homeCity !== undefined ||
+        updatedFields.maritalStatus !== undefined ||
+        updatedFields.gender !== undefined)
+    ) {
+      void logActivityEvent({
+        spaceId: HEALING78_SPACE_ID,
+        visibility: 'public',
+        eventType: 'profile_updated',
+        category: 'games',
+        actorUid: prev.uid,
+        actorName: afterNick,
+        title: afterNick,
+        summary: `${beforeNick} → ${afterNick} 님으로 프로필이 변경되었습니다.`,
+        target: {
+          kind: 'member',
+          scopeKind: 'healing78',
+          spaceId: HEALING78_SPACE_ID,
+          uid: prev.uid
+        }
+      });
+    }
+
+    if (Array.isArray(updatedFields.unlockedAlbums)) {
+      const prevUnlocked = new Set(
+        Array.isArray(prev.unlockedAlbums) ? prev.unlockedAlbums.map(String) : []
+      );
+      const newlyUnlocked = updatedFields.unlockedAlbums
+        .map(String)
+        .filter((id) => !prevUnlocked.has(id));
+      newlyUnlocked.forEach((mtgId) => {
+        const unlockedMtg = meetings.find((m) => String(m.id) === mtgId);
+        if (!unlockedMtg) return;
+        const meta = buildHealingMeetingEventMeta(unlockedMtg, prev.uid);
+        const actorName = afterNick || resolveHealingActorName(prev);
+        void logActivityEvent({
+          ...meta,
+          eventType: 'album_unlocked',
+          category: 'media',
+          actorUid: prev.uid,
+          actorName,
+          title: unlockedMtg.title || '모임 앨범',
+          summary: `${actorName}님이 ${unlockedMtg.title || '모임'} 랜덤박스를 해제했습니다.`,
+          target: {
+            kind: 'lounge',
+            scopeKind: 'healing78',
+            spaceId: HEALING78_SPACE_ID,
+            meetingId: unlockedMtg.id,
+            loungeTab: 'album'
+          }
+        });
+      });
+    }
   };
 
   const handleAdminUpdateMember = async (targetUid, patch) => {
+    const prev = members.find((m) => m.uid === targetUid);
     await adminUpdateMember(targetUid, patch);
+    if (!prev || !patch || prev.isSimulation) return;
+
+    const nextMember = { ...prev, ...patch };
+    const beforeNick = formatMemberNickname(prev);
+    const afterNick = formatMemberNickname(nextMember);
+
+    if (
+      patch.role &&
+      prev.role &&
+      patch.role !== prev.role &&
+      ['Leader', 'Deputy', 'Regular', 'Member'].includes(patch.role)
+    ) {
+      const prevLabel = ROLE_META?.[prev.role]?.label || prev.role;
+      const nextLabel = ROLE_META?.[patch.role]?.label || patch.role;
+      const actorName = afterNick || resolveHealingActorName(nextMember);
+      void logActivityEvent({
+        spaceId: HEALING78_SPACE_ID,
+        visibility: 'public',
+        eventType: 'member_role_changed',
+        category: 'games',
+        actorUid: targetUid,
+        actorName,
+        title: `${actorName} · ${nextLabel}`,
+        summary: `${actorName}님이 ${prevLabel}에서 ${nextLabel}(으)로 변경되었습니다.`,
+        target: {
+          kind: 'member',
+          scopeKind: 'healing78',
+          spaceId: HEALING78_SPACE_ID,
+          uid: targetUid
+        }
+      });
+    }
+
+    if (
+      beforeNick &&
+      afterNick &&
+      beforeNick !== afterNick &&
+      (patch.realName !== undefined ||
+        patch.city !== undefined ||
+        patch.homeCity !== undefined ||
+        patch.maritalStatus !== undefined ||
+        patch.gender !== undefined)
+    ) {
+      void logActivityEvent({
+        spaceId: HEALING78_SPACE_ID,
+        visibility: 'public',
+        eventType: 'profile_updated',
+        category: 'games',
+        actorUid: targetUid,
+        actorName: afterNick,
+        title: afterNick,
+        summary: `${beforeNick} → ${afterNick} 님으로 프로필이 변경되었습니다.`,
+        target: {
+          kind: 'member',
+          scopeKind: 'healing78',
+          spaceId: HEALING78_SPACE_ID,
+          uid: targetUid
+        }
+      });
+    }
   };
 
   const handleAdminAdjustEventScore = async (targetUid, delta, reason) => {
@@ -1256,7 +1653,34 @@ export default function App() {
   };
 
   const handleAdminUpdateConfig = async (nextConfig) => {
+    const prevNotices = Array.isArray(communityConfig?.notices)
+      ? communityConfig.notices
+      : [];
+    const prevIds = new Set(prevNotices.map((n) => String(n?.id || '')));
     await updateCommunityConfig(nextConfig);
+    if (!healingMember || !Array.isArray(nextConfig?.notices)) return;
+    const added = nextConfig.notices.filter(
+      (n) => n?.id && !prevIds.has(String(n.id))
+    );
+    if (added.length > 0) {
+      const latest = added[0];
+      void logActivityEvent({
+        spaceId: HEALING78_SPACE_ID,
+        visibility: 'public',
+        eventType: 'notice_created',
+        category: 'games',
+        actorUid: healingMember.uid,
+        actorName: resolveHealingActorName(healingMember),
+        title: latest.title || '새 공지',
+        summary: `[공지] ${latest.title || '새 공지가 등록되었습니다.'}`,
+        target: {
+          kind: 'notice',
+          scopeKind: 'healing78',
+          spaceId: HEALING78_SPACE_ID,
+          noticeId: latest.id
+        }
+      });
+    }
   };
 
   const handleApproveAccountLink = async (applicantUid, sourceUid) => {
@@ -1276,7 +1700,27 @@ export default function App() {
   };
 
   const handleAdminApproveNewMember = async (targetUid) => {
+    const target = members.find((m) => m.uid === targetUid);
     await adminApproveNewMember(targetUid);
+    if (target && !target.isSimulation) {
+      const targetName = resolveHealingActorName(target);
+      void logActivityEvent({
+        spaceId: HEALING78_SPACE_ID,
+        visibility: 'public',
+        eventType: 'member_approved',
+        category: 'games',
+        actorUid: targetUid,
+        actorName: targetName,
+        title: `${targetName} · 신규 가입`,
+        summary: `${targetName}님이 힐링78 새 식구로 합류했습니다!`,
+        target: {
+          kind: 'member',
+          scopeKind: 'healing78',
+          spaceId: HEALING78_SPACE_ID,
+          uid: targetUid
+        }
+      });
+    }
   };
 
   const handleAdminRejectNewMember = async (targetUid, reason) => {
@@ -1290,13 +1734,59 @@ export default function App() {
   };
 
   // Multi-space & standalone private meeting handlers
+  const buildPrivateMeetingEventMeta = (pm, extraUid = '') => {
+    const isSpaceMtg = pm?.scopeType === 'space' || (pm?.scopeType !== 'standalone' && Boolean(pm?.spaceId));
+    const scopeKind = isSpaceMtg ? 'space' : 'standalone';
+    const spaceId = isSpaceMtg ? String(pm.spaceId) : 'standalone';
+    const allowedUids = isSpaceMtg
+      ? []
+      : Array.from(
+          new Set(
+            [
+              extraUid,
+              pm?.hostUid,
+              pm?.treasurerUid,
+              ...(Array.isArray(pm?.allowedUids) ? pm.allowedUids : []),
+              ...(Array.isArray(pm?.applicants) ? pm.applicants : [])
+            ].filter(Boolean)
+          )
+        );
+    return {
+      isSpaceMtg,
+      scopeKind,
+      spaceId,
+      visibility: isSpaceMtg ? 'public' : 'secret',
+      allowedUids
+    };
+  };
+
   const handleCreateSpace = async ({ name, description = '', settings = {} }) => {
     if (!actorProfile?.uid) {
       navigateToTab('my');
       return null;
     }
     try {
-      return await createSpace(actorProfile, { name, description, settings });
+      const created = await createSpace(actorProfile, { name, description, settings });
+      if (created?.id) {
+        const actorName = actorProfile.displayName || actorProfile.realName || '방장';
+        void logActivityEvent({
+          spaceId: created.id,
+          visibility: 'public',
+          eventType: 'space_member_joined',
+          category: 'games',
+          actorUid: actorProfile.uid,
+          actorName,
+          title: created.name || '새 공간',
+          summary: `${created.name || '새 공간'} 공간이 개설되었습니다.`,
+          target: {
+            kind: 'space',
+            scopeKind: 'space',
+            spaceId: created.id,
+            spaceSubTab: 'home'
+          }
+        });
+      }
+      return created;
     } catch (err) {
       showSyncError(err, '공간 생성에 실패했습니다.');
       throw err;
@@ -1309,10 +1799,41 @@ export default function App() {
       return null;
     }
     try {
-      return await createPrivateMeeting(actorProfile, {
+      const created = await createPrivateMeeting(actorProfile, {
         ...input,
         spaceId: null
       });
+      if (created?.id) {
+        const meta = buildPrivateMeetingEventMeta(created, actorProfile.uid);
+        const actorName = actorProfile.displayName || actorProfile.realName || '모임장';
+        const whenPlace = [
+          created.dateOnly || String(created.date || '').slice(0, 10),
+          created.startTime || '',
+          created.placeDetail || created.location || ''
+        ]
+          .filter(Boolean)
+          .join(' · ');
+        void logActivityEvent({
+          spaceId: 'standalone',
+          visibility: 'secret',
+          allowedUids: meta.allowedUids,
+          eventType: 'meeting_created',
+          category: 'media',
+          actorUid: actorProfile.uid,
+          actorName,
+          title: created.title || '새 모임',
+          summary: whenPlace
+            ? `${created.title || '새 모임'} (${whenPlace})`
+            : `${created.title || '새 모임'} 일정을 등록했습니다.`,
+          target: {
+            kind: 'meeting',
+            scopeKind: 'standalone',
+            spaceId: 'standalone',
+            meetingId: created.id
+          }
+        });
+      }
+      return created;
     } catch (err) {
       showSyncError(err, '모임 생성에 실패했습니다.');
       throw err;
@@ -1325,7 +1846,37 @@ export default function App() {
       return null;
     }
     try {
-      return await createPrivateMeeting(actorProfile, input);
+      const created = await createPrivateMeeting(actorProfile, input);
+      const evSpaceId = created?.spaceId || input?.spaceId;
+      if (created?.id && evSpaceId) {
+        const actorName = actorProfile.displayName || actorProfile.realName || '모임장';
+        const whenPlace = [
+          created.dateOnly || String(created.date || '').slice(0, 10),
+          created.startTime || '',
+          created.placeDetail || created.location || ''
+        ]
+          .filter(Boolean)
+          .join(' · ');
+        void logActivityEvent({
+          spaceId: String(evSpaceId),
+          visibility: 'public',
+          eventType: 'meeting_created',
+          category: 'media',
+          actorUid: actorProfile.uid,
+          actorName,
+          title: created.title || '새 모임',
+          summary: whenPlace
+            ? `${created.title || '새 모임'} (${whenPlace})`
+            : `${created.title || '새 모임'} 일정을 등록했습니다.`,
+          target: {
+            kind: 'meeting',
+            scopeKind: 'space',
+            spaceId: String(evSpaceId),
+            meetingId: created.id
+          }
+        });
+      }
+      return created;
     } catch (err) {
       showSyncError(err, '일정 등록에 실패했습니다.');
       throw err;
@@ -1333,8 +1884,43 @@ export default function App() {
   };
 
   const handleUpdatePrivateMeeting = async (meetingId, patch) => {
+    const prev = allPrivateMeetings.find((m) => String(m.id) === String(meetingId));
     try {
-      return await updatePrivateMeeting(meetingId, patch);
+      const updated = await updatePrivateMeeting(meetingId, patch);
+      if (prev && Array.isArray(patch?.rounds) && actorProfile?.uid) {
+        const meta = buildPrivateMeetingEventMeta(prev, actorProfile.uid);
+        const newBellRounds = findNewlyFlaggedGoldenBellRounds(
+          prev.rounds,
+          patch.rounds
+        );
+        newBellRounds.forEach(({ round, idx }) => {
+          const donorUid = round.goldenBellUid || actorProfile.uid;
+          const donorName =
+            prev.participantProfiles?.[donorUid]?.displayName ||
+            actorProfile.displayName ||
+            '참석자';
+          const roundLabel = round.label || `${idx + 1}차`;
+          void logActivityEvent({
+            spaceId: meta.spaceId,
+            visibility: meta.visibility,
+            allowedUids: meta.allowedUids,
+            eventType: 'golden_bell',
+            category: 'media',
+            actorUid: donorUid,
+            actorName: donorName,
+            title: prev.title || '모임',
+            summary: `${donorName}님이 ${prev.title || '모임'} ${roundLabel} 골든벨을 울렸습니다!`,
+            target: {
+              kind: 'lounge',
+              scopeKind: meta.scopeKind,
+              spaceId: meta.spaceId,
+              meetingId: prev.id,
+              loungeTab: 'settlement'
+            }
+          });
+        });
+      }
+      return updated;
     } catch (err) {
       showSyncError(err, '모임 정보 저장에 실패했습니다.');
       throw err;
@@ -1370,8 +1956,37 @@ export default function App() {
   };
 
   const handleSettlePrivateMeeting = async (meetingId, confirmedUids) => {
+    const prev = allPrivateMeetings.find((m) => String(m.id) === String(meetingId));
     try {
-      return await settlePrivateMeeting(meetingId, confirmedUids);
+      const settled = await settlePrivateMeeting(meetingId, confirmedUids);
+      if (prev && actorProfile?.uid) {
+        const meta = buildPrivateMeetingEventMeta(prev, actorProfile.uid);
+        const count = Array.isArray(confirmedUids) ? confirmedUids.length : 0;
+        const actorName =
+          prev.participantProfiles?.[actorProfile.uid]?.displayName ||
+          actorProfile.displayName ||
+          actorProfile.realName ||
+          '모임장';
+        void logActivityEvent({
+          spaceId: meta.spaceId,
+          visibility: meta.visibility,
+          allowedUids: meta.allowedUids,
+          eventType: 'meeting_settled',
+          category: 'media',
+          actorUid: actorProfile.uid,
+          actorName,
+          title: prev.title || '모임',
+          summary: `${prev.title || '모임'} 정산이 마감되었습니다 (${count}명 참석).`,
+          target: {
+            kind: 'lounge',
+            scopeKind: meta.scopeKind,
+            spaceId: meta.spaceId,
+            meetingId: prev.id,
+            loungeTab: 'settlement'
+          }
+        });
+      }
+      return settled;
     } catch (err) {
       showSyncError(err, '모임 정산에 실패했습니다.');
       throw err;
@@ -1742,6 +2357,13 @@ export default function App() {
     );
   }, [directAlbums, selectedSpaceId]);
 
+  const spaceScopedActivityEvents = useMemo(() => {
+    if (!selectedSpaceId) return [];
+    return activityEvents.filter(
+      (ev) => ev && String(ev.spaceId) === String(selectedSpaceId)
+    );
+  }, [activityEvents, selectedSpaceId]);
+
   const renderBeforeLoginView = () => (
     <LoginOnboardingPage
       activeTab={activeTab}
@@ -1942,6 +2564,9 @@ export default function App() {
           spaceDirectAlbums={spaceScopedDirectAlbums}
           spaceGameRooms={spaceGameRooms}
           spaceGameMatches={spaceGameMatches}
+          spaceActivityEvents={spaceScopedActivityEvents}
+          onOpenActivityTarget={handleOpenActivityTarget}
+          meetingNavIntent={meetingNavIntent}
           selectedMeetingId={selectedMeetingId}
           selectedMeetingSubView={selectedMeetingSubView}
           onSelectMeetingId={(mtgId, subView) =>
@@ -2136,6 +2761,9 @@ export default function App() {
           communityConfig={{}}
           meetingScope={standaloneScope}
           initialSubView={selectedMeetingSubView}
+          initialLoungeTab={meetingNavIntent.loungeTab}
+          initialFocusSection={meetingNavIntent.focusSection}
+          navIntentNonce={meetingNavIntent.nonce}
           onUpdateSubView={(subView) =>
             navigateToTab('private', {
               id: activeSinglePrivateMeeting.id,
@@ -2453,6 +3081,12 @@ export default function App() {
           mySpaces={mySpaces}
           myPrivateMeetings={allPrivateMeetings}
           posts={posts}
+          directAlbums={directAlbums}
+          gameRooms={allGameRooms}
+          gameMatches={allGameMatches}
+          activityEvents={activityEvents}
+          onOpenActivityTarget={handleOpenActivityTarget}
+          expandNoticeNonce={homeNoticeExpandNonce}
           onOpenSpace={(spaceId) =>
             navigateToTab('space', { spaceId, spaceSubTab: 'home' })
           }
@@ -2506,7 +3140,35 @@ export default function App() {
           mySpaces={mySpaces}
           myPrivateMeetings={allPrivateMeetings}
           onUpdateGlobalProfile={async (patch) => {
+            const prevName = String(
+              globalUser?.displayName || actorProfile?.displayName || ''
+            ).trim();
             await upsertGlobalUser(canonicalUid, patch);
+            const nextName =
+              patch?.displayName !== undefined
+                ? String(patch.displayName || '').trim()
+                : '';
+            if (nextName && prevName && nextName !== prevName) {
+              (mySpaces || []).forEach((sp) => {
+                if (!sp?.id) return;
+                void logActivityEvent({
+                  spaceId: String(sp.id),
+                  visibility: 'public',
+                  eventType: 'profile_updated',
+                  category: 'games',
+                  actorUid: canonicalUid,
+                  actorName: nextName,
+                  title: nextName,
+                  summary: `${prevName} → ${nextName} 님으로 프로필이 변경되었습니다.`,
+                  target: {
+                    kind: 'space',
+                    scopeKind: 'space',
+                    spaceId: String(sp.id),
+                    spaceSubTab: 'friends'
+                  }
+                });
+              });
+            }
           }}
           onSwitchToHealing78={() => navigateToTab('login')}
           onLogout={() => handleSwitchUser('__LOGOUT__')}
@@ -2582,6 +3244,7 @@ export default function App() {
               String(r.meetingId) === String(selectedMeetingId) &&
               r.status !== 'finished'
           )}
+          meetingNavIntent={meetingNavIntent}
           onUpdateMemberProfile={handleUpdateProfile}
           onNavigateTab={navigateToTab}
         />
@@ -2776,6 +3439,12 @@ export default function App() {
         mySpaces={mySpaces}
         myPrivateMeetings={allPrivateMeetings}
         posts={posts}
+        directAlbums={directAlbums}
+        gameRooms={allGameRooms}
+        gameMatches={allGameMatches}
+        activityEvents={activityEvents}
+        onOpenActivityTarget={handleOpenActivityTarget}
+        expandNoticeNonce={homeNoticeExpandNonce}
         onOpenSpace={(spaceId) =>
           navigateToTab('space', { spaceId, spaceSubTab: 'home' })
         }

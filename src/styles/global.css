@@ -5968,6 +5968,127 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
   line-height: 1.35;
 }
 
+/* Unified Message Stream Category Bar, Activity Cards & Compact Event Rows */
+.message-category-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  flex-wrap: nowrap;
+  padding: 2px 0;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.message-category-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.activity-card {
+  gap: 8px;
+}
+
+.activity-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.activity-badge {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-primary-border);
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.activity-context-tag {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 190px;
+}
+
+.activity-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--color-divider);
+}
+
+.activity-source-btn {
+  padding: 4px 10px;
+  font-size: 0.76rem;
+}
+
+.activity-compact-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-base);
+  border: 1px solid var(--color-divider);
+  background: var(--color-subtle-bg);
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.activity-compact-row:hover {
+  border-color: var(--color-primary-border);
+  background: var(--color-surface);
+}
+
+.activity-compact-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.activity-compact-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.activity-compact-text {
+  font-size: 0.85rem;
+  color: var(--color-text, #0f172a);
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.activity-compact-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.activity-source-label {
+  font-size: 0.73rem;
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
 /* Home Hub Spaces Strip, Quick Actions, Filter Chips & Source Tags */
 .home-spaces-section {
   background: var(--color-surface);
@@ -6727,8 +6848,13 @@ span.hashtag-token {
 [data-theme='excel'] .home-lounge-card,
 [data-theme='excel'] .tweet-composer-collapsed,
 [data-theme='excel'] .home-notice-bar,
-[data-theme='excel'] .home-notice-drawer {
+[data-theme='excel'] .home-notice-drawer,
+[data-theme='excel'] .activity-compact-row {
   border-color: var(--color-border);
+}
+
+[data-theme='excel'] .activity-compact-row:nth-child(even) {
+  background: var(--color-surface);
 }
 
 [data-theme='excel'] .home-lounge-strip {

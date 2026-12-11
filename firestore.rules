@@ -79,5 +79,13 @@ service cloud.firestore {
       allow read, delete: if true;
       allow create, update: if request.resource.data.gameId is string;
     }
+
+    // 13. Activity Events Collection: Lightweight cross-feature event timeline
+    match /activityEvents/{eventId} {
+      allow read, delete: if true;
+      allow create, update: if request.resource.data.spaceId is string
+        && request.resource.data.eventType is string
+        && request.resource.data.actorUid is string;
+    }
   }
 }

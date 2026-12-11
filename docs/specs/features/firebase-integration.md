@@ -66,7 +66,7 @@ Firestore 콘솔에서 수동으로 복합 색인(Composite Index)을 생성·�
   - `meetings/{meetingId}`: 공개 읽기, `isValidString(request.resource.data.title, 100)` 검증 후 생성/수정, 삭제 허용.
   - `scoreLogs/{logId}`, `loginLogs/{logId}`: 읽기/쓰기 허용.
   - `settings/{docId}`: 읽기/수정 허용, `create, delete` 차단.
-- **신규 7개 컬렉션 규칙 (추가):**
+- **신규 8개 컬렉션 규칙 (추가):**
   1. `users/{uid}`: 읽기 허용; 생성/수정 시 `displayName` 문자열 1~20자(`isValidString(data.displayName, 20)`) 및 `uid` 일치 검증.
   2. `spaces/{spaceId}`: 읽기 허용; 생성/수정 시 `name` 문자열 1~40자, `ownerUid` 문자열 필수, `memberUids`·`adminUids` 리스트 타입 검증.
   3. `privateMeetings/{meetingId}`: 읽기 허용; 생성/수정 시 `title` 1~100자 및 `scope in ['space', 'standalone']` 검증.
@@ -74,6 +74,7 @@ Firestore 콘솔에서 수동으로 복합 색인(Composite Index)을 생성·�
   5. `communityAlbums/{mediaId}`: 읽기 허용; 생성/수정 시 `scope in ['healing78', 'space']`, `uploaderUid` 필수 문자열 검증.
   6. `gameRooms/{roomId}`: 읽기 허용; 생성/수정 시 `gameId` 문자열 필수, `mode in ['solo', 'team']`, `status in ['waiting', 'playing', 'finished']` 검증.
   7. `gameMatches/{matchId}`: 읽기 허용; **불변성(Immutability) 강제** — `allow create` 시 `gameId`, `mode`, `participants` 리스트 검증, **`allow update, delete: if false`**로 결과 위변조 원천 차단.
+  8. `activityEvents/{eventId}`: 읽기·삭제 허용; 생성/수정 시 `spaceId`, `eventType`, `actorUid`가 모두 문자열인지 검증.
 
 ### 6. Step-by-Step Firebase Console Setup Guide
 1. [Firebase Console](https://console.firebase.google.com/) 접속 후 프로젝트 생성 (`asia-northeast3 (Seoul)` 리전 권장).
@@ -89,7 +90,7 @@ Firestore 콘솔에서 수동으로 복합 색인(Composite Index)을 생성·�
 - `settings/community`: Healing78 공지사항, `superAdminUids`, `regionAliases`, `googleDriveBridgeUrl`.
 - `loginLogs/{logId}`: 카카오 로그인 접속 일시 및 누적 횟수 로그.
 
-### Newly Isolated Firestore Collections (7 Collections)
+### Newly Isolated Firestore Collections (8 Collections)
 
 #### 1. `users/{uid}` (Global Kakao Users)
 ```javascript
@@ -291,11 +292,39 @@ Firestore 콘솔에서 수동으로 복합 색인(Composite Index)을 생성·�
 }
 ```
 
+#### 8. `activityEvents/{eventId}` (Unified Activity Event Log)
+```javascript
+{
+  id: "evt_...",
+  spaceId: "healing78",        // 'healing78' | spaceId | 'standalone'
+  visibility: "public",        // 'public' | 'secret'
+  allowedUids: [],             // 비밀벙·독립 모임 접근 허용 UID 목록
+  eventType: "meeting_settled", // 'meeting_created' | 'lounge_opened' | 'golden_bell' | 'meeting_settled' | 'profile_updated' | 'member_approved' | 'member_role_changed' | 'notice_created' | 'space_member_joined' | 'album_unlocked'
+  category: "media",           // 'media' | 'games' | 'news'
+  actorUid: "kakao:1001",
+  actorName: "카일",
+  title: "수원 모임",
+  summary: "수원 모임 정산이 마감되었습니다 (8명 참석).",
+  target: {
+    kind: "lounge",            // 'meeting' | 'lounge' | 'album' | 'game' | 'space' | 'member' | 'notice'
+    scopeKind: "healing78",    // 'healing78' | 'space' | 'standalone'
+    spaceId: "healing78",
+    meetingId: "26110701",
+    loungeTab: "settlement"
+  },
+  createdAt: "2026-12-11T..."
+}
+```
+- **단일 필드 쿼리 및 폴백:** `spaceId in [...]` (10개 단위 청크) 및 독립 모임용 `allowedUids array-contains <uid>` 쿼리를 병합 구독하며, 오프라인·미설정 환경에서는 `LocalStorage`(`heal_v2_activity_events`) 폴백을 사용합니다.
+- **프라이버시 제외 원칙:** `bankAccount`, `legalName`, `paymentStatuses`, `safeReturns`, 좋아요·게임 개별 탭·참석 취소·관리자 반려/제명 이력은 절대 기록하지 않습니다.
+- **Firestore 규칙 (`firestore.rules` #13):** 읽기·삭제 허용, 생성·수정 시 `spaceId`, `eventType`, `actorUid`가 문자열인지 검증합니다.
+
 ### Key Service Modules
 - `src/services/communityService.js`: Healing78 핵심 서비스(`checkIsHealing78Member` 단건 `getDoc`, `subscribeCommunityData` 지연 구독, 정산·회원 관리).
 - `src/services/spaceService.js`: `users`, `spaces`, `privateMeetings` CRUD, 10개 단위 `in` 청크 쿼리 및 LocalStorage 폴백.
 - `src/services/feedAlbumService.js`: `posts`, `communityAlbums` CRUD, 850KB 페이로드 가드, 3대 원천 통합 앨범 집계.
 - `src/services/gameService.js`: `gameRooms` 점 표기법 동시성 업데이트, `gameMatches` 불변 기록 생성 및 랭킹 집계.
+- `src/services/activityService.js`: `activityEvents` 병합 실시간 구독(`subscribeActivityEventsForSpaces`) 및 실패 비차단 경량 이벤트 기록(`logActivityEvent`).
 
 ## Edge Cases & Validation
 - **환경변수 누락 시 안전한 폴백:** `.env` 파일이 없거나 일부 키가 비어 있어도 앱이 크래시되지 않고 기존 `heal_community_v2_*` 및 신규 `heal_v2_*` `LocalStorage` 영구 저장 모드로 자동 전환됩니다.

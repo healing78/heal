@@ -14,6 +14,8 @@ import {
   canManageSpace,
   isSpaceOwner
 } from '../core/spaceRules';
+import { buildUnifiedMessageStream } from '../core/messageStreamAggregator';
+import { logActivityEvent } from '../services/activityService';
 import {
   deleteSpace,
   leaveSpace,
@@ -177,7 +179,10 @@ export default function PrivateSpacePage({
   onDeleteGameRoom,
   onOpenMeetingGameRoom,
   onShareUrl,
-  onNavigateMyHub
+  onNavigateMyHub,
+  spaceActivityEvents = [],
+  onOpenActivityTarget = null,
+  meetingNavIntent = null
 }) {
   // All hooks must stay unconditional at top of component before early returns
   const { isArmed, runArmed } = useArmedAction();
@@ -492,6 +497,32 @@ export default function PrivateSpacePage({
       spaceId: space.id
     }));
   }, [spaceMeetings, space?.id]);
+
+  const spaceActivityItems = useMemo(() => {
+    if (!space?.id) return [];
+    return buildUnifiedMessageStream({
+      currentUser: scopedCurrentUser,
+      canonicalUid: actorUid,
+      members: scopedMembers,
+      privateMeetings: spaceMeetings,
+      spaces: [space],
+      directAlbums: spaceDirectAlbums,
+      gameRooms: spaceGameRooms,
+      gameMatches: spaceGameMatches,
+      activityEvents: spaceActivityEvents,
+      filterSpaceId: space.id
+    });
+  }, [
+    space,
+    scopedCurrentUser,
+    actorUid,
+    scopedMembers,
+    spaceMeetings,
+    spaceDirectAlbums,
+    spaceGameRooms,
+    spaceGameMatches,
+    spaceActivityEvents
+  ]);
 
   // Infinite Scroll Observer: Space Meetings
   useEffect(() => {
@@ -968,6 +999,9 @@ export default function PrivateSpacePage({
             onRegenerateInviteToken={onRegeneratePrivateInviteToken}
             onOpenMeetingGameRoom={onOpenMeetingGameRoom}
             activeMeetingGameRooms={activeMeetingGameRooms}
+            initialLoungeTab={meetingNavIntent?.loungeTab || null}
+            initialFocusSection={meetingNavIntent?.focusSection || null}
+            navIntentNonce={meetingNavIntent?.nonce || 0}
           />
         </Suspense>
       </ErrorBoundary>
@@ -1463,10 +1497,29 @@ export default function PrivateSpacePage({
       setBusyAction('save-my-profile');
       setActionError('');
       try {
+        const prevName = String(mySpaceProfile?.displayName || authorDisplayName || '').trim();
         await updateSpaceMemberProfile(space.id, actorUid, {
           displayName: cleanMyName,
           bankAccount: myProfileForm.bankAccount.trim()
         });
+        if (cleanMyName !== prevName) {
+          logActivityEvent({
+            spaceId: space.id,
+            visibility: 'space',
+            eventType: 'profile_updated',
+            category: 'games',
+            actorUid,
+            actorName: cleanMyName,
+            title: space.name || '모임 공간',
+            summary: `${prevName || '멤버'} → ${cleanMyName} (닉네임 변경)`,
+            target: {
+              kind: 'member',
+              scopeKind: 'space',
+              spaceId: space.id,
+              memberUid: actorUid
+            }
+          });
+        }
         showToast('내 공간 프로필이 저장되었습니다.');
       } catch (err) {
         setActionError(err?.message || '프로필 저장에 실패했습니다.');
@@ -2023,7 +2076,7 @@ export default function PrivateSpacePage({
 
       {/* Space Twitter Feed */}
       <section className="list-section stack-gap">
-        <h2 style={{ margin: 0 }}>피드</h2>
+        <h2 style={{ margin: 0 }}>메세지</h2>
         {canPostInSpace && onCreatePost && (
           <TweetComposer
             canonicalUid={actorUid}
@@ -2032,15 +2085,19 @@ export default function PrivateSpacePage({
             defaultSpaceId={space.id}
             lockSpaceId={space.id}
             attachableMeetings={attachableMeetings}
+            collapsible={true}
+            placeholder="메세지를 남겨보세요 (#해시태그)"
             onCreatePost={onCreatePost}
           />
         )}
         <TweetFeed
           posts={spacePosts}
+          activityItems={spaceActivityItems}
           canonicalUid={actorUid}
           authorName={authorDisplayName}
           adminSpaceIds={isSpaceAdmin ? [space.id] : []}
           spaceNamesMap={{ [space.id]: space.name }}
+          showCategoryBar={true}
           onToggleLike={onTogglePostLike}
           onTogglePin={onTogglePostPin}
           onDeletePost={onDeletePost}
@@ -2048,6 +2105,7 @@ export default function PrivateSpacePage({
           onAddReply={onAddPostReply}
           onDeleteReply={onDeletePostReply}
           onToggleReplyLike={onToggleReplyLike}
+          onOpenActivityTarget={onOpenActivityTarget}
           onOpenMeeting={(attached) => {
             if (attached?.id) {
               handleOpenMeetingFromSpace(attached.id, null);
