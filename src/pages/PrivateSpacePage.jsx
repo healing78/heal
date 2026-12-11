@@ -6,8 +6,10 @@ import {
 } from '../core/communityRules';
 import {
   buildScheduleRowStats,
+  compareMeetingsLatestFirst,
   formatScheduleDetailText,
   getTodayDateString,
+  isActiveOpenLounge,
   isPastMeeting
 } from '../core/routeMeta';
 import {
@@ -407,7 +409,7 @@ export default function PrivateSpacePage({
   const activeSpaceOpenLounges = useMemo(() => {
     return (spaceMeetings || [])
       .filter((m) => {
-        if (!m || m.requestAttendance === false || m.status === 'settled') {
+        if (!isActiveOpenLounge(m, todayStr, { requireApprovedOrDue: false })) {
           return false;
         }
         const stats = buildScheduleRowStats(m, actorUid, todayStr);
@@ -417,12 +419,7 @@ export default function PrivateSpacePage({
         meeting: m,
         ...buildScheduleRowStats(m, actorUid, todayStr)
       }))
-      .sort((a, b) => {
-        if (a.isAttendee !== b.isAttendee) return a.isAttendee ? -1 : 1;
-        return String(a.meeting.dateOnly || a.meeting.date || '').localeCompare(
-          String(b.meeting.dateOnly || b.meeting.date || '')
-        );
-      });
+      .sort((a, b) => compareMeetingsLatestFirst(a.meeting, b.meeting));
   }, [spaceMeetings, actorUid, todayStr, isSpaceAdmin]);
 
   const upcomingMeetings = useMemo(() => {

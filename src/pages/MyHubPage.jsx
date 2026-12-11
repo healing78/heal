@@ -5,7 +5,9 @@ import {
 } from '../core/communityRules';
 import {
   buildScheduleRowStats,
+  compareMeetingsLatestFirst,
   getTodayDateString,
+  isActiveOpenLounge,
   isPastMeeting
 } from '../core/routeMeta';
 import { canManageSpace } from '../core/spaceRules';
@@ -92,8 +94,7 @@ export default function MyHubPage({
       const isPast = isPastMeeting(mtg, todayStr);
       const isSpaceAdmin = Boolean(space && canManageSpace(actorUid, space));
       const canAccessLounge =
-        mtg.requestAttendance !== false &&
-        mtg.status !== 'settled' &&
+        isActiveOpenLounge(mtg, todayStr, { requireApprovedOrDue: false }) &&
         (stats.isAttendee || isSpaceAdmin || !isSpaceMtg);
 
       entries.push({
@@ -131,12 +132,7 @@ export default function MyHubPage({
   const openLounges = useMemo(() => {
     return scopedEntries
       .filter((e) => e.canAccessLounge)
-      .sort((a, b) => {
-        if (a.isAttendee !== b.isAttendee) return a.isAttendee ? -1 : 1;
-        return String(a.meeting.dateOnly || a.meeting.date || '').localeCompare(
-          String(b.meeting.dateOnly || b.meeting.date || '')
-        );
-      });
+      .sort((a, b) => compareMeetingsLatestFirst(a.meeting, b.meeting));
   }, [scopedEntries]);
 
   const displayedLounges = showAllLounges ? openLounges : openLounges.slice(0, 5);

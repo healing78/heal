@@ -439,6 +439,49 @@ export function isMeetingLoungeOpen(meeting, todayStr = getTodayDateString()) {
   return false;
 }
 
+/**
+ * Check if a meeting should appear in the active "열린 대기실" list.
+ */
+export function isActiveOpenLounge(
+  meeting,
+  todayStr = getTodayDateString(),
+  { requireApprovedOrDue = true } = {}
+) {
+  if (!meeting) return false;
+  if (meeting.requestAttendance === false) return false;
+  if (meeting.status === 'settled') return false;
+  if (isPastMeeting(meeting, todayStr)) return false;
+  if (requireApprovedOrDue) {
+    return isMeetingLoungeOpen(meeting, todayStr);
+  }
+  return true;
+}
+
+/**
+ * Comparator sorting meetings with the latest scheduled date/time first.
+ */
+export function compareMeetingsLatestFirst(a, b) {
+  const ma = a?.meeting || a || {};
+  const mb = b?.meeting || b || {};
+  const dateA = String(ma.dateOnly || ma.date || '').slice(0, 10);
+  const dateB = String(mb.dateOnly || mb.date || '').slice(0, 10);
+  const dateCmp = dateB.localeCompare(dateA);
+  if (dateCmp !== 0) return dateCmp;
+
+  const timeA = String(
+    ma.startTime || (ma.date ? String(ma.date).slice(11, 16) : '')
+  );
+  const timeB = String(
+    mb.startTime || (mb.date ? String(mb.date).slice(11, 16) : '')
+  );
+  const timeCmp = timeB.localeCompare(timeA);
+  if (timeCmp !== 0) return timeCmp;
+
+  const tailA = String(ma.createdAt || ma.id || '');
+  const tailB = String(mb.createdAt || mb.id || '');
+  return tailB.localeCompare(tailA);
+}
+
 const WEEKDAY_SHORT_KO = ['일', '월', '화', '수', '목', '금', '토'];
 
 /**

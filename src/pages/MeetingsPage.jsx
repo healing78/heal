@@ -7,7 +7,12 @@ import {
   cleanScheduleLocation,
   detectRegionFromText
 } from '../core/communityRules';
-import { buildScheduleRowStats, getTodayDateString } from '../core/routeMeta';
+import {
+  buildScheduleRowStats,
+  compareMeetingsLatestFirst,
+  getTodayDateString,
+  isActiveOpenLounge
+} from '../core/routeMeta';
 import {
   canAccessPrivateMeeting,
   canManageSpace,
@@ -317,8 +322,7 @@ export default function MeetingsPage({
         const stats = buildScheduleRowStats(m, userUids, todayStr);
         const isPast = isPastMeeting(m, todayStr);
         const canAccessLounge =
-          m.requestAttendance !== false &&
-          m.status !== 'settled' &&
+          isActiveOpenLounge(m, todayStr, { requireApprovedOrDue: true }) &&
           (stats.isAttendee || adminUser);
         entries.push({
           key: `healing78:${m.id}`,
@@ -346,8 +350,7 @@ export default function MeetingsPage({
         const isPast = isPastMeeting(pm, todayStr);
         const isSpaceAdmin = Boolean(space && canManageSpace(actorUid, space));
         const canAccessLounge =
-          pm.requestAttendance !== false &&
-          pm.status !== 'settled' &&
+          isActiveOpenLounge(pm, todayStr, { requireApprovedOrDue: false }) &&
           (stats.isAttendee || isSpaceAdmin || !isSpaceMtg);
         entries.push({
           key: `private:${pm.id}`,
@@ -377,12 +380,7 @@ export default function MeetingsPage({
   const openLounges = useMemo(() => {
     return unifiedEntries
       .filter((e) => e.canAccessLounge)
-      .sort((a, b) => {
-        if (a.isAttendee !== b.isAttendee) return a.isAttendee ? -1 : 1;
-        return String(a.meeting.dateOnly || a.meeting.date || '').localeCompare(
-          String(b.meeting.dateOnly || b.meeting.date || '')
-        );
-      });
+      .sort((a, b) => compareMeetingsLatestFirst(a.meeting, b.meeting));
   }, [unifiedEntries]);
 
   const displayedOpenLounges = showAllLounges
