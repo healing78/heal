@@ -391,6 +391,31 @@ export default function AppLayout({
     );
   };
 
+  const rawSummary = String(headerSummary || '').trim();
+  const isHomeMobileView =
+    activeTab === 'home' || (scopeContext === 'space' && activeSpaceSubTab === 'home');
+  let compactMobileTitle = rawSummary;
+  if (showSpaceSwitcher) {
+    if (isHomeMobileView) {
+      compactMobileTitle = '홈';
+    } else {
+      const prefixes = [
+        '힐링78 - ',
+        'Healing78 - ',
+        '내 모임 - ',
+        activeSpaceName ? `${activeSpaceName} - ` : ''
+      ].filter(Boolean);
+      for (const prefix of prefixes) {
+        if (compactMobileTitle.startsWith(prefix)) {
+          compactMobileTitle = compactMobileTitle.slice(prefix.length).trim();
+          break;
+        }
+      }
+      compactMobileTitle =
+        compactMobileTitle.replace(/\s*·\s*전체 공지$/, '').trim() || rawSummary;
+    }
+  }
+
   return (
     <div
       className={shellClassName}
@@ -527,7 +552,7 @@ export default function AppLayout({
                   fx
                 </span>
               )}
-              <h1 className="header-summary-title">{headerSummary}</h1>
+              <h1 className="header-summary-title">{compactMobileTitle}</h1>
             </div>
           </div>
 

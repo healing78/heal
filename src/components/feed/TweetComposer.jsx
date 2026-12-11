@@ -59,6 +59,8 @@ export default function TweetComposer({
   lockSpaceId = null,
   attachableMeetings = [],
   communityConfig = {},
+  collapsible = false,
+  placeholder = '소식을 남겨보세요 (#해시태그)',
   onCreatePost
 }) {
   const resolveInitialSpaceId = () => {
@@ -76,6 +78,7 @@ export default function TweetComposer({
   };
 
   const [selectedSpaceId, setSelectedSpaceId] = useState(resolveInitialSpaceId);
+  const [isExpanded, setIsExpanded] = useState(() => !collapsible);
   const [content, setContent] = useState('');
   const [images, setImages] = useState([]);
   const [showMeetingPicker, setShowMeetingPicker] = useState(false);
@@ -84,6 +87,7 @@ export default function TweetComposer({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const fileInputRef = useRef(null);
+  const textareaRef = useRef(null);
 
   const activeSpaceId = lockSpaceId ? String(lockSpaceId) : selectedSpaceId;
 
@@ -135,6 +139,7 @@ export default function TweetComposer({
     const picked = Array.from(e.target.files || []);
     if (fileInputRef.current) fileInputRef.current.value = '';
     if (!picked.length) return;
+    if (collapsible) setIsExpanded(true);
 
     const remaining = MAX_IMAGES - images.length;
     if (remaining <= 0) {
@@ -279,6 +284,9 @@ export default function TweetComposer({
       setSelectedMeetingId('');
       setShowMeetingPicker(false);
       setErrorMsg('');
+      if (collapsible) {
+        setIsExpanded(false);
+      }
     } catch (err) {
       console.error('Failed to create post:', err);
       setErrorMsg(err?.message || '게시글 저장에 실패했습니다.');
@@ -292,6 +300,43 @@ export default function TweetComposer({
     !isSubmitting &&
     !isCompressing &&
     (Boolean(content.trim()) || images.length > 0 || Boolean(attachedMeeting));
+
+  const sharedFileInput = (
+    <input
+      ref={fileInputRef}
+      type="file"
+      accept="image/*"
+      multiple
+      style={{ display: 'none' }}
+      onChange={handleSelectImages}
+    />
+  );
+
+  if (collapsible && !isExpanded) {
+    return (
+      <div className="tweet-composer-collapsed">
+        {sharedFileInput}
+        <button
+          type="button"
+          className="tweet-composer-trigger"
+          onClick={() => {
+            setIsExpanded(true);
+            setTimeout(() => textareaRef.current?.focus(), 0);
+          }}
+        >
+          메세지 남기기
+        </button>
+        <button
+          type="button"
+          className="btn btn-outline btn-sm"
+          style={{ flexShrink: 0 }}
+          onClick={() => fileInputRef.current?.click()}
+        >
+          사진
+        </button>
+      </div>
+    );
+  }
 
   return (
     <form
@@ -307,6 +352,7 @@ export default function TweetComposer({
         gap: '10px'
       }}
     >
+      {sharedFileInput}
       {!lockSpaceId && targetSpaces.length > 1 && (
         <div
           style={{
@@ -353,10 +399,11 @@ export default function TweetComposer({
       )}
 
       <textarea
+        ref={textareaRef}
         rows={3}
         maxLength={MAX_CONTENT_LENGTH}
-        placeholder="소식을 남겨보세요 (#해시태그)"
-        aria-label="게시글 내용"
+        placeholder={placeholder}
+        aria-label="메세지 내용"
         value={content}
         onChange={(e) => {
           setContent(e.target.value);
@@ -578,14 +625,6 @@ export default function TweetComposer({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            multiple
-            style={{ display: 'none' }}
-            onChange={handleSelectImages}
-          />
           <button
             type="button"
             className="btn btn-outline btn-sm"
@@ -607,7 +646,7 @@ export default function TweetComposer({
           )}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginLeft: 'auto' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginLeft: 'auto' }}>
           <span
             style={{
               fontSize: '12px',
@@ -620,6 +659,16 @@ export default function TweetComposer({
           >
             {content.length}/{MAX_CONTENT_LENGTH}
           </span>
+          {collapsible && (
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              disabled={isSubmitting}
+              onClick={() => setIsExpanded(false)}
+            >
+              접기
+            </button>
+          )}
           <button
             type="submit"
             className="btn btn-primary btn-sm"
