@@ -150,6 +150,11 @@ export function resolveNextBirthday(member, todayStr = getTodayDateString()) {
   if (!nextSolar) return null;
 
   const birthdayYear = Number(nextSolar.slice(0, 4)) || refYear;
+  const [ny, nm, nd] = nextSolar.split('-').map(Number);
+  const [ry, rm, rd] = cleanToday.split('-').map(Number);
+  const daysUntil = Math.round(
+    (Date.UTC(ny, nm - 1, nd) - Date.UTC(ry, rm - 1, rd)) / 86400000
+  );
   const lunarLabel =
     norm.calendar === 'lunar'
       ? `음 ${norm.isLeapMonth ? '윤' : ''}${norm.month}.${norm.day}`
@@ -158,6 +163,7 @@ export function resolveNextBirthday(member, todayStr = getTodayDateString()) {
   return {
     solarDateOnly: nextSolar,
     birthdayYear,
+    daysUntil,
     isToday: nextSolar === cleanToday,
     ddayLabel: computeDdayLabel(nextSolar, cleanToday),
     calendar: norm.calendar,
@@ -166,6 +172,19 @@ export function resolveNextBirthday(member, todayStr = getTodayDateString()) {
     isLeapMonth: norm.isLeapMonth,
     lunarLabel
   };
+}
+
+/**
+ * Filters resolved birthday entries occurring within maxDays (0..maxDays, default 7 days).
+ */
+export function filterBirthdaysWithinDays(entries = [], maxDays = 7) {
+  return (entries || []).filter(
+    (entry) =>
+      entry &&
+      typeof entry.daysUntil === 'number' &&
+      entry.daysUntil >= 0 &&
+      entry.daysUntil <= maxDays
+  );
 }
 
 /**

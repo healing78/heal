@@ -13,7 +13,10 @@ import {
   getTodayDateString,
   isActiveOpenLounge
 } from '../core/routeMeta';
-import { buildUpcomingBirthdayEntries } from '../core/birthdayRules';
+import {
+  buildUpcomingBirthdayEntries,
+  filterBirthdaysWithinDays
+} from '../core/birthdayRules';
 import {
   canAccessPrivateMeeting,
   canManageSpace,
@@ -148,7 +151,7 @@ export default function MeetingsPage({
 }) {
   const [subTab, setSubTab] = useState('open'); // 'open' | 'past' | 'mine' | 'records'
   const [scopeFilter, setScopeFilter] = useState('ALL'); // 'ALL' | 'healing78' | 'mine'
-  const [showBirthdays, setShowBirthdays] = useState(true);
+  const [showAllBirthdays, setShowAllBirthdays] = useState(false);
   const [showAllLounges, setShowAllLounges] = useState(false);
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [createWarning, setCreateWarning] = useState('');
@@ -298,7 +301,7 @@ export default function MeetingsPage({
   // Reset infinite scroll limit when switching tabs, scope, or birthday toggle
   useEffect(() => {
     setDisplayLimit(25);
-  }, [activeSubTab, effectiveScope, showBirthdays]);
+  }, [activeSubTab, effectiveScope, showAllBirthdays]);
 
   const visibleMeetings = useMemo(() => {
     return (meetings || []).filter((m) =>
@@ -409,6 +412,15 @@ export default function MeetingsPage({
     }));
   }, [effectiveScope, members, todayStr]);
 
+  const nearBirthdayEntries = useMemo(
+    () => filterBirthdaysWithinDays(upcomingBirthdayEntries, 7),
+    [upcomingBirthdayEntries]
+  );
+
+  const activeBirthdayEntries = showAllBirthdays
+    ? upcomingBirthdayEntries
+    : nearBirthdayEntries;
+
   const filteredEntries = useMemo(() => {
     return unifiedEntries.filter((e) => {
       if (activeSubTab === 'open') return !e.isPast;
@@ -428,8 +440,8 @@ export default function MeetingsPage({
       sortDate: String(e.meeting.date || e.meeting.dateOnly || '')
     }));
     const combined =
-      activeSubTab === 'open' && showBirthdays
-        ? [...meetingItems, ...upcomingBirthdayEntries]
+      activeSubTab === 'open'
+        ? [...meetingItems, ...activeBirthdayEntries]
         : meetingItems;
 
     return combined.sort((a, b) => {
@@ -440,8 +452,7 @@ export default function MeetingsPage({
   }, [
     filteredEntries,
     activeSubTab,
-    showBirthdays,
-    upcomingBirthdayEntries,
+    activeBirthdayEntries,
     isPastTab
   ]);
 
@@ -470,7 +481,7 @@ export default function MeetingsPage({
 
     observer.observe(sentinelRef.current);
     return () => observer.disconnect();
-  }, [sortedEntries.length, activeSubTab, effectiveScope, showBirthdays]);
+  }, [sortedEntries.length, activeSubTab, effectiveScope, showAllBirthdays]);
 
   const monthGroups = useMemo(() => {
     const groups = [];
@@ -613,17 +624,17 @@ export default function MeetingsPage({
               upcomingBirthdayEntries.length > 0 && (
                 <button
                   type="button"
-                  aria-pressed={showBirthdays}
+                  aria-pressed={showAllBirthdays}
                   className={`home-feed-filter-chip ${
-                    showBirthdays ? 'active' : ''
+                    showAllBirthdays ? 'active' : ''
                   }`}
                   style={hasOtherSpaces ? { marginLeft: 'auto' } : undefined}
-                  onClick={() => setShowBirthdays((prev) => !prev)}
+                  onClick={() => setShowAllBirthdays((prev) => !prev)}
                 >
                   <span className="rose-only" aria-hidden="true">
                     🎂{' '}
                   </span>
-                  생일 ({upcomingBirthdayEntries.length})
+                  전체 생일 ({upcomingBirthdayEntries.length})
                 </button>
               )}
           </div>
