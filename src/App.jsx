@@ -1,6 +1,7 @@
-import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import AppLayout from './components/layout/AppLayout';
 import ErrorBoundary from './components/ErrorBoundary';
+import { lazyWithRetry } from './utils/lazyWithRetry';
 import {
   formatMemberNickname,
   isAdminRole,
@@ -125,19 +126,27 @@ import RankingPage from './pages/RankingPage';
 import NicknamePage from './pages/NicknamePage';
 import ProfilePage from './pages/ProfilePage';
 
-const ReportsPage = lazy(() => import('./pages/ReportsPage'));
-const AdminPage = lazy(() => import('./pages/AdminPage'));
-const SuperAdminPage = lazy(() => import('./pages/SuperAdminPage'));
-const PrivateSpacePage = lazy(() => import('./pages/PrivateSpacePage'));
-const AlbumsPage = lazy(() => import('./pages/AlbumsPage'));
-const GameRoomPage = lazy(() => import('./components/games/GameRoomPage'));
-const MyHubPage = lazy(() => import('./pages/MyHubPage'));
-const QuickAuthOnboardingPage = lazy(() =>
+const ReportsPage = lazyWithRetry(() => import('./pages/ReportsPage'));
+const AdminPage = lazyWithRetry(() => import('./pages/AdminPage'));
+const SuperAdminPage = lazyWithRetry(() => import('./pages/SuperAdminPage'));
+const PrivateSpacePage = lazyWithRetry(() => import('./pages/PrivateSpacePage'));
+const AlbumsPage = lazyWithRetry(() => import('./pages/AlbumsPage'));
+const GameRoomPage = lazyWithRetry(() =>
+  import('./components/games/GameRoomPage')
+);
+const MyHubPage = lazyWithRetry(() => import('./pages/MyHubPage'));
+const QuickAuthOnboardingPage = lazyWithRetry(() =>
   import('./pages/QuickAuthOnboardingPage')
 );
-const SpaceInviteJoinPage = lazy(() => import('./pages/SpaceInviteJoinPage'));
-const PrivateProfilePage = lazy(() => import('./pages/PrivateProfilePage'));
-const MeetingDetailPage = lazy(() => import('./pages/MeetingDetailPage'));
+const SpaceInviteJoinPage = lazyWithRetry(() =>
+  import('./pages/SpaceInviteJoinPage')
+);
+const PrivateProfilePage = lazyWithRetry(() =>
+  import('./pages/PrivateProfilePage')
+);
+const MeetingDetailPage = lazyWithRetry(() =>
+  import('./pages/MeetingDetailPage')
+);
 
 const PENDING_INVITE_STORAGE_KEY = 'heal_pending_invite';
 const HEALING78_ROUTES = new Set([

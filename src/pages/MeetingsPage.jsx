@@ -1,4 +1,5 @@
-import React, { Suspense, lazy, useState, useMemo, useRef, useEffect } from 'react';
+import React, { Suspense, useState, useMemo, useRef, useEffect } from 'react';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
 import {
   canCreateMeeting,
   REGION_GROUPS,
@@ -13,7 +14,7 @@ import {
 import BungRecordsTab from '../components/BungRecordsTab';
 import ErrorBoundary from '../components/ErrorBoundary';
 
-const MeetingDetailPage = lazy(() => import('./MeetingDetailPage'));
+const MeetingDetailPage = lazyWithRetry(() => import('./MeetingDetailPage'));
 
 const WEEKDAY_SHORT_KO = ['일', '월', '화', '수', '목', '금', '토'];
 const WEEKDAY_FULL_KO = [

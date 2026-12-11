@@ -1,4 +1,5 @@
-import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
 import {
   cleanScheduleLocation,
   detectRegionFromText
@@ -33,7 +34,7 @@ import ErrorBoundary from '../components/ErrorBoundary';
 import AlbumsPage from './AlbumsPage';
 import { useArmedAction } from '../utils/useArmedAction';
 
-const MeetingDetailPage = lazy(() => import('./MeetingDetailPage'));
+const MeetingDetailPage = lazyWithRetry(() => import('./MeetingDetailPage'));
 
 const PAGE_CHUNK_SIZE = 25;
 const WEEKDAY_SHORT_KO = ['일', '월', '화', '수', '목', '금', '토'];

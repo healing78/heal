@@ -1,5 +1,5 @@
-import { lazy } from 'react';
 import { computeStandardGamePoints } from '../core/gameRules.js';
+import { lazyWithRetry } from '../utils/lazyWithRetry.js';
 
 function normalizePlayers(players) {
   if (Array.isArray(players)) {
@@ -38,13 +38,13 @@ function normalizeWord(text) {
     .replace(/\s+/g, '');
 }
 
-const UniversalScoreboardComponent = lazy(() =>
+const UniversalScoreboardComponent = lazyWithRetry(() =>
   import('./plugins/UniversalScoreboardGame.jsx')
 );
-const ReactionDuelComponent = lazy(() =>
+const ReactionDuelComponent = lazyWithRetry(() =>
   import('./plugins/ReactionDuelGame.jsx')
 );
-const LiarGameComponent = lazy(() =>
+const LiarGameComponent = lazyWithRetry(() =>
   import('./plugins/LiarGame.jsx')
 );
 

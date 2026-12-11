@@ -1,4 +1,8 @@
 import React from 'react';
+import {
+  isChunkLoadError,
+  reloadOnceForChunkError
+} from '../utils/lazyWithRetry';
 
 /**
  * Global/Section-Level Error Boundary to prevent white screen crashes (WSOD)
@@ -7,19 +11,22 @@ import React from 'react';
 export class ErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
-    this.state = { hasError: false, error: null, copied: false };
+    this.state = { hasError: false, error: null, copied: false, copyFailed: false };
   }
 
   static getDerivedStateFromError(error) {
-    return { hasError: true, error, copied: false };
+    return { hasError: true, error, copied: false, copyFailed: false };
   }
 
   componentDidCatch(error, errorInfo) {
     console.error('ErrorBoundary caught an error:', error, errorInfo);
+    if (isChunkLoadError(error)) {
+      reloadOnceForChunkError();
+    }
   }
 
   handleReset = () => {
-    this.setState({ hasError: false, error: null, copied: false });
+    this.setState({ hasError: false, error: null, copied: false, copyFailed: false });
     if (this.props.onReset) {
       this.props.onReset();
     } else if (typeof window !== 'undefined') {
@@ -57,17 +64,18 @@ export class ErrorBoundary extends React.Component {
         document.execCommand('copy');
         document.body.removeChild(textarea);
       }
-      this.setState({ copied: true });
+      this.setState({ copied: true, copyFailed: false });
       setTimeout(() => this.setState({ copied: false }), 2500);
     } catch (e) {
       console.warn('Failed to copy error to clipboard:', e);
-      alert('오류 내용:\n' + textToCopy);
+      this.setState({ copyFailed: true });
     }
   };
 
   render() {
     if (this.state.hasError) {
-      const { copied, error } = this.state;
+      const { copied, copyFailed, error } = this.state;
+      const isChunkError = isChunkLoadError(error);
       return (
         <div
           className="list-container"
@@ -97,7 +105,9 @@ export class ErrorBoundary extends React.Component {
                 marginBottom: '8px'
               }}
             >
-              일시적인 화면 로딩 오류가 발생했습니다
+              {isChunkError
+                ? '새 버전이 배포되어 새로고침이 필요합니다'
+                : '일시적인 화면 로딩 오류가 발생했습니다'}
             </h3>
             <p
               className="muted-text"
@@ -108,8 +118,14 @@ export class ErrorBoundary extends React.Component {
                 marginBottom: '16px'
               }}
             >
-              안전하게 모임 데이터 정합성을 보호하고 있습니다.<br />
-              아래 버튼을 눌러 목록으로 돌아가거나 오류를 복사해 전달해 주세요.
+              {isChunkError ? (
+                <>최신 버전 파일로 다시 불러오면 정상 동작합니다.</>
+              ) : (
+                <>
+                  안전하게 모임 데이터 정합성을 보호하고 있습니다.<br />
+                  아래 버튼을 눌러 목록으로 돌아가거나 오류를 복사해 전달해 주세요.
+                </>
+              )}
             </p>
 
             <div
@@ -123,18 +139,18 @@ export class ErrorBoundary extends React.Component {
             >
               <button
                 type="button"
-                className="btn btn-outline btn-sm"
+                className={`btn btn-sm ${isChunkError ? 'btn-primary' : 'btn-outline'}`}
                 onClick={() => {
                   if (typeof window !== 'undefined') {
                     window.location.reload();
                   }
                 }}
               >
-                새로고침
+                {isChunkError ? '최신 버전으로 새로고침' : '새로고침'}
               </button>
               <button
                 type="button"
-                className="btn btn-primary btn-sm"
+                className={`btn btn-sm ${isChunkError ? 'btn-outline' : 'btn-primary'}`}
                 onClick={this.handleReset}
               >
                 일정 목록으로 이동
@@ -153,6 +169,18 @@ export class ErrorBoundary extends React.Component {
                 {copied ? '오류 복사 완료! ✓' : '📋 오류 내용 복사'}
               </button>
             </div>
+
+            {copyFailed && (
+              <p
+                style={{
+                  fontSize: '12px',
+                  color: '#b91c1c',
+                  marginBottom: '10px'
+                }}
+              >
+                자동 복사에 실패했습니다. 아래 오류 내용을 직접 선택해 복사해 주세요.
+              </p>
+            )}
 
             {error && (
               <details
