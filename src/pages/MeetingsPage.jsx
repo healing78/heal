@@ -7,7 +7,10 @@ import {
   cleanScheduleLocation,
   detectRegionFromText
 } from '../core/communityRules';
+import { buildScheduleRowStats, getTodayDateString } from '../core/routeMeta';
 import {
+  canAccessPrivateMeeting,
+  canManageSpace,
   canViewHealing78Meeting,
   isHealing78SecretMeeting
 } from '../core/spaceRules';
@@ -97,14 +100,6 @@ function buildScheduleMeta(mtg) {
   };
 }
 
-function getTodayDateString() {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
 export function isPastMeeting(mtg, todayStr = getTodayDateString()) {
   const targetDate =
     mtg.endDateOnly || mtg.dateOnly || String(mtg.date || '').slice(0, 10);
@@ -138,9 +133,15 @@ export default function MeetingsPage({
   onOpenMeetingGameRoom = null,
   activeMeetingGameRooms = [],
   meetingNavIntent = null,
+  mySpaces = [],
+  myPrivateMeetings = [],
+  onOpenPrivateMeeting = null,
+  canonicalUid = '',
   onNavigateTab
 }) {
   const [subTab, setSubTab] = useState('open'); // 'open' | 'past' | 'mine' | 'records'
+  const [scopeFilter, setScopeFilter] = useState('ALL'); // 'ALL' | 'healing78' | 'mine'
+  const [showAllLounges, setShowAllLounges] = useState(false);
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [createWarning, setCreateWarning] = useState('');
 
@@ -257,10 +258,39 @@ export default function MeetingsPage({
 
   const todayStr = getTodayDateString();
 
-  // Reset infinite scroll limit when switching tabs
+  const actorUid = String(canonicalUid || currentUser?.uid || '');
+
+  const userUids = useMemo(() => {
+    const set = new Set();
+    if (actorUid) set.add(actorUid);
+    if (currentUser?.uid) set.add(String(currentUser.uid));
+    if (Array.isArray(currentUser?.subUids)) {
+      currentUser.subUids.forEach((u) => {
+        if (u) set.add(String(u));
+      });
+    }
+    return set;
+  }, [actorUid, currentUser]);
+
+  const spaceById = useMemo(() => {
+    const map = new Map();
+    (mySpaces || []).forEach((sp) => {
+      if (sp?.id) map.set(String(sp.id), sp);
+    });
+    return map;
+  }, [mySpaces]);
+
+  const hasOtherSpaces = useMemo(
+    () => (mySpaces || []).length > 0 || (myPrivateMeetings || []).length > 0,
+    [mySpaces, myPrivateMeetings]
+  );
+
+  const effectiveScope = hasOtherSpaces ? scopeFilter : 'healing78';
+
+  // Reset infinite scroll limit when switching tabs or scope
   useEffect(() => {
     setDisplayLimit(25);
-  }, [activeSubTab]);
+  }, [activeSubTab, effectiveScope]);
 
   const visibleMeetings = useMemo(() => {
     return (meetings || []).filter((m) =>
@@ -268,57 +298,141 @@ export default function MeetingsPage({
     );
   }, [meetings, currentUser, communityConfig]);
 
-  const openCount = useMemo(() => {
-    return visibleMeetings.filter((m) => !isPastMeeting(m, todayStr)).length;
-  }, [visibleMeetings, todayStr]);
+  const accessiblePrivateMeetings = useMemo(() => {
+    return (myPrivateMeetings || []).filter((pm) => {
+      if (!pm?.id) return false;
+      const isSpaceMtg =
+        pm.scopeType === 'space' ||
+        (pm.scopeType !== 'standalone' && Boolean(pm.spaceId));
+      const space = isSpaceMtg ? spaceById.get(String(pm.spaceId)) || null : null;
+      return canAccessPrivateMeeting(actorUid, pm, space);
+    });
+  }, [myPrivateMeetings, spaceById, actorUid]);
 
-  const pastCount = useMemo(() => {
-    return visibleMeetings.filter((m) => isPastMeeting(m, todayStr)).length;
-  }, [visibleMeetings, todayStr]);
+  const unifiedEntries = useMemo(() => {
+    const entries = [];
 
-  const filteredMeetings = useMemo(() => {
-    return visibleMeetings.filter((m) => {
-      const isPast = isPastMeeting(m, todayStr);
-      if (activeSubTab === 'open') return !isPast;
-      if (activeSubTab === 'past' || activeSubTab === 'settled') return isPast;
-      if (activeSubTab === 'mine') {
-        if (!currentUser) return false;
-        return (
-          m.hostUid === currentUser.uid ||
-          m.treasurerUid === currentUser.uid ||
-          (m.applicants || []).includes(currentUser.uid) ||
-          (m.confirmedParticipants || []).includes(currentUser.uid)
-        );
+    if (effectiveScope !== 'mine') {
+      for (const m of visibleMeetings) {
+        const stats = buildScheduleRowStats(m, userUids, todayStr);
+        const isPast = isPastMeeting(m, todayStr);
+        const canAccessLounge =
+          m.requestAttendance !== false &&
+          m.status !== 'settled' &&
+          (stats.isAttendee || adminUser);
+        entries.push({
+          key: `healing78:${m.id}`,
+          sourceKind: 'healing78',
+          sourceTag: isHealing78SecretMeeting(m) ? '비밀' : '힐링78',
+          spaceId: null,
+          meeting: m,
+          isPast,
+          canAccessLounge,
+          ...stats
+        });
       }
+    }
+
+    if (effectiveScope !== 'healing78') {
+      for (const pm of accessiblePrivateMeetings) {
+        const isSpaceMtg =
+          pm.scopeType === 'space' ||
+          (pm.scopeType !== 'standalone' && Boolean(pm.spaceId));
+        const space = isSpaceMtg
+          ? spaceById.get(String(pm.spaceId)) || null
+          : null;
+        const sourceTag = isSpaceMtg ? space?.name || '모임' : '번개';
+        const stats = buildScheduleRowStats(pm, userUids, todayStr);
+        const isPast = isPastMeeting(pm, todayStr);
+        const isSpaceAdmin = Boolean(space && canManageSpace(actorUid, space));
+        const canAccessLounge =
+          pm.requestAttendance !== false &&
+          pm.status !== 'settled' &&
+          (stats.isAttendee || isSpaceAdmin || !isSpaceMtg);
+        entries.push({
+          key: `private:${pm.id}`,
+          sourceKind: isSpaceMtg ? 'space' : 'standalone',
+          sourceTag,
+          spaceId: pm.spaceId || null,
+          meeting: pm,
+          isPast,
+          canAccessLounge,
+          ...stats
+        });
+      }
+    }
+
+    return entries;
+  }, [
+    effectiveScope,
+    visibleMeetings,
+    accessiblePrivateMeetings,
+    spaceById,
+    userUids,
+    actorUid,
+    adminUser,
+    todayStr
+  ]);
+
+  const openLounges = useMemo(() => {
+    return unifiedEntries
+      .filter((e) => e.canAccessLounge)
+      .sort((a, b) => {
+        if (a.isAttendee !== b.isAttendee) return a.isAttendee ? -1 : 1;
+        return String(a.meeting.dateOnly || a.meeting.date || '').localeCompare(
+          String(b.meeting.dateOnly || b.meeting.date || '')
+        );
+      });
+  }, [unifiedEntries]);
+
+  const displayedOpenLounges = showAllLounges
+    ? openLounges
+    : openLounges.slice(0, 5);
+
+  const openCount = useMemo(
+    () => unifiedEntries.filter((e) => !e.isPast).length,
+    [unifiedEntries]
+  );
+
+  const pastCount = useMemo(
+    () => unifiedEntries.filter((e) => e.isPast).length,
+    [unifiedEntries]
+  );
+
+  const filteredEntries = useMemo(() => {
+    return unifiedEntries.filter((e) => {
+      if (activeSubTab === 'open') return !e.isPast;
+      if (activeSubTab === 'past' || activeSubTab === 'settled') return e.isPast;
+      if (activeSubTab === 'mine') return e.isAttendee;
       return true;
     });
-  }, [visibleMeetings, activeSubTab, todayStr, currentUser]);
+  }, [unifiedEntries, activeSubTab]);
 
   // Sort chronologically and group by Year-Month
   // For past meetings, sort in descending order (most recent first)
-  const isPastTab = subTab === 'past' || subTab === 'settled';
-  const sortedMeetings = useMemo(() => {
-    return [...filteredMeetings].sort((a, b) => {
-      const da = String(a.date || a.dateOnly || '');
-      const db = String(b.date || b.dateOnly || '');
+  const isPastTab = activeSubTab === 'past' || activeSubTab === 'settled';
+  const sortedEntries = useMemo(() => {
+    return [...filteredEntries].sort((a, b) => {
+      const da = String(a.meeting.date || a.meeting.dateOnly || '');
+      const db = String(b.meeting.date || b.meeting.dateOnly || '');
       return isPastTab ? db.localeCompare(da) : da.localeCompare(db);
     });
-  }, [filteredMeetings, isPastTab]);
+  }, [filteredEntries, isPastTab]);
 
   // Infinite Scroll slice
-  const displayedMeetings = useMemo(() => {
-    return sortedMeetings.slice(0, displayLimit);
-  }, [sortedMeetings, displayLimit]);
+  const displayedEntries = useMemo(() => {
+    return sortedEntries.slice(0, displayLimit);
+  }, [sortedEntries, displayLimit]);
 
   // Infinite Scroll Observer
   useEffect(() => {
-    if (!sentinelRef.current) return;
+    if (!sentinelRef.current) return undefined;
 
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries[0].isIntersecting) {
           setDisplayLimit((prev) => {
-            if (prev < sortedMeetings.length) {
+            if (prev < sortedEntries.length) {
               return prev + 25;
             }
             return prev;
@@ -330,11 +444,12 @@ export default function MeetingsPage({
 
     observer.observe(sentinelRef.current);
     return () => observer.disconnect();
-  }, [sortedMeetings.length]);
+  }, [sortedEntries.length, activeSubTab, effectiveScope]);
 
   const monthGroups = useMemo(() => {
     const groups = [];
-    for (const mtg of displayedMeetings) {
+    for (const entry of displayedEntries) {
+      const mtg = entry.meeting;
       const meta = buildScheduleMeta(mtg);
       let group = groups.find((g) => g.monthKey === meta.monthKey);
       if (!group) {
@@ -345,10 +460,10 @@ export default function MeetingsPage({
         };
         groups.push(group);
       }
-      group.items.push({ mtg, meta });
+      group.items.push({ entry, mtg, meta });
     }
     return groups;
-  }, [displayedMeetings]);
+  }, [displayedEntries]);
 
   const openPicker = (e) => {
     if (typeof e.target.showPicker === 'function') {
@@ -432,6 +547,34 @@ export default function MeetingsPage({
           </div>
         )}
 
+        {hasOtherSpaces && activeSubTab !== 'records' && (
+          <div
+            className="home-feed-filter-bar"
+            style={{ marginBottom: '10px' }}
+            role="tablist"
+            aria-label="일정 범위 필터"
+          >
+            {[
+              { key: 'ALL', label: '전체' },
+              { key: 'healing78', label: '힐링78' },
+              { key: 'mine', label: '내 모임' }
+            ].map((chip) => (
+              <button
+                key={chip.key}
+                type="button"
+                role="tab"
+                aria-selected={effectiveScope === chip.key}
+                className={`home-feed-filter-chip ${
+                  effectiveScope === chip.key ? 'active' : ''
+                }`}
+                onClick={() => setScopeFilter(chip.key)}
+              >
+                {chip.label}
+              </button>
+            ))}
+          </div>
+        )}
+
         {/* Sub-tabs */}
         <div className="meetings-subtab-bar">
           <button
@@ -439,7 +582,7 @@ export default function MeetingsPage({
             className={`meetings-subtab-btn ${activeSubTab === 'open' ? 'active' : ''}`}
             onClick={() => setSubTab('open')}
           >
-            진행 예정 ({openCount})
+            지금·예정 ({openCount})
           </button>
           <button
             type="button"
@@ -814,103 +957,205 @@ export default function MeetingsPage({
           onNavigateTab={onNavigateTab}
         />
       ) : (
-        /* Calendar Agenda Schedule List */
-        <section className="list-section schedule-list-section">
-          {monthGroups.length === 0 ? (
-            <p className="muted-text">해당 탭에 표시할 일정이 없습니다.</p>
-          ) : (
-            <div className="schedule-month-list">
-              {monthGroups.map((group) => (
-                <div key={group.monthKey} className="schedule-month-group">
-                  <div className="schedule-month-header">{group.monthLabel}</div>
+        <>
+          {activeSubTab === 'open' && openLounges.length > 0 && (
+            <section className="list-section stack-gap">
+              <div className="section-title-row">
+                <h2>열린 대기실 ({openLounges.length})</h2>
+                {openLounges.length > 5 && (
+                  <button
+                    type="button"
+                    className="btn-link"
+                    onClick={() => setShowAllLounges((prev) => !prev)}
+                  >
+                    {showAllLounges ? '접기' : '더 보기'}
+                  </button>
+                )}
+              </div>
 
-                  <div className="schedule-items-wrap">
-                    {group.items.map(({ mtg, meta }, idx) => {
-                      const prevMeta = group.items[idx - 1]?.meta;
-                      const nextMeta = group.items[idx + 1]?.meta;
-                      const isSameDateAsPrev =
-                        prevMeta && prevMeta.dateKey === meta.dateKey;
-                      const isSameDateAsNext =
-                        nextMeta && nextMeta.dateKey === meta.dateKey;
-                      const isPast = isPastMeeting(mtg, todayStr);
+              <div className="live-lounge-list">
+                {displayedOpenLounges.map((entry) => {
+                  const mtg = entry.meeting;
+                  const meta = buildScheduleMeta(mtg);
+                  const openLounge = () => {
+                    if (entry.sourceKind === 'healing78') {
+                      onSelectMeetingId?.(mtg.id, 'lounge');
+                    } else {
+                      onOpenPrivateMeeting?.(mtg.id, 'lounge', entry.spaceId || null);
+                    }
+                  };
+                  const infoParts = [
+                    entry.conciseDate,
+                    meta.locationText,
+                    entry.chatCount > 0 ? `대화 ${entry.chatCount}` : '',
+                    entry.photoCount > 0 ? `사진 ${entry.photoCount}` : ''
+                  ].filter(Boolean);
 
-                      return (
-                        <article
-                          key={mtg.id}
-                          role="button"
-                          tabIndex={0}
-                          className={`schedule-row ${
-                            isSameDateAsNext ? 'same-date-next' : ''
-                          }`}
-                          onClick={() => onSelectMeetingId(mtg.id)}
-                          onKeyDown={(e) =>
-                            e.key === 'Enter' && onSelectMeetingId(mtg.id)
+                  return (
+                    <div
+                      key={`live:${entry.key}`}
+                      role="button"
+                      tabIndex={0}
+                      className="live-lounge-row"
+                      onClick={openLounge}
+                      onKeyDown={(e) => e.key === 'Enter' && openLounge()}
+                    >
+                      <div className="live-lounge-top">
+                        <div className="community-row-top">
+                          <strong className="live-lounge-title">
+                            {isHealing78SecretMeeting(mtg) ? '🔒 ' : ''}
+                            {mtg.title}
+                          </strong>
+                          {hasOtherSpaces && effectiveScope === 'ALL' && (
+                            <span className="community-tag">{entry.sourceTag}</span>
+                          )}
+                        </div>
+                        <span className="lounge-attend-badge">
+                          {entry.isAttendee
+                            ? `참석 중 · ${entry.attendeeCount}명`
+                            : `대기실 · ${entry.attendeeCount}명`}
+                        </span>
+                      </div>
+                      {infoParts.length > 0 && (
+                        <div className="live-lounge-meta">
+                          {infoParts.join(' · ')}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* Calendar Agenda Schedule List */}
+          <section className="list-section schedule-list-section">
+            {activeSubTab === 'open' && (
+              <div className="section-title-row" style={{ marginBottom: '8px' }}>
+                <h2>진행 예정 벙 ({openCount})</h2>
+              </div>
+            )}
+
+            {monthGroups.length === 0 ? (
+              <p className="muted-text">해당 탭에 표시할 일정이 없습니다.</p>
+            ) : (
+              <div className="schedule-month-list">
+                {monthGroups.map((group) => (
+                  <div key={group.monthKey} className="schedule-month-group">
+                    <div className="schedule-month-header">{group.monthLabel}</div>
+
+                    <div className="schedule-items-wrap">
+                      {group.items.map(({ entry, mtg, meta }, idx) => {
+                        const prevMeta = group.items[idx - 1]?.meta;
+                        const nextMeta = group.items[idx + 1]?.meta;
+                        const isSameDateAsPrev =
+                          prevMeta && prevMeta.dateKey === meta.dateKey;
+                        const isSameDateAsNext =
+                          nextMeta && nextMeta.dateKey === meta.dateKey;
+                        const openDetail = () => {
+                          if (entry.sourceKind === 'healing78') {
+                            onSelectMeetingId?.(mtg.id, null);
+                          } else {
+                            onOpenPrivateMeeting?.(mtg.id, null, entry.spaceId || null);
                           }
-                        >
-                          <div className="schedule-date-col">
-                            {!isSameDateAsPrev && (
-                              <>
-                                <span className="schedule-weekday">
-                                  {meta.weekday}
-                                </span>
-                                <span className="schedule-day-num">
-                                  {meta.day}
-                                </span>
-                              </>
-                            )}
-                          </div>
+                        };
 
-                          <div className="schedule-bar-col" aria-hidden="true">
-                            <span className="schedule-bar" />
-                          </div>
-
-                          <div className="schedule-info-col">
-                            <h3
-                              className={`schedule-title ${
-                                isPast ? 'is-settled' : ''
-                              }`}
-                            >
-                              {Number(mtg.advanceDeposit) > 0 && (
-                                <span
-                                  className="status-pill open"
-                                  style={{
-                                    marginRight: '6px',
-                                    fontSize: '11px',
-                                    padding: '2px 6px',
-                                    fontWeight: 700
-                                  }}
-                                >
-                                  선입금 {Number(mtg.advanceDeposit).toLocaleString()}원
-                                </span>
+                        return (
+                          <article
+                            key={entry.key}
+                            role="button"
+                            tabIndex={0}
+                            className={`schedule-row ${
+                              isSameDateAsNext ? 'same-date-next' : ''
+                            }`}
+                            onClick={openDetail}
+                            onKeyDown={(e) => e.key === 'Enter' && openDetail()}
+                          >
+                            <div className="schedule-date-col">
+                              {!isSameDateAsPrev && (
+                                <>
+                                  <span className="schedule-weekday">
+                                    {meta.weekday}
+                                  </span>
+                                  <span className="schedule-day-num">
+                                    {meta.day}
+                                  </span>
+                                </>
                               )}
-                              {isHealing78SecretMeeting(mtg) ? '🔒 ' : ''}
-                              {mtg.title}
-                            </h3>
-                            <div className="schedule-time">
-                              {meta.timeRangeText}
                             </div>
-                            {meta.locationText && (
-                              <div className="schedule-location">
-                                {meta.locationText}
-                              </div>
-                            )}
-                          </div>
-                        </article>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
 
-          {/* 무한 스크롤 감지 영역 (Sentinel) */}
-          {displayedMeetings.length < sortedMeetings.length && (
-            <div ref={sentinelRef} className="infinite-scroll-sentinel">
-              지나간 일정 더 불러오는 중... ({displayedMeetings.length} / {sortedMeetings.length}개)
-            </div>
-          )}
-        </section>
+                            <div className="schedule-bar-col" aria-hidden="true">
+                              <span className="schedule-bar" />
+                            </div>
+
+                            <div className="schedule-info-col">
+                              <h3
+                                className={`schedule-title ${
+                                  entry.isPast ? 'is-settled' : ''
+                                }`}
+                              >
+                                {Number(mtg.advanceDeposit) > 0 && (
+                                  <span
+                                    className="status-pill open"
+                                    style={{
+                                      marginRight: '6px',
+                                      fontSize: '11px',
+                                      padding: '2px 6px',
+                                      fontWeight: 700
+                                    }}
+                                  >
+                                    선입금 {Number(mtg.advanceDeposit).toLocaleString()}원
+                                  </span>
+                                )}
+                                {isHealing78SecretMeeting(mtg) ? '🔒 ' : ''}
+                                {mtg.title}
+                              </h3>
+                              <div className="schedule-time">
+                                {meta.timeRangeText}
+                                {meta.locationText ? ` · ${meta.locationText}` : ''}
+                              </div>
+                              <div className="schedule-meta-badges">
+                                {(entry.sourceKind !== 'healing78' &&
+                                  effectiveScope === 'ALL') ||
+                                (hasOtherSpaces &&
+                                  effectiveScope === 'ALL' &&
+                                  entry.sourceKind === 'healing78') ? (
+                                  <span className="community-tag">
+                                    {entry.sourceTag}
+                                  </span>
+                                ) : null}
+                                <span className="sub-meta">
+                                  {entry.attendeeCount}명
+                                </span>
+                                {!entry.isPast && entry.isAttendee && (
+                                  <span className="schedule-applied-tag">
+                                    신청됨
+                                  </span>
+                                )}
+                                {!entry.isPast && entry.ddayLabel && (
+                                  <span className="schedule-dday-tag">
+                                    {entry.ddayLabel}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* 무한 스크롤 감지 영역 (Sentinel) */}
+            {displayedEntries.length < sortedEntries.length && (
+              <div ref={sentinelRef} className="infinite-scroll-sentinel">
+                더 불러오는 중... ({displayedEntries.length} / {sortedEntries.length}개)
+              </div>
+            )}
+          </section>
+        </>
       )}
     </div>
   );

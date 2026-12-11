@@ -65,19 +65,23 @@ import {
   validateAndAuditBungScores
 } from './services/communityService';
 import {
+  cancelSpaceJoinRequest,
   checkIsHealing78Member,
   createPrivateMeeting,
   createSpace,
   deletePrivateMeeting,
+  joinPublicSpace,
   joinSpaceByInvite,
   joinStandaloneMeetingByInvite,
   recordPrivateLoungeVisitor,
   regeneratePrivateMeetingInviteToken,
   reopenPrivateMeeting,
+  requestJoinPublicSpace,
   settlePrivateMeeting,
   subscribeGlobalUser,
   subscribeMySpaces,
   subscribeMyStandaloneMeetings,
+  subscribePublicSpaces,
   subscribeSinglePrivateMeeting,
   subscribeSingleSpace,
   subscribeSpaceMeetings,
@@ -218,6 +222,7 @@ export default function App() {
   const [globalUser, setGlobalUser] = useState(null);
   const [globalUserLoaded, setGlobalUserLoaded] = useState(false);
   const [mySpaces, setMySpaces] = useState([]);
+  const [publicSpaces, setPublicSpaces] = useState([]);
   const [myStandaloneMeetings, setMyStandaloneMeetings] = useState([]);
   const [spacesBatchMeetings, setSpacesBatchMeetings] = useState([]);
   const [activeSingleSpace, setActiveSingleSpace] = useState(null);
@@ -441,6 +446,10 @@ export default function App() {
     [mySpaces]
   );
   const mySpaceIdsKey = mySpaceIds.join(',');
+
+  useEffect(() => {
+    return subscribePublicSpaces(setPublicSpaces);
+  }, []);
 
   useEffect(() => {
     if (!canonicalUid || mySpaceIds.length === 0) {
@@ -1778,13 +1787,27 @@ export default function App() {
     };
   };
 
-  const handleCreateSpace = async ({ name, description = '', settings = {} }) => {
+  const handleCreateSpace = async ({
+    name,
+    description = '',
+    settings = {},
+    visibility = 'private',
+    joinPolicy = 'open',
+    category = 'social'
+  }) => {
     if (!actorProfile?.uid) {
       navigateToTab('my');
       return null;
     }
     try {
-      const created = await createSpace(actorProfile, { name, description, settings });
+      const created = await createSpace(actorProfile, {
+        name,
+        description,
+        settings,
+        visibility,
+        joinPolicy,
+        category
+      });
       if (created?.id) {
         const actorName = actorProfile.displayName || actorProfile.realName || '방장';
         void logActivityEvent({
@@ -1794,8 +1817,8 @@ export default function App() {
           category: 'games',
           actorUid: actorProfile.uid,
           actorName,
-          title: created.name || '새 공간',
-          summary: `${created.name || '새 공간'} 공간이 개설되었습니다.`,
+          title: created.name || '새 모임',
+          summary: `${created.name || '새 모임'}이 개설되었습니다.`,
           target: {
             kind: 'space',
             scopeKind: 'space',
@@ -1806,7 +1829,69 @@ export default function App() {
       }
       return created;
     } catch (err) {
-      showSyncError(err, '공간 생성에 실패했습니다.');
+      showSyncError(err, '모임 생성에 실패했습니다.');
+      throw err;
+    }
+  };
+
+  const handleJoinPublicSpace = async (spaceId) => {
+    if (!actorProfile?.uid) {
+      navigateToTab('my');
+      return null;
+    }
+    try {
+      const result = await joinPublicSpace(spaceId, actorProfile);
+      const joinedSpace = result?.space;
+      if (result?.joinedNow && joinedSpace?.id) {
+        const actorName = actorProfile.displayName || actorProfile.realName || '멤버';
+        void logActivityEvent({
+          spaceId: joinedSpace.id,
+          visibility: 'public',
+          eventType: 'space_member_joined',
+          category: 'games',
+          actorUid: actorProfile.uid,
+          actorName,
+          title: joinedSpace.name || '모임',
+          summary: `${actorName}님이 ${joinedSpace.name || '모임'}에 합류했습니다.`,
+          target: {
+            kind: 'space',
+            scopeKind: 'space',
+            spaceId: joinedSpace.id,
+            spaceSubTab: 'friends'
+          }
+        });
+      }
+      navigateToTab('space', { spaceId, spaceSubTab: 'home' });
+      return result;
+    } catch (err) {
+      showSyncError(err, '모임 가입에 실패했습니다.');
+      throw err;
+    }
+  };
+
+  const handleRequestJoinSpace = async (spaceId, message = '') => {
+    if (!actorProfile?.uid) {
+      navigateToTab('my');
+      return null;
+    }
+    try {
+      const res = await requestJoinPublicSpace(spaceId, actorProfile, message);
+      if (res?.status === 'member') {
+        navigateToTab('space', { spaceId, spaceSubTab: 'home' });
+      }
+      return res;
+    } catch (err) {
+      showSyncError(err, '가입 신청에 실패했습니다.');
+      throw err;
+    }
+  };
+
+  const handleCancelJoinRequest = async (spaceId) => {
+    if (!canonicalUid) return null;
+    try {
+      return await cancelSpaceJoinRequest(spaceId, canonicalUid);
+    } catch (err) {
+      showSyncError(err, '가입 신청 취소에 실패했습니다.');
       throw err;
     }
   };
@@ -3097,6 +3182,17 @@ export default function App() {
           globalUser={actorProfile}
           canonicalUid={canonicalUid}
           mySpaces={mySpaces}
+          publicSpaces={publicSpaces}
+          discoverableCommunity={
+            communityConfig?.discoverable
+              ? {
+                  name: 'Healing78',
+                  description: communityConfig.publicDescription || '',
+                  category: communityConfig.category || 'social',
+                  joinPolicy: communityConfig.joinPolicy || 'approval'
+                }
+              : null
+          }
           myPrivateMeetings={allPrivateMeetings}
           posts={posts}
           directAlbums={directAlbums}
@@ -3125,6 +3221,10 @@ export default function App() {
           }}
           onCreateSpace={handleCreateSpace}
           onCreateStandaloneMeeting={handleCreateStandaloneMeeting}
+          onJoinPublicSpace={handleJoinPublicSpace}
+          onRequestJoinSpace={handleRequestJoinSpace}
+          onCancelJoinRequest={handleCancelJoinRequest}
+          onShareUrl={handleShareCustomUrl}
           onCreatePost={handleCreatePost}
           onDeletePost={handleDeletePost}
           onTogglePostLike={handleTogglePostLike}
@@ -3265,6 +3365,24 @@ export default function App() {
           meetingNavIntent={meetingNavIntent}
           onUpdateMemberProfile={handleUpdateProfile}
           onNavigateTab={navigateToTab}
+          mySpaces={mySpaces}
+          myPrivateMeetings={allPrivateMeetings}
+          canonicalUid={canonicalUid}
+          onOpenPrivateMeeting={(mtgId, subView, spaceId) => {
+            if (spaceId) {
+              navigateToTab('space', {
+                spaceId,
+                spaceSubTab: 'meetings',
+                id: mtgId,
+                ...(subView ? { subView } : {})
+              });
+            } else {
+              navigateToTab('private', {
+                id: mtgId,
+                ...(subView ? { subView } : {})
+              });
+            }
+          }}
         />
       );
     }
@@ -3455,6 +3573,8 @@ export default function App() {
         globalUser={actorProfile}
         canonicalUid={canonicalUid}
         mySpaces={mySpaces}
+        publicSpaces={publicSpaces}
+        discoverableCommunity={null}
         myPrivateMeetings={allPrivateMeetings}
         posts={posts}
         directAlbums={directAlbums}
@@ -3483,6 +3603,10 @@ export default function App() {
         }}
         onCreateSpace={handleCreateSpace}
         onCreateStandaloneMeeting={handleCreateStandaloneMeeting}
+        onJoinPublicSpace={handleJoinPublicSpace}
+        onRequestJoinSpace={handleRequestJoinSpace}
+        onCancelJoinRequest={handleCancelJoinRequest}
+        onShareUrl={handleShareCustomUrl}
         onCreatePost={handleCreatePost}
         onDeletePost={handleDeletePost}
         onTogglePostLike={handleTogglePostLike}

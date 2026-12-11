@@ -1030,3 +1030,80 @@ export async function shareRouteInfo({
 
   return { shared: false, copied, shareText, fullUrl };
 }
+
+const SHORT_WEEKDAYS_KO = ['일', '월', '화', '수', '목', '금', '토'];
+
+export function computeDdayLabel(dateStr, todayStr = '') {
+  const targetClean = String(dateStr || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(targetClean)) return '';
+  let refClean = String(todayStr || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(refClean)) {
+    const now = new Date();
+    refClean = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  }
+  const [ty, tm, td] = targetClean.split('-').map(Number);
+  const [ry, rm, rd] = refClean.split('-').map(Number);
+  const diffDays = Math.round(
+    (Date.UTC(ty, tm - 1, td) - Date.UTC(ry, rm - 1, rd)) / 86400000
+  );
+  if (diffDays === 0) return 'D-Day';
+  if (diffDays > 0 && diffDays <= 30) return `D-${diffDays}`;
+  return '';
+}
+
+export function formatConciseScheduleDate(mtg) {
+  if (!mtg) return '';
+  const rawDate = mtg.dateOnly || String(mtg.date || '').slice(0, 10) || '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) return rawDate;
+  const [y, m, d] = rawDate.split('-').map(Number);
+  const weekday = SHORT_WEEKDAYS_KO[new Date(y, m - 1, d).getDay()] || '';
+  const base = `${m}.${d}(${weekday})`;
+  if (mtg.allDay) return `${base} 종일`;
+  const timeStr = mtg.startTime || String(mtg.date || '').slice(11, 16) || '';
+  return timeStr ? `${base} ${timeStr}` : base;
+}
+
+export function buildScheduleRowStats(mtg, uidInput = '', todayStr = '') {
+  if (!mtg) {
+    return {
+      attendeeCount: 0,
+      chatCount: 0,
+      photoCount: 0,
+      isAttendee: false,
+      ddayLabel: '',
+      conciseDate: ''
+    };
+  }
+  const uidSet = new Set(
+    uidInput instanceof Set
+      ? Array.from(uidInput).map(String)
+      : Array.isArray(uidInput)
+        ? uidInput.filter(Boolean).map(String)
+        : uidInput
+          ? [String(uidInput)]
+          : []
+  );
+  const applicants = Array.isArray(mtg.applicants) ? mtg.applicants : [];
+  const confirmed = Array.isArray(mtg.confirmedParticipants)
+    ? mtg.confirmedParticipants
+    : [];
+  const attendeeCount = new Set([...applicants, ...confirmed].map(String)).size;
+  const isAttendee =
+    uidSet.size > 0 &&
+    (Boolean(mtg.hostUid && uidSet.has(String(mtg.hostUid))) ||
+      Boolean(mtg.treasurerUid && uidSet.has(String(mtg.treasurerUid))) ||
+      applicants.some((u) => uidSet.has(String(u))) ||
+      confirmed.some((u) => uidSet.has(String(u))));
+
+  return {
+    attendeeCount,
+    chatCount: Array.isArray(mtg.chatMessages) ? mtg.chatMessages.length : 0,
+    photoCount: Array.isArray(mtg.album) ? mtg.album.length : 0,
+    isAttendee,
+    ddayLabel:
+      mtg.status === 'settled'
+        ? ''
+        : computeDdayLabel(mtg.dateOnly || mtg.date, todayStr),
+    conciseDate: formatConciseScheduleDate(mtg)
+  };
+}

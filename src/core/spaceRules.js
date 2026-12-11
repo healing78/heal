@@ -7,6 +7,56 @@ import { formatMemberNickname, isAdminUser, isSuperAdmin } from './communityRule
 
 export const HEALING78_SPACE_ID = 'healing78';
 
+export const SPACE_CATEGORIES = [
+  { key: 'social', label: '친목·번개' },
+  { key: 'game', label: '보드·게임' },
+  { key: 'sports', label: '운동' },
+  { key: 'food', label: '맛집·카페' },
+  { key: 'hobby', label: '취미·스터디' },
+  { key: 'etc', label: '기타' }
+];
+
+export function getSpaceCategoryLabel(categoryKey) {
+  if (!categoryKey) return '';
+  const found = SPACE_CATEGORIES.find((c) => c.key === String(categoryKey));
+  return found ? found.label : '';
+}
+
+export function normalizeSpaceVisibility(val) {
+  return val === 'public' ? 'public' : 'private';
+}
+
+export function normalizeSpaceJoinPolicy(val) {
+  return val === 'approval' ? 'approval' : 'open';
+}
+
+export function isPublicSpace(space) {
+  return Boolean(space && space.visibility === 'public');
+}
+
+export function getSpaceJoinRequestsList(space) {
+  const raw =
+    space?.joinRequests && typeof space.joinRequests === 'object'
+      ? space.joinRequests
+      : {};
+  return Object.entries(raw)
+    .filter(([, val]) => val && typeof val === 'object')
+    .map(([uid, val]) => ({
+      uid: String(val.uid || uid),
+      displayName: String(val.displayName || '회원').trim() || '회원',
+      message: String(val.message || '').trim(),
+      requestedAt: String(val.requestedAt || '')
+    }))
+    .sort((a, b) => String(b.requestedAt).localeCompare(String(a.requestedAt)));
+}
+
+export function hasPendingSpaceJoinRequest(uid, space) {
+  if (!uid || !space?.joinRequests || typeof space.joinRequests !== 'object') {
+    return false;
+  }
+  return Boolean(space.joinRequests[String(uid)]);
+}
+
 const BASE36_CHARS = '0123456789abcdefghijklmnopqrstuvwxyz';
 const HASHTAG_REGEX = /#([\uAC00-\uD7A3\u3131-\u318E\u1100-\u11FFa-zA-Z0-9_]+)/g;
 const MAX_HASHTAGS = 10;

@@ -5,7 +5,10 @@ import {
   ROLE_META
 } from '../core/communityRules';
 import { formatScheduleDetailText } from '../core/routeMeta';
-import { canViewHealing78Meeting } from '../core/spaceRules';
+import {
+  canViewHealing78Meeting,
+  SPACE_CATEGORIES
+} from '../core/spaceRules';
 
 const AVATAR_BG_PALETTE = [
   '#f59e0b',
@@ -288,9 +291,35 @@ export default function AdminPage({
     noticeBody: communityConfig.noticeBody || '',
     newcomerNoticeBody:
       communityConfig.newcomerNoticeBody ||
-      'Healing78 오픈채팅방 입장 후 24시간 이내에 아래 자동 생성기로 규격 닉네임을 만들어 카톡방 프로필을 변경해 주세요.'
+      'Healing78 오픈채팅방 입장 후 24시간 이내에 아래 자동 생성기로 규격 닉네임을 만들어 카톡방 프로필을 변경해 주세요.',
+    discoverable: Boolean(communityConfig.discoverable),
+    joinPolicy: communityConfig.joinPolicy === 'open' ? 'open' : 'approval',
+    category: communityConfig.category || 'social',
+    publicDescription: communityConfig.publicDescription || ''
   });
   const [configNotice, setConfigNotice] = useState('');
+
+  useEffect(() => {
+    setConfigForm({
+      noticeTitle: communityConfig.noticeTitle || '',
+      noticeBody: communityConfig.noticeBody || '',
+      newcomerNoticeBody:
+        communityConfig.newcomerNoticeBody ||
+        'Healing78 오픈채팅방 입장 후 24시간 이내에 아래 자동 생성기로 규격 닉네임을 만들어 카톡방 프로필을 변경해 주세요.',
+      discoverable: Boolean(communityConfig.discoverable),
+      joinPolicy: communityConfig.joinPolicy === 'open' ? 'open' : 'approval',
+      category: communityConfig.category || 'social',
+      publicDescription: communityConfig.publicDescription || ''
+    });
+  }, [
+    communityConfig.noticeTitle,
+    communityConfig.noticeBody,
+    communityConfig.newcomerNoticeBody,
+    communityConfig.discoverable,
+    communityConfig.joinPolicy,
+    communityConfig.category,
+    communityConfig.publicDescription
+  ]);
 
   const handleAdjustScoreSubmit = (e) => {
     e.preventDefault();
@@ -1569,6 +1598,114 @@ export default function AdminPage({
                   })
                 }
               />
+            </div>
+
+            <div
+              className="stack-gap"
+              style={{
+                paddingTop: '12px',
+                borderTop: '1px solid var(--color-divider, #e2e8f0)'
+              }}
+            >
+              <h4 style={{ margin: 0, fontSize: '0.95rem' }}>
+                모임 발견 및 가입 설정
+              </h4>
+
+              <div className="divider-list">
+                <div
+                  className="list-item-row"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between'
+                  }}
+                >
+                  <span>홈 모임 발견에 공개</span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={configForm.discoverable}
+                    aria-label="홈 모임 발견에 공개"
+                    className={`calendar-switch ${
+                      configForm.discoverable ? 'is-on' : ''
+                    }`}
+                    onClick={() =>
+                      setConfigForm((prev) => ({
+                        ...prev,
+                        discoverable: !prev.discoverable
+                      }))
+                    }
+                  >
+                    <span className="calendar-switch-thumb">
+                      <span className="calendar-switch-dash" />
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="form-grid">
+                <div className="form-field">
+                  <label htmlFor="cfg-category">카테고리</label>
+                  <select
+                    id="cfg-category"
+                    value={configForm.category}
+                    onChange={(e) =>
+                      setConfigForm({ ...configForm, category: e.target.value })
+                    }
+                  >
+                    {SPACE_CATEGORIES.map((cat) => (
+                      <option key={cat.key} value={cat.key}>
+                        {cat.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="form-field">
+                  <label>가입 방식</label>
+                  <div className="ranking-segmented-bar" role="group" aria-label="가입 방식">
+                    <button
+                      type="button"
+                      className={`ranking-seg-btn ${
+                        configForm.joinPolicy === 'approval' ? 'active' : ''
+                      }`}
+                      onClick={() =>
+                        setConfigForm({ ...configForm, joinPolicy: 'approval' })
+                      }
+                    >
+                      운영진 승인 후 가입
+                    </button>
+                    <button
+                      type="button"
+                      className={`ranking-seg-btn ${
+                        configForm.joinPolicy === 'open' ? 'active' : ''
+                      }`}
+                      onClick={() =>
+                        setConfigForm({ ...configForm, joinPolicy: 'open' })
+                      }
+                    >
+                      바로 가입
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="form-field">
+                <label htmlFor="cfg-public-desc">공개 소개 문구</label>
+                <input
+                  id="cfg-public-desc"
+                  type="text"
+                  maxLength={200}
+                  placeholder="모임 발견 목록에 표시될 한 줄 소개"
+                  value={configForm.publicDescription}
+                  onChange={(e) =>
+                    setConfigForm({
+                      ...configForm,
+                      publicDescription: e.target.value
+                    })
+                  }
+                />
+              </div>
             </div>
 
             {configNotice && <div className="success-banner">✅ {configNotice}</div>}

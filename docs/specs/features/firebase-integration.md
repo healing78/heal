@@ -112,6 +112,10 @@ Firestore 콘솔에서 수동으로 복합 색인(Composite Index)을 생성·�
   id: "spc_ab12cd34",          // string (문서 ID와 동일)
   name: "판교 러닝 크루",        // string (1~40자)
   description: "주 2회 탄천 러닝", // string (최대 200자)
+  category: "sports",          // string ('social' | 'game' | 'sports' | 'food' | 'hobby' | 'etc')
+  visibility: "public",        // 'private' (기본값) | 'public' (단일 필드 where 공개 조회 대상)
+  joinPolicy: "approval",      // 'open' (바로 가입) | 'approval' (방장 승인제)
+  joinRequests: {},            // { [uid]: { uid, displayName, message, requestedAt } }
   inviteToken: "inv_9f8e7d6c", // string (재발급 가능)
   ownerUid: "kakao:1001",      // string (최초 개설자)
   adminUids: ["kakao:1001"],   // string[]
@@ -321,7 +325,7 @@ Firestore 콘솔에서 수동으로 복합 색인(Composite Index)을 생성·�
 
 ### Key Service Modules
 - `src/services/communityService.js`: Healing78 핵심 서비스(`checkIsHealing78Member` 단건 `getDoc`, `subscribeCommunityData` 지연 구독, 정산·회원 관리).
-- `src/services/spaceService.js`: `users`, `spaces`, `privateMeetings` CRUD, 10개 단위 `in` 청크 쿼리 및 LocalStorage 폴백.
+- `src/services/spaceService.js`: `users`, `spaces`, `privateMeetings` CRUD, 10개 단위 `in` 청크 쿼리, 단일 필드 `visibility === 'public'` 공개 모임 구독·승인제 가입 및 LocalStorage 폴백.
 - `src/services/feedAlbumService.js`: `posts`, `communityAlbums` CRUD, 850KB 페이로드 가드, 3대 원천 통합 앨범 집계.
 - `src/services/gameService.js`: `gameRooms` 점 표기법 동시성 업데이트, `gameMatches` 불변 기록 생성 및 랭킹 집계.
 - `src/services/activityService.js`: `activityEvents` 병합 실시간 구독(`subscribeActivityEventsForSpaces`) 및 실패 비차단 경량 이벤트 기록(`logActivityEvent`).

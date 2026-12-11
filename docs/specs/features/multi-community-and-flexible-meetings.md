@@ -40,9 +40,9 @@
 
 ### 4. Private Spaces (`/s/:spaceId`) & Standalone Meetings (`/p/:id`)
 * **사적 공간 (`spaces/{spaceId}`):**
-  - 누구든지 `[+ 새 공간]`으로 동창회·회사팀·러닝크루·취미모임 등의 독립 공간을 생성할 수 있으며, 생성자가 자동으로 `ownerUid` 및 `adminUids`가 됩니다.
-  - 각 공간은 **독립된 공간 전용 홈(`/s/:spaceId`)**을 가지며, 자체 탭(`[홈 | 일정 | 앨범 | 게임 | 친구 | 설정]`)과 공간명 브랜딩으로 동작합니다(Healing78 로고 및 `.rose-only` 장식 완전 비표시).
-  - 공간 초대 링크(`/s/:spaceId/join?invite=<inviteToken>`)를 통해 가입을 수락하면 `memberUids`에 추가되며, 공간 관리자(`ownerUid`, `adminUids`)는 `/s/:spaceId/settings`에서 초대 토큰 재발급, 멤버 내보내기, 관리자 임명, 공간명/설명 수정을 관리합니다.
+  - 누구든지 `[+ 새 모임]`으로 동창회·회사팀·러닝크루·취미모임 등의 독립 공간을 생성할 수 있으며, 생성자가 자동으로 `ownerUid` 및 `adminUids`가 됩니다. 개설 시 및 공간 설정(`/s/:spaceId/settings`)에서 **카테고리(`category`)**, **공개 범위(`visibility`: `'private'` 초대 전용 vs `'public'` 모임 발견 노출)**, **가입 방식(`joinPolicy`: `'open'` 바로 가입 vs `'approval'` 방장 승인제)**을 설정할 수 있습니다.
+  - 각 공간은 **독립된 공간 전용 홈(`/s/:spaceId`)**을 가지며, 자체 탭(`[홈 | 일정 | 앨범 | 게임 | 친구 | 운영/설정]`)과 공간명 브랜딩으로 동작합니다(Healing78 로고 및 `.rose-only` 장식 완전 비표시).
+  - 공개 모임(`visibility === 'public'`)은 홈 `모임` 탭의 `모임 발견` 목록에 노출되어 `바로 가입`(`joinPublicSpace`) 또는 `가입 신청`(`requestJoinPublicSpace` → 방장·운영진 승인 `approveSpaceJoinRequest`/반려 `rejectSpaceJoinRequest`)이 가능하며, 비공개 모임은 초대 링크(`/s/:spaceId/join?invite=<inviteToken>`)를 통해서만 가입합니다. 공간 관리자(`ownerUid`, `adminUids`)는 `/s/:spaceId/settings`에서 가입 요청 승인·반려, 공개·가입 방식 변경, 초대 토큰 재발급, 멤버 내보내기, 관리자 임명, 모임명/소개 수정을 관리합니다.
   - 공간 내 모임은 `privateMeetings` 컬렉션(`scope: 'space'`, `spaceId`)에 저장되며, 기존 벙대기실 5탭(대화·장소·정산·귀가·앨범)과 동일한 기능을 공간 멤버 대상으로 제공합니다.
 * **일회성 독립 번개 (`privateMeetings/{meetingId}`, `scope: 'standalone'`):**
   - 별도 공간 생성이나 커뮤니티 가입 없이 `[+ 일회성 모임]`으로 즉시 생성할 수 있습니다 (`spaceId: null`, `scope: 'standalone'`).
@@ -91,6 +91,10 @@
   id: "spc_golf01",
   name: "주말 라운딩 크루",
   description: "월 1회 정기 라운딩 및 친목 모임",
+  category: "sports",
+  visibility: "public",        // 'private' | 'public'
+  joinPolicy: "approval",      // 'open' | 'approval'
+  joinRequests: {},
   inviteToken: "inv_9a8b7c6d",
   ownerUid: "kakao:5166442426",
   adminUids: ["kakao:5166442426"],

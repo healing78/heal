@@ -5,6 +5,7 @@ import {
   detectRegionFromText
 } from '../core/communityRules';
 import {
+  buildScheduleRowStats,
   formatScheduleDetailText,
   getTodayDateString,
   isPastMeeting
@@ -13,14 +14,20 @@ import {
   buildMeetingScope,
   buildScopedMembersList,
   canManageSpace,
-  isSpaceOwner
+  getSpaceJoinRequestsList,
+  isSpaceOwner,
+  normalizeSpaceJoinPolicy,
+  normalizeSpaceVisibility,
+  SPACE_CATEGORIES
 } from '../core/spaceRules';
 import { buildUnifiedMessageStream } from '../core/messageStreamAggregator';
 import { logActivityEvent } from '../services/activityService';
 import {
+  approveSpaceJoinRequest,
   deleteSpace,
   leaveSpace,
   regenerateSpaceInviteToken,
+  rejectSpaceJoinRequest,
   removeSpaceMember,
   transferSpaceOwnership,
   updateSpace,
@@ -194,6 +201,7 @@ export default function PrivateSpacePage({
 
   // Meetings tab & schedule creation form state
   const [meetingSubTab, setMeetingSubTab] = useState('open'); // 'open' | 'past' | 'mine'
+  const [showAllSpaceLounges, setShowAllSpaceLounges] = useState(false);
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [newSchedule, setNewSchedule] = useState(() => {
     const today = getTodayDateString();
@@ -225,6 +233,9 @@ export default function PrivateSpacePage({
   const [spaceEditForm, setSpaceEditForm] = useState({
     name: '',
     description: '',
+    category: 'social',
+    visibility: 'private',
+    joinPolicy: 'open',
     allowMemberPost: true,
     allowMemberMeeting: true
   });
@@ -285,6 +296,9 @@ export default function PrivateSpacePage({
     setSpaceEditForm({
       name: space?.name || '',
       description: space?.description || '',
+      category: space?.category || 'social',
+      visibility: normalizeSpaceVisibility(space?.visibility),
+      joinPolicy: normalizeSpaceJoinPolicy(space?.joinPolicy),
       allowMemberPost: space?.settings?.allowMemberPost !== false,
       allowMemberMeeting: space?.settings?.allowMemberMeeting !== false
     });
@@ -292,6 +306,9 @@ export default function PrivateSpacePage({
     space?.id,
     space?.name,
     space?.description,
+    space?.category,
+    space?.visibility,
+    space?.joinPolicy,
     space?.settings?.allowMemberPost,
     space?.settings?.allowMemberMeeting
   ]);
@@ -386,6 +403,27 @@ export default function PrivateSpacePage({
         return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
       });
   }, [spaceMeetings]);
+
+  const activeSpaceOpenLounges = useMemo(() => {
+    return (spaceMeetings || [])
+      .filter((m) => {
+        if (!m || m.requestAttendance === false || m.status === 'settled') {
+          return false;
+        }
+        const stats = buildScheduleRowStats(m, actorUid, todayStr);
+        return stats.isAttendee || isSpaceAdmin;
+      })
+      .map((m) => ({
+        meeting: m,
+        ...buildScheduleRowStats(m, actorUid, todayStr)
+      }))
+      .sort((a, b) => {
+        if (a.isAttendee !== b.isAttendee) return a.isAttendee ? -1 : 1;
+        return String(a.meeting.dateOnly || a.meeting.date || '').localeCompare(
+          String(b.meeting.dateOnly || b.meeting.date || '')
+        );
+      });
+  }, [spaceMeetings, actorUid, todayStr, isSpaceAdmin]);
 
   const upcomingMeetings = useMemo(() => {
     return (spaceMeetings || [])
@@ -1081,7 +1119,7 @@ export default function PrivateSpacePage({
               }`}
               onClick={() => setMeetingSubTab('open')}
             >
-              진행 예정 ({openCount})
+              지금·예정 ({openCount})
             </button>
             <button
               type="button"
@@ -1119,7 +1157,72 @@ export default function PrivateSpacePage({
 
         {showCreateForm && canCreateSpaceMeeting && renderCalendarCreateForm()}
 
+        {meetingSubTab === 'open' && activeSpaceOpenLounges.length > 0 && (
+          <section className="list-section stack-gap">
+            <div className="section-title-row">
+              <h2>열린 대기실 ({activeSpaceOpenLounges.length})</h2>
+              {activeSpaceOpenLounges.length > 5 && (
+                <button
+                  type="button"
+                  className="btn-link"
+                  onClick={() => setShowAllSpaceLounges((prev) => !prev)}
+                >
+                  {showAllSpaceLounges ? '접기' : '더 보기'}
+                </button>
+              )}
+            </div>
+            <div className="live-lounge-list">
+              {(showAllSpaceLounges
+                ? activeSpaceOpenLounges
+                : activeSpaceOpenLounges.slice(0, 5)
+              ).map((entry) => {
+                const mtg = entry.meeting;
+                const placeText =
+                  cleanScheduleLocation(mtg.location) ||
+                  cleanScheduleLocation(mtg.placeDetail) ||
+                  (mtg.placeDetail || mtg.location || '').trim();
+                const infoParts = [
+                  entry.conciseDate,
+                  placeText,
+                  entry.chatCount > 0 ? `대화 ${entry.chatCount}` : '',
+                  entry.photoCount > 0 ? `사진 ${entry.photoCount}` : ''
+                ].filter(Boolean);
+
+                return (
+                  <div
+                    key={`space-lounge:${mtg.id}`}
+                    role="button"
+                    tabIndex={0}
+                    className="live-lounge-row"
+                    onClick={() => onSelectMeetingId?.(mtg.id, 'lounge')}
+                    onKeyDown={(e) =>
+                      e.key === 'Enter' && onSelectMeetingId?.(mtg.id, 'lounge')
+                    }
+                  >
+                    <div className="live-lounge-top">
+                      <strong className="live-lounge-title">{mtg.title}</strong>
+                      <span className="lounge-attend-badge">
+                        {entry.isAttendee
+                          ? `참석 중 · ${entry.attendeeCount}명`
+                          : `대기실 · ${entry.attendeeCount}명`}
+                      </span>
+                    </div>
+                    {infoParts.length > 0 && (
+                      <div className="live-lounge-meta">{infoParts.join(' · ')}</div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
         <section className="list-section schedule-list-section">
+          {meetingSubTab === 'open' && (
+            <div className="section-title-row" style={{ marginBottom: '8px' }}>
+              <h2>진행 예정 벙 ({openCount})</h2>
+            </div>
+          )}
           {monthGroups.length === 0 ? (
             <p className="muted-text">해당 탭에 표시할 일정이 없습니다.</p>
           ) : (
@@ -1136,6 +1239,7 @@ export default function PrivateSpacePage({
                       const isSameDateAsNext =
                         nextMeta && nextMeta.dateKey === meta.dateKey;
                       const isPast = isPastMeeting(mtg, todayStr);
+                      const stats = buildScheduleRowStats(mtg, actorUid, todayStr);
 
                       return (
                         <article
@@ -1190,12 +1294,19 @@ export default function PrivateSpacePage({
                             </h3>
                             <div className="schedule-time">
                               {meta.timeRangeText}
+                              {meta.locationText ? ` · ${meta.locationText}` : ''}
                             </div>
-                            {meta.locationText && (
-                              <div className="schedule-location">
-                                {meta.locationText}
-                              </div>
-                            )}
+                            <div className="schedule-meta-badges">
+                              <span className="sub-meta">{stats.attendeeCount}명</span>
+                              {!isPast && stats.isAttendee && (
+                                <span className="schedule-applied-tag">신청됨</span>
+                              )}
+                              {!isPast && stats.ddayLabel && (
+                                <span className="schedule-dday-tag">
+                                  {stats.ddayLabel}
+                                </span>
+                              )}
+                            </div>
                           </div>
                         </article>
                       );
@@ -1543,6 +1654,52 @@ export default function PrivateSpacePage({
       }
     };
 
+    const joinRequests = isSpaceAdmin ? getSpaceJoinRequestsList(space) : [];
+
+    const handleApproveJoinReq = async (req) => {
+      if (!isSpaceAdmin || !req?.uid || busyAction) return;
+      setBusyAction(`approve-join:${req.uid}`);
+      setActionError('');
+      try {
+        await approveSpaceJoinRequest(space.id, req.uid);
+        logActivityEvent({
+          spaceId: space.id,
+          visibility: 'public',
+          eventType: 'space_member_joined',
+          category: 'games',
+          actorUid: req.uid,
+          actorName: req.displayName || '멤버',
+          title: space.name || '모임',
+          summary: `${req.displayName || '멤버'}님이 ${space.name || '모임'}에 합류했습니다.`,
+          target: {
+            kind: 'space',
+            scopeKind: 'space',
+            spaceId: space.id,
+            spaceSubTab: 'friends'
+          }
+        });
+        showToast(`${req.displayName || '회원'}님의 가입을 승인했습니다.`);
+      } catch (err) {
+        setActionError(err?.message || '가입 승인에 실패했습니다.');
+      } finally {
+        setBusyAction('');
+      }
+    };
+
+    const handleRejectJoinReq = async (req) => {
+      if (!isSpaceAdmin || !req?.uid || busyAction) return;
+      setBusyAction(`reject-join:${req.uid}`);
+      setActionError('');
+      try {
+        await rejectSpaceJoinRequest(space.id, req.uid);
+        showToast('가입 신청을 반려했습니다.');
+      } catch (err) {
+        setActionError(err?.message || '가입 반려에 실패했습니다.');
+      } finally {
+        setBusyAction('');
+      }
+    };
+
     const handleSaveSpaceInfo = async (e) => {
       e.preventDefault();
       if (!isSpaceAdmin || !isSpaceNameValid) return;
@@ -1552,15 +1709,18 @@ export default function PrivateSpacePage({
         await updateSpace(space.id, {
           name: cleanSpaceName,
           description: spaceEditForm.description.trim(),
+          category: spaceEditForm.category || 'social',
+          visibility: normalizeSpaceVisibility(spaceEditForm.visibility),
+          joinPolicy: normalizeSpaceJoinPolicy(spaceEditForm.joinPolicy),
           settings: {
             ...(space.settings || {}),
             allowMemberPost: spaceEditForm.allowMemberPost,
             allowMemberMeeting: spaceEditForm.allowMemberMeeting
           }
         });
-        showToast('공간 정보가 저장되었습니다.');
+        showToast('모임 운영 설정이 저장되었습니다.');
       } catch (err) {
-        setActionError(err?.message || '공간 정보 저장에 실패했습니다.');
+        setActionError(err?.message || '모임 설정 저장에 실패했습니다.');
       } finally {
         setBusyAction('');
       }
@@ -1696,33 +1856,107 @@ export default function PrivateSpacePage({
 
         {/* Owner / Admin Space Management Section */}
         {isSpaceAdmin && (
-          <section className="list-section stack-gap">
-            <h2>공간 설정</h2>
-            <form onSubmit={handleSaveSpaceInfo} className="stack-gap">
-              <div className="form-grid">
-                <div className="form-field">
-                  <label htmlFor="space-edit-name">공간명 *</label>
-                  <input
-                    id="space-edit-name"
-                    type="text"
-                    required
-                    maxLength={40}
-                    value={spaceEditForm.name}
-                    onChange={(e) =>
-                      setSpaceEditForm({
-                        ...spaceEditForm,
-                        name: e.target.value
-                      })
-                    }
-                  />
+          <>
+            {joinRequests.length > 0 && (
+              <section className="list-section stack-gap">
+                <div className="section-title-row">
+                  <h2>가입 요청 ({joinRequests.length})</h2>
                 </div>
+                <div className="divider-list">
+                  {joinRequests.map((req) => {
+                    const rejectKey = `reject-join:${req.uid}`;
+                    return (
+                      <div key={req.uid} className="list-item-row space-join-request-row">
+                        <div className="community-row-main">
+                          <div className="community-row-top">
+                            <strong className="community-row-title">
+                              {req.displayName}
+                            </strong>
+                            {req.requestedAt && (
+                              <span className="sub-meta">
+                                {String(req.requestedAt).slice(0, 10)}
+                              </span>
+                            )}
+                          </div>
+                          {req.message && (
+                            <div className="community-row-desc">{req.message}</div>
+                          )}
+                        </div>
+                        <div className="btn-row" style={{ flexShrink: 0 }}>
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm"
+                            disabled={Boolean(busyAction)}
+                            onClick={() => handleApproveJoinReq(req)}
+                          >
+                            승인
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-outline btn-sm"
+                            disabled={Boolean(busyAction)}
+                            onClick={() =>
+                              runArmed(rejectKey, () => handleRejectJoinReq(req))
+                            }
+                          >
+                            {isArmed(rejectKey) ? '반려 확인' : '반려'}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            <section className="list-section stack-gap">
+              <h2>모임 운영 설정</h2>
+              <form onSubmit={handleSaveSpaceInfo} className="stack-gap">
+                <div className="form-grid">
+                  <div className="form-field">
+                    <label htmlFor="space-edit-name">모임명 *</label>
+                    <input
+                      id="space-edit-name"
+                      type="text"
+                      required
+                      maxLength={40}
+                      value={spaceEditForm.name}
+                      onChange={(e) =>
+                        setSpaceEditForm({
+                          ...spaceEditForm,
+                          name: e.target.value
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="form-field">
+                    <label htmlFor="space-edit-category">카테고리</label>
+                    <select
+                      id="space-edit-category"
+                      value={spaceEditForm.category}
+                      onChange={(e) =>
+                        setSpaceEditForm({
+                          ...spaceEditForm,
+                          category: e.target.value
+                        })
+                      }
+                    >
+                      {SPACE_CATEGORIES.map((cat) => (
+                        <option key={cat.key} value={cat.key}>
+                          {cat.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
                 <div className="form-field">
-                  <label htmlFor="space-edit-desc">설명</label>
+                  <label htmlFor="space-edit-desc">한 줄 소개</label>
                   <input
                     id="space-edit-desc"
                     type="text"
                     maxLength={200}
-                    placeholder="공간 설명"
+                    placeholder="모임 소개"
                     value={spaceEditForm.description}
                     onChange={(e) =>
                       setSpaceEditForm({
@@ -1732,81 +1966,158 @@ export default function PrivateSpacePage({
                     }
                   />
                 </div>
-              </div>
 
-              <div className="divider-list">
-                <div
-                  className="list-item-row"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between'
-                  }}
-                >
-                  <span>멤버 글 작성</span>
+                <div className="form-grid">
+                  <div className="form-field">
+                    <label>공개 범위</label>
+                    <div
+                      className="ranking-segmented-bar"
+                      role="group"
+                      aria-label="공개 범위"
+                    >
+                      <button
+                        type="button"
+                        className={`ranking-seg-btn ${
+                          spaceEditForm.visibility === 'private' ? 'active' : ''
+                        }`}
+                        onClick={() =>
+                          setSpaceEditForm({
+                            ...spaceEditForm,
+                            visibility: 'private'
+                          })
+                        }
+                      >
+                        비공개
+                      </button>
+                      <button
+                        type="button"
+                        className={`ranking-seg-btn ${
+                          spaceEditForm.visibility === 'public' ? 'active' : ''
+                        }`}
+                        onClick={() =>
+                          setSpaceEditForm({
+                            ...spaceEditForm,
+                            visibility: 'public'
+                          })
+                        }
+                      >
+                        공개
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="form-field">
+                    <label>가입 방식</label>
+                    <div
+                      className="ranking-segmented-bar"
+                      role="group"
+                      aria-label="가입 방식"
+                    >
+                      <button
+                        type="button"
+                        className={`ranking-seg-btn ${
+                          spaceEditForm.joinPolicy === 'open' ? 'active' : ''
+                        }`}
+                        onClick={() =>
+                          setSpaceEditForm({
+                            ...spaceEditForm,
+                            joinPolicy: 'open'
+                          })
+                        }
+                      >
+                        바로 가입
+                      </button>
+                      <button
+                        type="button"
+                        className={`ranking-seg-btn ${
+                          spaceEditForm.joinPolicy === 'approval' ? 'active' : ''
+                        }`}
+                        onClick={() =>
+                          setSpaceEditForm({
+                            ...spaceEditForm,
+                            joinPolicy: 'approval'
+                          })
+                        }
+                      >
+                        방장 승인
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="divider-list">
+                  <div
+                    className="list-item-row"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between'
+                    }}
+                  >
+                    <span>멤버 글 작성</span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={spaceEditForm.allowMemberPost}
+                      aria-label="멤버 글 작성"
+                      className={`calendar-switch ${
+                        spaceEditForm.allowMemberPost ? 'is-on' : ''
+                      }`}
+                      onClick={() =>
+                        setSpaceEditForm((prev) => ({
+                          ...prev,
+                          allowMemberPost: !prev.allowMemberPost
+                        }))
+                      }
+                    >
+                      <span className="calendar-switch-thumb">
+                        <span className="calendar-switch-dash" />
+                      </span>
+                    </button>
+                  </div>
+                  <div
+                    className="list-item-row"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between'
+                    }}
+                  >
+                    <span>멤버 일정 등록</span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={spaceEditForm.allowMemberMeeting}
+                      aria-label="멤버 일정 등록"
+                      className={`calendar-switch ${
+                        spaceEditForm.allowMemberMeeting ? 'is-on' : ''
+                      }`}
+                      onClick={() =>
+                        setSpaceEditForm((prev) => ({
+                          ...prev,
+                          allowMemberMeeting: !prev.allowMemberMeeting
+                        }))
+                      }
+                    >
+                      <span className="calendar-switch-thumb">
+                        <span className="calendar-switch-dash" />
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="btn-row">
                   <button
-                    type="button"
-                    role="switch"
-                    aria-checked={spaceEditForm.allowMemberPost}
-                    aria-label="멤버 글 작성"
-                    className={`calendar-switch ${
-                      spaceEditForm.allowMemberPost ? 'is-on' : ''
-                    }`}
-                    onClick={() =>
-                      setSpaceEditForm((prev) => ({
-                        ...prev,
-                        allowMemberPost: !prev.allowMemberPost
-                      }))
+                    type="submit"
+                    className="btn btn-primary btn-sm"
+                    disabled={
+                      busyAction === 'save-space' || !isSpaceNameValid
                     }
                   >
-                    <span className="calendar-switch-thumb">
-                      <span className="calendar-switch-dash" />
-                    </span>
+                    {busyAction === 'save-space' ? '저장 중...' : '설정 저장'}
                   </button>
                 </div>
-                <div
-                  className="list-item-row"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between'
-                  }}
-                >
-                  <span>멤버 일정 등록</span>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={spaceEditForm.allowMemberMeeting}
-                    aria-label="멤버 일정 등록"
-                    className={`calendar-switch ${
-                      spaceEditForm.allowMemberMeeting ? 'is-on' : ''
-                    }`}
-                    onClick={() =>
-                      setSpaceEditForm((prev) => ({
-                        ...prev,
-                        allowMemberMeeting: !prev.allowMemberMeeting
-                      }))
-                    }
-                  >
-                    <span className="calendar-switch-thumb">
-                      <span className="calendar-switch-dash" />
-                    </span>
-                  </button>
-                </div>
-              </div>
-
-              <div className="btn-row">
-                <button
-                  type="submit"
-                  className="btn btn-primary btn-sm"
-                  disabled={
-                    busyAction === 'save-space' || !isSpaceNameValid
-                  }
-                >
-                  {busyAction === 'save-space' ? '저장 중...' : '설정 저장'}
-                </button>
-              </div>
-            </form>
+              </form>
 
             {isOwner && (
               <div
@@ -1883,6 +2194,7 @@ export default function PrivateSpacePage({
               </div>
             )}
           </section>
+          </>
         )}
       </div>
     );

@@ -19,13 +19,16 @@ import { INITIAL_MEMBERS } from '../core/initialData';
 import {
   generateInviteToken,
   generatePrivateMeetingId,
-  generateSpaceId
+  generateSpaceId,
+  normalizeSpaceJoinPolicy,
+  normalizeSpaceVisibility
 } from '../core/spaceRules';
 import { db, isFirebaseConfigured } from './firebase';
 
 const STORAGE_KEYS = {
   globalUser: 'heal_v2_global_user',
   mySpaces: 'heal_v2_my_spaces',
+  publicSpaces: 'heal_v2_public_spaces',
   privateMeetings: 'heal_v2_private_meetings',
   legacyMembers: 'heal_community_v2_members'
 };
@@ -233,6 +236,19 @@ const readLocalSpaces = () => {
   return Array.isArray(list) ? list : [];
 };
 
+const readLocalPublicSpaces = () => {
+  const list = readLocalJson(STORAGE_KEYS.publicSpaces, []);
+  return Array.isArray(list) ? list : [];
+};
+
+const syncPublicCacheEntry = (spaceObj) => {
+  const list = readLocalPublicSpaces().filter(
+    (s) => s && String(s.id) !== String(spaceObj.id)
+  );
+  const next = spaceObj.visibility === 'public' ? [spaceObj, ...list] : list;
+  writeLocalJson(STORAGE_KEYS.publicSpaces, next);
+};
+
 const upsertLocalSpace = (spaceObj) => {
   const list = readLocalSpaces();
   const exists = list.some((s) => s && String(s.id) === String(spaceObj.id));
@@ -240,6 +256,7 @@ const upsertLocalSpace = (spaceObj) => {
     ? list.map((s) => (String(s.id) === String(spaceObj.id) ? spaceObj : s))
     : [spaceObj, ...list];
   writeLocalJson(STORAGE_KEYS.mySpaces, next);
+  syncPublicCacheEntry(spaceObj);
   return next;
 };
 
@@ -248,6 +265,10 @@ const removeLocalSpace = (spaceId) => {
     (s) => s && String(s.id) !== String(spaceId)
   );
   writeLocalJson(STORAGE_KEYS.mySpaces, next);
+  const nextPub = readLocalPublicSpaces().filter(
+    (s) => s && String(s.id) !== String(spaceId)
+  );
+  writeLocalJson(STORAGE_KEYS.publicSpaces, nextPub);
   return next;
 };
 
@@ -495,7 +516,62 @@ export const subscribeMySpaces = (uid, cb) => {
 };
 
 /**
- * Subscribes to a single space document (`spaces/{spaceId}`).
+ * Subscribes to discoverable public spaces (`spaces` where `visibility === 'public'`).
+ */
+export const subscribePublicSpaces = (cb) => {
+  const getLocalPublic = () => {
+    const mergedMap = new Map();
+    for (const s of [...readLocalPublicSpaces(), ...readLocalSpaces()]) {
+      if (!s?.id || s.visibility !== 'public') continue;
+      mergedMap.set(String(s.id), s);
+    }
+    return Array.from(mergedMap.values()).sort(sortSpacesDesc);
+  };
+
+  const emitLocal = () => {
+    cb(getLocalPublic());
+  };
+
+  spaceListeners.add(emitLocal);
+  emitLocal();
+
+  if (!isFirebaseConfigured || !db) {
+    return () => {
+      spaceListeners.delete(emitLocal);
+    };
+  }
+
+  const q = query(
+    collection(db, 'spaces'),
+    where('visibility', '==', 'public')
+  );
+
+  const unsub = onSnapshot(
+    q,
+    (snap) => {
+      const serverSpaces = snap.docs
+        .map((d) => {
+          const data = d.data();
+          return { ...data, id: data.id || d.id };
+        })
+        .sort(sortSpacesDesc);
+      writeLocalJson(STORAGE_KEYS.publicSpaces, serverSpaces);
+      cb(serverSpaces);
+    },
+    (err) => {
+      console.warn('Firestore subscribePublicSpaces fallback:', err?.code || err?.message);
+      emitLocal();
+    }
+  );
+
+  return () => {
+    spaceListeners.delete(emitLocal);
+    unsub();
+  };
+};
+
+/**
+ * Subscribes to a single space document by ID.
  */
 export const subscribeSingleSpace = (spaceId, cb) => {
   if (!spaceId) {
@@ -626,7 +702,17 @@ const removeSpaceIdFromLocalUser = (uid, spaceId) => {
 /**
  * Creates a new private space and registers the owner in `spaces/{spaceId}` and `users/{uid}`.
  */
-export const createSpace = async (ownerUser, { name, description = '', settings = {} }) => {
+export const createSpace = async (
+  ownerUser,
+  {
+    name,
+    description = '',
+    settings = {},
+    visibility = 'private',
+    joinPolicy = 'open',
+    category = 'social'
+  }
+) => {
   const uid = ownerUser?.uid;
   if (!uid) throw new Error('로그인이 필요합니다.');
   const cleanName = String(name || '').trim();
@@ -645,6 +731,10 @@ export const createSpace = async (ownerUser, { name, description = '', settings 
     id: spaceId,
     name: cleanName.slice(0, 40),
     description: String(description || '').trim().slice(0, 200),
+    category: String(category || 'social').trim().slice(0, 30) || 'social',
+    visibility: normalizeSpaceVisibility(visibility),
+    joinPolicy: normalizeSpaceJoinPolicy(joinPolicy),
+    joinRequests: {},
     inviteToken: generateInviteToken('inv'),
     inviteEnabled: true,
     ownerUid: String(uid),
@@ -697,6 +787,15 @@ export const updateSpace = async (spaceId, patch = {}) => {
       : {}),
     ...(patch.description !== undefined
       ? { description: String(patch.description || '').trim().slice(0, 200) }
+      : {}),
+    ...(patch.visibility !== undefined
+      ? { visibility: normalizeSpaceVisibility(patch.visibility) }
+      : {}),
+    ...(patch.joinPolicy !== undefined
+      ? { joinPolicy: normalizeSpaceJoinPolicy(patch.joinPolicy) }
+      : {}),
+    ...(patch.category !== undefined
+      ? { category: String(patch.category || 'social').trim().slice(0, 30) || 'social' }
       : {}),
     updatedAt: new Date().toISOString()
   };
@@ -908,6 +1007,275 @@ const mutateSpaceMembershipTx = async (spaceId, mutator) => {
   upsertLocalSpace(nextSpace);
   notifySet(spaceListeners);
   return nextSpace;
+};
+
+/**
+ * Directly joins a discoverable public space whose joinPolicy is `'open'`.
+ */
+export const joinPublicSpace = async (spaceId, userProfile) => {
+  const uid = userProfile?.uid;
+  if (!spaceId || !uid) {
+    throw new Error('모임 또는 로그인 정보가 올바르지 않습니다.');
+  }
+  const targetId = String(spaceId);
+  const cleanUid = String(uid);
+  const displayName =
+    String(
+      userProfile.displayName || userProfile.realName || userProfile.nickname || '멤버'
+    )
+      .trim()
+      .slice(0, 20) || '멤버';
+  const now = new Date().toISOString();
+
+  const applyPublicJoin = (spaceData) => {
+    if (!spaceData) throw new Error('존재하지 않는 모임입니다.');
+    if (spaceData.visibility !== 'public') {
+      throw new Error('공개 모임이 아닙니다. 초대 링크로 참여해 주세요.');
+    }
+    if (spaceData.joinPolicy === 'approval') {
+      throw new Error('방장 승인이 필요한 모임입니다. 가입 신청을 이용해 주세요.');
+    }
+
+    const currentMemberUids = Array.isArray(spaceData.memberUids)
+      ? spaceData.memberUids
+      : [];
+    const currentProfiles = spaceData.memberProfiles || {};
+    const alreadyMember =
+      currentMemberUids.includes(cleanUid) && Boolean(currentProfiles[cleanUid]);
+
+    if (alreadyMember) {
+      return {
+        joinedNow: false,
+        space: { ...spaceData, id: spaceData.id || targetId }
+      };
+    }
+
+    const nextRequests = {
+      ...(spaceData.joinRequests && typeof spaceData.joinRequests === 'object'
+        ? spaceData.joinRequests
+        : {})
+    };
+    delete nextRequests[cleanUid];
+
+    const nextMemberUids = Array.from(new Set([...currentMemberUids, cleanUid]));
+    const nextProfiles = {
+      ...currentProfiles,
+      [cleanUid]: {
+        uid: cleanUid,
+        displayName,
+        role: currentProfiles[cleanUid]?.role || 'member',
+        bankAccount: String(
+          userProfile.bankAccount || currentProfiles[cleanUid]?.bankAccount || ''
+        ).trim(),
+        joinedAt: currentProfiles[cleanUid]?.joinedAt || now,
+        invitedByUid: ''
+      }
+    };
+
+    return {
+      joinedNow: true,
+      space: {
+        ...spaceData,
+        id: spaceData.id || targetId,
+        memberUids: nextMemberUids,
+        memberProfiles: nextProfiles,
+        joinRequests: nextRequests,
+        updatedAt: now
+      }
+    };
+  };
+
+  let joinedSpace = null;
+  let joinedNow = false;
+
+  if (isFirebaseConfigured && db) {
+    const spaceRef = doc(db, 'spaces', targetId);
+    const txRes = await runTransaction(db, async (tx) => {
+      const snap = await tx.get(spaceRef);
+      if (!snap.exists()) {
+        throw new Error('존재하지 않는 모임입니다.');
+      }
+      const res = applyPublicJoin({ ...snap.data(), id: snap.id });
+      if (res.joinedNow) {
+        tx.update(spaceRef, {
+          memberUids: res.space.memberUids,
+          memberProfiles: res.space.memberProfiles,
+          joinRequests: res.space.joinRequests,
+          updatedAt: res.space.updatedAt
+        });
+      }
+      return res;
+    });
+    joinedSpace = txRes.space;
+    joinedNow = txRes.joinedNow;
+  } else {
+    const localSpace = [...readLocalPublicSpaces(), ...readLocalSpaces()].find(
+      (s) => s && String(s.id) === targetId
+    );
+    const res = applyPublicJoin(localSpace);
+    joinedSpace = res.space;
+    joinedNow = res.joinedNow;
+  }
+
+  upsertLocalSpace(joinedSpace);
+  notifySet(spaceListeners);
+  await addSpaceIdToUserProfile(cleanUid, targetId, displayName, userProfile);
+  return { space: joinedSpace, joinedNow };
+};
+
+/**
+ * Submits a join request for an approval-required public space.
+ */
+export const requestJoinPublicSpace = async (
+  spaceId,
+  userProfile,
+  message = ''
+) => {
+  const uid = userProfile?.uid;
+  if (!spaceId || !uid) {
+    throw new Error('모임 또는 로그인 정보가 올바르지 않습니다.');
+  }
+  const targetId = String(spaceId);
+  const cleanUid = String(uid);
+  const displayName =
+    String(
+      userProfile.displayName || userProfile.realName || userProfile.nickname || '회원'
+    )
+      .trim()
+      .slice(0, 20) || '회원';
+  const cleanMsg = String(message || '').trim().slice(0, 120);
+  const now = new Date().toISOString();
+
+  let status = 'requested';
+  const updatedSpace = await mutateSpaceMembershipTx(targetId, (space) => {
+    if (space.visibility !== 'public') {
+      throw new Error('공개 모임이 아닙니다.');
+    }
+    const isAlready =
+      space.ownerUid === cleanUid ||
+      (Array.isArray(space.memberUids) && space.memberUids.includes(cleanUid));
+    if (isAlready) {
+      status = 'member';
+      return { space, patch: {} };
+    }
+    const nextRequests = {
+      ...(space.joinRequests && typeof space.joinRequests === 'object'
+        ? space.joinRequests
+        : {}),
+      [cleanUid]: {
+        uid: cleanUid,
+        displayName,
+        message: cleanMsg,
+        requestedAt: now
+      }
+    };
+    const patch = {
+      joinRequests: nextRequests,
+      updatedAt: now
+    };
+    return {
+      space: { ...space, ...patch },
+      patch
+    };
+  });
+
+  return { space: updatedSpace, status };
+};
+
+/**
+ * Cancels a user's pending join request on a public space.
+ */
+export const cancelSpaceJoinRequest = async (spaceId, uid) => {
+  if (!spaceId || !uid) return null;
+  const cleanUid = String(uid);
+  const now = new Date().toISOString();
+  return mutateSpaceMembershipTx(spaceId, (space) => {
+    const nextRequests = {
+      ...(space.joinRequests && typeof space.joinRequests === 'object'
+        ? space.joinRequests
+        : {})
+    };
+    delete nextRequests[cleanUid];
+    const patch = {
+      joinRequests: nextRequests,
+      updatedAt: now
+    };
+    return {
+      space: { ...space, ...patch },
+      patch
+    };
+  });
+};
+
+/**
+ * Approves a pending join request (`Owner` / `Admin` only in UI).
+ */
+export const approveSpaceJoinRequest = async (spaceId, targetUid) => {
+  if (!spaceId || !targetUid) return null;
+  const targetId = String(spaceId);
+  const cleanTarget = String(targetUid);
+  const now = new Date().toISOString();
+  let approvedUser = null;
+
+  const updatedSpace = await mutateSpaceMembershipTx(targetId, (space) => {
+    const existingRequests =
+      space.joinRequests && typeof space.joinRequests === 'object'
+        ? space.joinRequests
+        : {};
+    const req = existingRequests[cleanTarget] || {
+      uid: cleanTarget,
+      displayName: '멤버',
+      message: '',
+      requestedAt: now
+    };
+    approvedUser = req;
+    const nextRequests = { ...existingRequests };
+    delete nextRequests[cleanTarget];
+
+    const currentMemberUids = Array.isArray(space.memberUids)
+      ? space.memberUids
+      : [];
+    const nextMemberUids = Array.from(new Set([...currentMemberUids, cleanTarget]));
+    const currentProfiles = space.memberProfiles || {};
+    const nextProfiles = {
+      ...currentProfiles,
+      [cleanTarget]: {
+        uid: cleanTarget,
+        displayName: req.displayName || currentProfiles[cleanTarget]?.displayName || '멤버',
+        role: currentProfiles[cleanTarget]?.role || 'member',
+        bankAccount: currentProfiles[cleanTarget]?.bankAccount || '',
+        joinedAt: currentProfiles[cleanTarget]?.joinedAt || now,
+        invitedByUid: ''
+      }
+    };
+
+    const patch = {
+      memberUids: nextMemberUids,
+      memberProfiles: nextProfiles,
+      joinRequests: nextRequests,
+      updatedAt: now
+    };
+    return {
+      space: { ...space, ...patch },
+      patch
+    };
+  });
+
+  await addSpaceIdToUserProfile(
+    cleanTarget,
+    targetId,
+    approvedUser?.displayName || '멤버',
+    {}
+  );
+  return { space: updatedSpace, approvedUser };
+};
+
+/**
+ * Rejects a pending join request by removing it from `joinRequests`.
+ */
+export const rejectSpaceJoinRequest = async (spaceId, targetUid) => {
+  if (!spaceId || !targetUid) return null;
+  return cancelSpaceJoinRequest(spaceId, targetUid);
 };
 
 const removeSpaceIdFromUserProfile = async (uid, spaceId) => {

@@ -7,6 +7,7 @@ import {
   ROLE_META
 } from '../../core/communityRules';
 import { HERO_IMAGE_PATH } from '../../core/routeMeta';
+import { canManageSpace } from '../../core/spaceRules';
 import { THEME_OPTIONS } from '../../core/theme';
 import { isFirebaseConfigured } from '../../services/firebase';
 
@@ -30,7 +31,7 @@ const SPACE_NAV_ITEMS = [
 
 const HUB_NAV_ITEMS = [
   { id: 'home', label: '홈', icon: '🏠' },
-  { id: 'my', label: '내 모임', icon: '🧩' },
+  { id: 'my', label: '일정', icon: '📅' },
   { id: 'albums', label: '앨범', icon: '🖼️' },
   { id: 'profile', label: '내 정보', icon: '👤' }
 ];
@@ -126,7 +127,12 @@ export default function AppLayout({
   let navItems = [];
   if (!isApprovalGateActive) {
     if (scopeContext === 'space') {
-      navItems = [...SPACE_NAV_ITEMS];
+      const isSpaceAdmin = canManageSpace(currentUser?.uid, activeSpace);
+      navItems = SPACE_NAV_ITEMS.map((item) =>
+        item.id === 'settings'
+          ? { ...item, label: isSpaceAdmin ? '운영' : '설정' }
+          : item
+      );
     } else if (scopeContext === 'hub') {
       navItems = [...HUB_NAV_ITEMS];
     } else {

@@ -1,20 +1,60 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { getTodayDateString } from '../core/routeMeta';
+import {
+  cleanScheduleLocation,
+  detectRegionFromText
+} from '../core/communityRules';
+import {
+  buildScheduleRowStats,
+  getTodayDateString,
+  isPastMeeting
+} from '../core/routeMeta';
+import { canManageSpace } from '../core/spaceRules';
 
 const PAGE_CHUNK_SIZE = 25;
+const WEEKDAY_SHORT_KO = ['일', '월', '화', '수', '목', '금', '토'];
+
+function buildHubScheduleMeta(mtg) {
+  const rawDate =
+    mtg.dateOnly || String(mtg.date || '').slice(0, 10) || getTodayDateString();
+  const parts = rawDate.split('-');
+  const year = Number(parts[0]) || 2026;
+  const month = Number(parts[1]) || 1;
+  const day = Number(parts[2]) || 1;
+  const weekday = WEEKDAY_SHORT_KO[new Date(year, month - 1, day).getDay()] || '';
+
+  const timeRangeText = mtg.allDay
+    ? '하루 종일'
+    : `${mtg.startTime || String(mtg.date || '').slice(11, 16) || '19:00'}${
+        mtg.endTime ? ` - ${mtg.endTime}` : ''
+      }`;
+  const r1Place = (mtg.rounds && mtg.rounds[0]?.placeName) || '';
+  const locationText =
+    cleanScheduleLocation(mtg.location, r1Place) ||
+    cleanScheduleLocation(mtg.placeDetail, r1Place) ||
+    (mtg.placeDetail || mtg.location || r1Place || '').trim();
+
+  return {
+    monthKey: `${year}-${String(month).padStart(2, '0')}`,
+    monthLabel: `${year}년 ${month}월`,
+    dateKey: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+    weekday,
+    day,
+    timeRangeText,
+    locationText
+  };
+}
 
 export default function MyHubPage({
   globalUser,
   mySpaces = [],
   myPrivateMeetings = [],
-  onOpenSpace,
   onOpenPrivateMeeting,
-  onCreateSpace,
-  onCreateStandaloneMeeting,
-  onShareUrl
+  onCreateStandaloneMeeting
 }) {
-  const [subTab, setSubTab] = useState('ALL'); // 'ALL' | 'spaces' | 'meetings'
-  const [creatorMode, setCreatorMode] = useState(null); // null | 'meeting' | 'space'
+  const [subTab, setSubTab] = useState('open'); // 'open' | 'past'
+  const [scopeFilter, setScopeFilter] = useState('ALL'); // 'ALL' | 'space' | 'standalone'
+  const [showAllLounges, setShowAllLounges] = useState(false);
+  const [showCreator, setShowCreator] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [creatorError, setCreatorError] = useState('');
   const [inlineToast, setInlineToast] = useState('');
@@ -28,49 +68,108 @@ export default function MyHubPage({
     placeDetail: ''
   }));
 
-  const [spaceForm, setSpaceForm] = useState({
-    name: '',
-    description: ''
-  });
+  const actorUid = String(globalUser?.uid || '');
+  const todayStr = getTodayDateString();
 
-  const standaloneMeetings = useMemo(
-    () =>
-      (myPrivateMeetings || []).filter(
-        (m) => m && m.scopeType !== 'space' && !m.spaceId
-      ),
-    [myPrivateMeetings]
+  const spaceById = useMemo(() => {
+    const map = new Map();
+    (mySpaces || []).forEach((sp) => {
+      if (sp?.id) map.set(String(sp.id), sp);
+    });
+    return map;
+  }, [mySpaces]);
+
+  const normalizedEntries = useMemo(() => {
+    const entries = [];
+    for (const mtg of myPrivateMeetings || []) {
+      if (!mtg?.id) continue;
+      const isSpaceMtg =
+        mtg.scopeType === 'space' ||
+        (mtg.scopeType !== 'standalone' && Boolean(mtg.spaceId));
+      const space = isSpaceMtg ? spaceById.get(String(mtg.spaceId)) || null : null;
+      const sourceTag = isSpaceMtg ? space?.name || '모임' : '번개';
+      const stats = buildScheduleRowStats(mtg, actorUid, todayStr);
+      const isPast = isPastMeeting(mtg, todayStr);
+      const isSpaceAdmin = Boolean(space && canManageSpace(actorUid, space));
+      const canAccessLounge =
+        mtg.requestAttendance !== false &&
+        mtg.status !== 'settled' &&
+        (stats.isAttendee || isSpaceAdmin || !isSpaceMtg);
+
+      entries.push({
+        key: String(mtg.id),
+        meeting: mtg,
+        isSpaceMtg,
+        spaceId: mtg.spaceId || null,
+        sourceTag,
+        isPast,
+        canAccessLounge,
+        ...stats
+      });
+    }
+    return entries;
+  }, [myPrivateMeetings, spaceById, actorUid, todayStr]);
+
+  const hasSpaceMeetings = useMemo(
+    () => normalizedEntries.some((e) => e.isSpaceMtg),
+    [normalizedEntries]
+  );
+  const hasStandaloneMeetings = useMemo(
+    () => normalizedEntries.some((e) => !e.isSpaceMtg),
+    [normalizedEntries]
+  );
+  const hasMixed = hasSpaceMeetings && hasStandaloneMeetings;
+
+  const scopedEntries = useMemo(() => {
+    return normalizedEntries.filter((entry) => {
+      if (scopeFilter === 'space') return entry.isSpaceMtg;
+      if (scopeFilter === 'standalone') return !entry.isSpaceMtg;
+      return true;
+    });
+  }, [normalizedEntries, scopeFilter]);
+
+  const openLounges = useMemo(() => {
+    return scopedEntries
+      .filter((e) => e.canAccessLounge)
+      .sort((a, b) => {
+        if (a.isAttendee !== b.isAttendee) return a.isAttendee ? -1 : 1;
+        return String(a.meeting.dateOnly || a.meeting.date || '').localeCompare(
+          String(b.meeting.dateOnly || b.meeting.date || '')
+        );
+      });
+  }, [scopedEntries]);
+
+  const displayedLounges = showAllLounges ? openLounges : openLounges.slice(0, 5);
+  const openCount = useMemo(
+    () => scopedEntries.filter((e) => !e.isPast).length,
+    [scopedEntries]
+  );
+  const pastCount = useMemo(
+    () => scopedEntries.filter((e) => e.isPast).length,
+    [scopedEntries]
   );
 
-  const activeItems = useMemo(() => {
-    const spaceEntries = (mySpaces || [])
-      .filter(Boolean)
-      .map((space) => ({
-        itemType: 'space',
-        key: `space:${space.id}`,
-        data: space
-      }));
-
-    const meetingEntries = standaloneMeetings.map((mtg) => ({
-      itemType: 'meeting',
-      key: `meeting:${mtg.id}`,
-      data: mtg
-    }));
-
-    if (subTab === 'spaces') return spaceEntries;
-    if (subTab === 'meetings') return meetingEntries;
-    return [...spaceEntries, ...meetingEntries];
-  }, [mySpaces, standaloneMeetings, subTab]);
+  const sortedScheduleEntries = useMemo(() => {
+    const isPastTab = subTab === 'past';
+    return scopedEntries
+      .filter((e) => (isPastTab ? e.isPast : !e.isPast))
+      .sort((a, b) => {
+        const da = String(a.meeting.date || a.meeting.dateOnly || '');
+        const db = String(b.meeting.date || b.meeting.dateOnly || '');
+        return isPastTab ? db.localeCompare(da) : da.localeCompare(db);
+      });
+  }, [scopedEntries, subTab]);
 
   useEffect(() => {
     setDisplayLimit(PAGE_CHUNK_SIZE);
-  }, [subTab]);
+  }, [subTab, scopeFilter]);
 
-  const displayedItems = useMemo(
-    () => activeItems.slice(0, displayLimit),
-    [activeItems, displayLimit]
+  const displayedEntries = useMemo(
+    () => sortedScheduleEntries.slice(0, displayLimit),
+    [sortedScheduleEntries, displayLimit]
   );
 
-  const hasMore = displayedItems.length < activeItems.length;
+  const hasMore = displayedEntries.length < sortedScheduleEntries.length;
 
   useEffect(() => {
     const el = sentinelRef.current;
@@ -80,7 +179,7 @@ export default function MyHubPage({
       (entries) => {
         if (entries[0]?.isIntersecting) {
           setDisplayLimit((prev) =>
-            prev < activeItems.length ? prev + PAGE_CHUNK_SIZE : prev
+            prev < sortedScheduleEntries.length ? prev + PAGE_CHUNK_SIZE : prev
           );
         }
       },
@@ -89,44 +188,45 @@ export default function MyHubPage({
 
     observer.observe(el);
     return () => observer.disconnect();
-  }, [activeItems.length, subTab]);
+  }, [sortedScheduleEntries.length, subTab, scopeFilter]);
+
+  const monthGroups = useMemo(() => {
+    const groups = [];
+    for (const entry of displayedEntries) {
+      const meta = buildHubScheduleMeta(entry.meeting);
+      let group = groups.find((g) => g.monthKey === meta.monthKey);
+      if (!group) {
+        group = {
+          monthKey: meta.monthKey,
+          monthLabel: meta.monthLabel,
+          items: []
+        };
+        groups.push(group);
+      }
+      group.items.push({ entry, mtg: entry.meeting, meta });
+    }
+    return groups;
+  }, [displayedEntries]);
 
   const showToast = (msg) => {
     setInlineToast(msg);
     setTimeout(() => setInlineToast(''), 2200);
   };
 
-  const handleToggleCreator = (mode) => {
-    setCreatorError('');
-    setCreatorMode((prev) => (prev === mode ? null : mode));
-  };
-
-  const handleShareItem = async (e, path, title) => {
-    e.stopPropagation();
-    if (onShareUrl) {
-      onShareUrl(path, title);
-      return;
-    }
-    const origin =
-      typeof window !== 'undefined' ? window.location.origin : '';
-    const fullUrl = `${origin}${path}`;
-    try {
-      if (navigator?.clipboard?.writeText) {
-        await navigator.clipboard.writeText(fullUrl);
-        showToast('초대 링크가 복사되었습니다.');
-      }
-    } catch {
-      // ignore clipboard errors
-    }
-  };
-
   const handleCreateMeetingSubmit = async (e) => {
     e.preventDefault();
     const cleanTitle = meetingForm.title.trim();
     if (!cleanTitle) {
-      setCreatorError('모임 제목을 입력해 주세요.');
+      setCreatorError('번개 제목을 입력해 주세요.');
       return;
     }
+
+    const placeInput = meetingForm.placeDetail.trim();
+    const detected =
+      detectRegionFromText(placeInput).recognized
+        ? detectRegionFromText(placeInput)
+        : detectRegionFromText(cleanTitle);
+    const resolvedRegion = detected.recognized ? detected.group.name : '';
 
     setCreatorError('');
     setSubmitting(true);
@@ -135,8 +235,9 @@ export default function MyHubPage({
         title: cleanTitle,
         dateOnly: meetingForm.dateOnly || getTodayDateString(),
         startTime: meetingForm.startTime || '19:00',
-        placeDetail: meetingForm.placeDetail.trim(),
-        location: meetingForm.placeDetail.trim()
+        placeDetail: placeInput,
+        location: placeInput,
+        region: resolvedRegion
       });
       setMeetingForm({
         title: '',
@@ -144,112 +245,78 @@ export default function MyHubPage({
         startTime: '19:00',
         placeDetail: ''
       });
-      setCreatorMode(null);
-      showToast('일회성 모임이 생성되었습니다.');
+      setShowCreator(false);
+      setSubTab('open');
+      showToast('일회성 번개가 생성되었습니다.');
     } catch (err) {
-      setCreatorError(err?.message || '모임 생성에 실패했습니다.');
+      setCreatorError(err?.message || '번개 생성에 실패했습니다.');
     } finally {
       setSubmitting(false);
     }
   };
 
-  const cleanSpaceName = spaceForm.name.trim();
-  const isSpaceNameValid =
-    cleanSpaceName.length >= 1 && cleanSpaceName.length <= 30;
-
-  const handleCreateSpaceSubmit = async (e) => {
-    e.preventDefault();
-    if (!isSpaceNameValid) {
-      setCreatorError('공간 이름을 1~30자로 입력해 주세요.');
-      return;
-    }
-
-    setCreatorError('');
-    setSubmitting(true);
-    try {
-      await onCreateSpace?.({
-        name: cleanSpaceName,
-        description: spaceForm.description.trim()
-      });
-      setSpaceForm({ name: '', description: '' });
-      setCreatorMode(null);
-      showToast('새 공간이 생성되었습니다.');
-    } catch (err) {
-      setCreatorError(err?.message || '공간 생성에 실패했습니다.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleCardKeyDown = (e, handler) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      handler?.();
-    }
+  const handleOpenEntry = (entry, subView = null) => {
+    onOpenPrivateMeeting?.(entry.meeting.id, subView, entry.spaceId || null);
   };
 
   return (
-    <div className="list-container">
-      {/* Header & Quick Create Actions */}
+    <div className="list-container" style={{ paddingBottom: '90px' }}>
       <section className="list-section">
         <div className="section-title-row">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <h2>내 모임</h2>
-            {globalUser?.displayName && (
-              <span
-                className="sub-meta"
-                style={{ color: 'var(--color-text, #0f172a)', fontWeight: 600 }}
-              >
-                {globalUser.displayName}
-              </span>
-            )}
-          </div>
-          <div className="btn-row">
+          <h2>일정 목록</h2>
+          {onCreateStandaloneMeeting && (
             <button
               type="button"
-              className={`btn btn-sm ${creatorMode === 'meeting' ? 'btn-outline' : 'btn-primary'}`}
-              onClick={() => handleToggleCreator('meeting')}
+              className="btn btn-primary btn-sm"
+              onClick={() => {
+                setCreatorError('');
+                setShowCreator((prev) => !prev);
+              }}
             >
-              {creatorMode === 'meeting' ? '닫기' : '+ 일회성 모임'}
+              {showCreator ? '닫기' : '+ 번개 등록'}
             </button>
-            <button
-              type="button"
-              className={`btn btn-sm ${creatorMode === 'space' ? 'btn-primary' : 'btn-outline'}`}
-              onClick={() => handleToggleCreator('space')}
-            >
-              {creatorMode === 'space' ? '닫기' : '+ 새 공간'}
-            </button>
-          </div>
+          )}
         </div>
 
-        {/* Sub-tabs */}
+        {hasMixed && (
+          <div className="home-feed-filter-bar" style={{ marginBottom: '10px' }}>
+            {[
+              { key: 'ALL', label: '전체' },
+              { key: 'space', label: '내 모임' },
+              { key: 'standalone', label: '번개' }
+            ].map((chip) => (
+              <button
+                key={chip.key}
+                type="button"
+                className={`home-feed-filter-chip ${
+                  scopeFilter === chip.key ? 'active' : ''
+                }`}
+                onClick={() => setScopeFilter(chip.key)}
+              >
+                {chip.label}
+              </button>
+            ))}
+          </div>
+        )}
+
         <div className="meetings-subtab-bar" role="tablist">
           <button
             type="button"
             role="tab"
-            aria-selected={subTab === 'ALL'}
-            className={`meetings-subtab-btn ${subTab === 'ALL' ? 'active' : ''}`}
-            onClick={() => setSubTab('ALL')}
+            aria-selected={subTab === 'open'}
+            className={`meetings-subtab-btn ${subTab === 'open' ? 'active' : ''}`}
+            onClick={() => setSubTab('open')}
           >
-            전체 ({mySpaces.length + standaloneMeetings.length})
+            지금·예정 ({openCount})
           </button>
           <button
             type="button"
             role="tab"
-            aria-selected={subTab === 'spaces'}
-            className={`meetings-subtab-btn ${subTab === 'spaces' ? 'active' : ''}`}
-            onClick={() => setSubTab('spaces')}
+            aria-selected={subTab === 'past'}
+            className={`meetings-subtab-btn ${subTab === 'past' ? 'active' : ''}`}
+            onClick={() => setSubTab('past')}
           >
-            내 공간 ({mySpaces.length})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={subTab === 'meetings'}
-            className={`meetings-subtab-btn ${subTab === 'meetings' ? 'active' : ''}`}
-            onClick={() => setSubTab('meetings')}
-          >
-            일회성 모임 ({standaloneMeetings.length})
+            지나간 일정 ({pastCount})
           </button>
         </div>
 
@@ -260,11 +327,10 @@ export default function MyHubPage({
         )}
       </section>
 
-      {/* Inline Toggleable Creation Card: Standalone Meeting */}
-      {creatorMode === 'meeting' && (
+      {showCreator && (
         <section className="list-section highlight-section">
           <form onSubmit={handleCreateMeetingSubmit} className="stack-gap">
-            <h3>새 일회성 모임</h3>
+            <h3>새 일회성 번개</h3>
             <div className="form-grid">
               <div className="form-field">
                 <label htmlFor="hub-mtg-title">제목 *</label>
@@ -274,7 +340,7 @@ export default function MyHubPage({
                   required
                   maxLength={100}
                   autoFocus
-                  placeholder="모임 제목"
+                  placeholder="번개 제목"
                   value={meetingForm.title}
                   onChange={(e) => {
                     setMeetingForm({ ...meetingForm, title: e.target.value });
@@ -340,7 +406,7 @@ export default function MyHubPage({
                 type="button"
                 className="btn btn-outline btn-sm"
                 disabled={submitting}
-                onClick={() => handleToggleCreator(null)}
+                onClick={() => setShowCreator(false)}
               >
                 취소
               </button>
@@ -356,209 +422,164 @@ export default function MyHubPage({
         </section>
       )}
 
-      {/* Inline Toggleable Creation Card: New Space */}
-      {creatorMode === 'space' && (
-        <section className="list-section highlight-section">
-          <form onSubmit={handleCreateSpaceSubmit} className="stack-gap">
-            <h3>새 공간 만들기</h3>
-            <div className="form-grid">
-              <div className="form-field">
-                <label htmlFor="hub-space-name">공간명 *</label>
-                <input
-                  id="hub-space-name"
-                  type="text"
-                  required
-                  maxLength={30}
-                  autoFocus
-                  placeholder="1~30자"
-                  value={spaceForm.name}
-                  onChange={(e) => {
-                    setSpaceForm({ ...spaceForm, name: e.target.value });
-                    setCreatorError('');
-                  }}
-                />
-              </div>
-
-              <div className="form-field">
-                <label htmlFor="hub-space-desc">설명</label>
-                <input
-                  id="hub-space-desc"
-                  type="text"
-                  maxLength={200}
-                  placeholder="설명 (선택)"
-                  value={spaceForm.description}
-                  onChange={(e) =>
-                    setSpaceForm({ ...spaceForm, description: e.target.value })
-                  }
-                />
-              </div>
-            </div>
-
-            {creatorError && (
-              <div className="warning-banner" role="alert">
-                {creatorError}
-              </div>
-            )}
-
-            <div className="btn-row">
+      {subTab === 'open' && openLounges.length > 0 && (
+        <section className="list-section stack-gap">
+          <div className="section-title-row">
+            <h2>열린 대기실 ({openLounges.length})</h2>
+            {openLounges.length > 5 && (
               <button
                 type="button"
-                className="btn btn-outline btn-sm"
-                disabled={submitting}
-                onClick={() => handleToggleCreator(null)}
+                className="btn-link"
+                onClick={() => setShowAllLounges((prev) => !prev)}
               >
-                취소
+                {showAllLounges ? '접기' : '더 보기'}
               </button>
-              <button
-                type="submit"
-                className="btn btn-primary btn-sm"
-                disabled={submitting || !isSpaceNameValid}
-              >
-                {submitting ? '생성 중...' : '만들기'}
-              </button>
-            </div>
-          </form>
-        </section>
-      )}
-
-      {/* Spaces & Standalone Meetings List */}
-      <section className="list-section">
-        {displayedItems.length === 0 ? (
-          <div className="muted-text" style={{ textAlign: 'center', padding: '24px 0' }}>
-            {subTab === 'spaces'
-              ? '참여 중인 공간이 없습니다.'
-              : subTab === 'meetings'
-                ? '일회성 모임이 없습니다.'
-                : '참여 중인 공간이나 모임이 없습니다.'}
+            )}
           </div>
-        ) : (
-          <div className="divider-list">
-            {displayedItems.map((entry) => {
-              if (entry.itemType === 'space') {
-                const space = entry.data;
-                const memberCount = Array.isArray(space.memberUids)
-                  ? space.memberUids.length
-                  : Object.keys(space.memberProfiles || {}).length;
-                const spaceInvitePath =
-                  space.inviteToken && space.inviteEnabled !== false
-                    ? `/s/${encodeURIComponent(space.id)}/join?invite=${encodeURIComponent(space.inviteToken)}`
-                    : `/s/${encodeURIComponent(space.id)}`;
 
-                return (
-                  <div
-                    key={entry.key}
-                    className="list-item-row meeting-item"
-                    role="button"
-                    tabIndex={0}
-                    style={{ cursor: 'pointer' }}
-                    onClick={() => onOpenSpace?.(space.id)}
-                    onKeyDown={(e) =>
-                      handleCardKeyDown(e, () => onOpenSpace?.(space.id))
-                    }
-                  >
-                    <div className="meeting-top">
-                      <div className="badge-group">
-                        <span className="type-pill official">공간</span>
-                        <strong
-                          style={{
-                            fontSize: '0.98rem',
-                            color: 'var(--color-text, #0f172a)'
-                          }}
-                        >
-                          {space.name}
-                        </strong>
-                      </div>
-                      <div className="badge-group">
-                        <span className="sub-meta">{memberCount}명</span>
-                        <button
-                          type="button"
-                          className="btn btn-outline btn-sm"
-                          onClick={(e) =>
-                            handleShareItem(e, spaceInvitePath, space.name)
-                          }
-                        >
-                          공유
-                        </button>
-                      </div>
-                    </div>
-                    {space.description && (
-                      <div className="muted-text">{space.description}</div>
-                    )}
-                  </div>
-                );
-              }
-
-              const mtg = entry.data;
-              const dateText = [
-                mtg.dateOnly || String(mtg.date || '').slice(0, 10),
-                mtg.allDay ? '종일' : mtg.startTime || ''
-              ]
-                .filter(Boolean)
-                .join(' ');
-              const locationText = (mtg.placeDetail || mtg.location || '').trim();
-              const isSettled = mtg.status === 'settled';
-              const participantCount = Array.isArray(mtg.applicants)
-                ? mtg.applicants.length
-                : 0;
-              const meetingInvitePath =
-                mtg.inviteToken && mtg.inviteEnabled !== false
-                  ? `/p/${encodeURIComponent(mtg.id)}?invite=${encodeURIComponent(mtg.inviteToken)}`
-                  : `/p/${encodeURIComponent(mtg.id)}`;
+          <div className="live-lounge-list">
+            {displayedLounges.map((entry) => {
+              const mtg = entry.meeting;
+              const placeText =
+                cleanScheduleLocation(mtg.location) ||
+                cleanScheduleLocation(mtg.placeDetail) ||
+                (mtg.placeDetail || mtg.location || '').trim();
+              const infoParts = [
+                entry.conciseDate,
+                placeText,
+                entry.chatCount > 0 ? `대화 ${entry.chatCount}` : '',
+                entry.photoCount > 0 ? `사진 ${entry.photoCount}` : ''
+              ].filter(Boolean);
 
               return (
                 <div
-                  key={entry.key}
-                  className="list-item-row meeting-item"
+                  key={`lounge:${entry.key}`}
                   role="button"
                   tabIndex={0}
-                  style={{ cursor: 'pointer' }}
-                  onClick={() => onOpenPrivateMeeting?.(mtg.id)}
-                  onKeyDown={(e) =>
-                    handleCardKeyDown(e, () => onOpenPrivateMeeting?.(mtg.id))
-                  }
+                  className="live-lounge-row"
+                  onClick={() => handleOpenEntry(entry, 'lounge')}
+                  onKeyDown={(e) => e.key === 'Enter' && handleOpenEntry(entry, 'lounge')}
                 >
-                  <div className="meeting-top">
-                    <div className="badge-group">
-                      <span className="type-pill casual">일회성</span>
-                      {dateText && (
-                        <span className="concise-datetime">{dateText}</span>
+                  <div className="live-lounge-top">
+                    <div className="community-row-top">
+                      <strong className="live-lounge-title">{mtg.title}</strong>
+                      {hasMixed && scopeFilter === 'ALL' && (
+                        <span className="community-tag">{entry.sourceTag}</span>
                       )}
-                      <span
-                        className={`status-pill ${isSettled ? 'settled' : 'open'}`}
-                      >
-                        {isSettled ? '정산 완료' : '모집 중'}
-                      </span>
                     </div>
-                    <button
-                      type="button"
-                      className="btn btn-outline btn-sm"
-                      onClick={(e) =>
-                        handleShareItem(e, meetingInvitePath, mtg.title)
-                      }
-                    >
-                      공유
-                    </button>
-                  </div>
-
-                  <div
-                    style={{
-                      fontSize: '0.98rem',
-                      fontWeight: 700,
-                      color: 'var(--color-text, #0f172a)'
-                    }}
-                  >
-                    {mtg.title}
-                  </div>
-
-                  <div className="meeting-footer">
-                    <span className="sub-meta">
-                      {locationText || '장소 미정'}
+                    <span className="lounge-attend-badge">
+                      {entry.isAttendee
+                        ? `참석 중 · ${entry.attendeeCount}명`
+                        : `대기실 · ${entry.attendeeCount}명`}
                     </span>
-                    <span className="sub-meta">{participantCount}명</span>
                   </div>
+                  {infoParts.length > 0 && (
+                    <div className="live-lounge-meta">{infoParts.join(' · ')}</div>
+                  )}
                 </div>
               );
             })}
+          </div>
+        </section>
+      )}
+
+      <section className="list-section schedule-list-section">
+        {subTab === 'open' && (
+          <div className="section-title-row" style={{ marginBottom: '8px' }}>
+            <h2>진행 예정 벙 ({openCount})</h2>
+          </div>
+        )}
+
+        {monthGroups.length === 0 ? (
+          <p className="muted-text">해당 탭에 표시할 일정이 없습니다.</p>
+        ) : (
+          <div className="schedule-month-list">
+            {monthGroups.map((group) => (
+              <div key={group.monthKey} className="schedule-month-group">
+                <div className="schedule-month-header">{group.monthLabel}</div>
+                <div className="schedule-items-wrap">
+                  {group.items.map(({ entry, mtg, meta }, idx) => {
+                    const prevMeta = group.items[idx - 1]?.meta;
+                    const nextMeta = group.items[idx + 1]?.meta;
+                    const isSameDateAsPrev =
+                      prevMeta && prevMeta.dateKey === meta.dateKey;
+                    const isSameDateAsNext =
+                      nextMeta && nextMeta.dateKey === meta.dateKey;
+
+                    return (
+                      <article
+                        key={entry.key}
+                        role="button"
+                        tabIndex={0}
+                        className={`schedule-row ${
+                          isSameDateAsNext ? 'same-date-next' : ''
+                        }`}
+                        onClick={() => handleOpenEntry(entry, null)}
+                        onKeyDown={(e) =>
+                          e.key === 'Enter' && handleOpenEntry(entry, null)
+                        }
+                      >
+                        <div className="schedule-date-col">
+                          {!isSameDateAsPrev && (
+                            <>
+                              <span className="schedule-weekday">
+                                {meta.weekday}
+                              </span>
+                              <span className="schedule-day-num">{meta.day}</span>
+                            </>
+                          )}
+                        </div>
+
+                        <div className="schedule-bar-col" aria-hidden="true">
+                          <span className="schedule-bar" />
+                        </div>
+
+                        <div className="schedule-info-col">
+                          <h3
+                            className={`schedule-title ${
+                              entry.isPast ? 'is-settled' : ''
+                            }`}
+                          >
+                            {Number(mtg.advanceDeposit) > 0 && (
+                              <span
+                                className="status-pill open"
+                                style={{
+                                  marginRight: '6px',
+                                  fontSize: '11px',
+                                  padding: '2px 6px',
+                                  fontWeight: 700
+                                }}
+                              >
+                                선입금 {Number(mtg.advanceDeposit).toLocaleString()}원
+                              </span>
+                            )}
+                            {mtg.title}
+                          </h3>
+                          <div className="schedule-time">
+                            {meta.timeRangeText}
+                            {meta.locationText ? ` · ${meta.locationText}` : ''}
+                          </div>
+                          <div className="schedule-meta-badges">
+                            {hasMixed && scopeFilter === 'ALL' && (
+                              <span className="community-tag">{entry.sourceTag}</span>
+                            )}
+                            <span className="sub-meta">{entry.attendeeCount}명</span>
+                            {!entry.isPast && entry.isAttendee && (
+                              <span className="schedule-applied-tag">신청됨</span>
+                            )}
+                            {entry.ddayLabel && (
+                              <span className="schedule-dday-tag">
+                                {entry.ddayLabel}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </div>
         )}
 
