@@ -133,6 +133,7 @@ Heal 플랫폼의 전체 화면 흐름과 하위 주소 라우팅(기존 Healing
   - URL 쿼리 `/ranking?sub=games`로 `게임` 탭에 직접 진입할 수 있습니다.
 - **Healing78 벙점수 탭 (`전체 누적`, `이번 달`, `내 점수 내역`):**
   - 기존 규칙과 동일하게 활동 회원(`Rookie`, `Member`, `VIP`, `Leader`, `Deputy`)만 집계하며, `OnLeave`, `Wanderer`, `Expelled`, `Withdrawn` 및 `scoreEnabled: false` 비밀벙·사적 공간 모임·일회성 번개는 제외합니다.
+  - **월별 랭킹 이동 (`◀ YYYY년 M월 ▶`, `src/core/monthlyRankingRules.js`):** `이번 달` 랭킹 탭 및 `내 점수 > 이번 달` 필터에서 이전·다음 달로 자유롭게 이동하며 월별 정산 완료 벙(3명 이상, `subUids` 중복 제거, 스냅샷 우선) 기준의 월간 랭킹과 해당 월 참석·기본·원정 내역을 조회합니다. 과거 월을 열람 중일 때는 탭 라벨이 `{M}월`로 바뀌고 `[이번 달]` 복귀 버튼을 제공하며, 선택한 월에 기록이 없을 때는 가장 가까운 직전 활동 월 바로가기 버튼을 표시합니다.
   - `IntersectionObserver` 기반 무한 스크롤(초기 30명, +25명 확장) 및 `[내 위치]` 점프 지원.
 - **4번째 탭: `게임` (`/ranking?sub=games`):**
   - `gameMatches` 불변 매치 기록(SSOT)을 기반으로 Healing78 범위(`scope === 'healing78'`)의 **독립 게임 랭킹**을 집계해 표시합니다.

@@ -6,10 +6,19 @@ import {
   getMeetingConfirmedUids,
   getMemberTotalScore,
   getTierBadgeByScore,
-  isMeetingEligibleForBungScore,
   BUNG_TIER_BADGES
 } from '../core/communityRules';
 import { isHealing78ScoredMeeting } from '../core/spaceRules';
+import {
+  computeMonthlyRankingStats,
+  extractMeetingYearMonth,
+  findNearestPreviousActiveMonth,
+  formatShortMonthLabel,
+  formatYearMonthLabel,
+  getAvailableRankingMonthBounds,
+  getCurrentYearMonth,
+  shiftYearMonth
+} from '../core/monthlyRankingRules';
 import GameLobbyPanel from '../components/games/GameLobbyPanel';
 
 /**
@@ -50,6 +59,7 @@ export default function RankingPage({
   members = [],
   meetings = [],
   scoreLogs = [],
+  communityConfig = {},
   onSelectMember,
   onOpenMeetingDetail,
   initialSubTab = 'total',
@@ -61,9 +71,11 @@ export default function RankingPage({
   onOpenGameRoom,
   onDeleteGameRoom
 }) {
+  const currentYm = useMemo(() => getCurrentYearMonth().ymKey, []);
   const [subTab, setSubTab] = useState(() =>
     VALID_RANKING_SUB_TABS.includes(initialSubTab) ? initialSubTab : 'total'
   ); // 'total' | 'monthly' | 'history' | 'games'
+  const [selectedYm, setSelectedYm] = useState(() => getCurrentYearMonth().ymKey);
   const [searchQuery, setSearchQuery] = useState('');
   const [cityFilter, setCityFilter] = useState('ALL');
   const [historyPeriod, setHistoryPeriod] = useState('all'); // 'all' | 'monthly' | 'yearly'
@@ -91,65 +103,93 @@ export default function RankingPage({
     );
   }, [members]);
 
-  // 이번 달(현재 연월) 실제 정산된 모임 기준 동적 벙점수 매핑 (SSOT)
-  const currentMonthScores = useMemo(() => {
-    const map = new Map();
-    const now = new Date();
-    const ymDash = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-    const ymShort = `${String(now.getFullYear()).slice(2)}${String(now.getMonth() + 1).padStart(2, '0')}`;
+  // 월별 이동 범위 및 정산 완료 모임 기준 월별 벙점수 집계 (SSOT)
+  const monthBounds = useMemo(
+    () => getAvailableRankingMonthBounds(meetings, currentYm),
+    [meetings, currentYm]
+  );
+  const canGoPrevMonth = selectedYm > monthBounds.minYm;
+  const canGoNextMonth = selectedYm < monthBounds.maxYm;
+  const isCurrentMonthSelected = selectedYm === currentYm;
+  const nearestPrevActiveYm = useMemo(
+    () =>
+      findNearestPreviousActiveMonth(monthBounds.activeMonthsDesc, selectedYm),
+    [monthBounds.activeMonthsDesc, selectedYm]
+  );
+  const regionAliases = communityConfig?.regionAliases || {};
 
-    const currentMonthMeetings = meetings.filter((m) => {
-      if (!isHealing78ScoredMeeting(m)) return false;
-      if (m.status !== 'settled') return false;
-      const d = String(m.dateOnly || m.date || '');
-      return d.startsWith(ymDash) || d.startsWith(ymShort);
-    });
+  const selectedMonthResult = useMemo(
+    () =>
+      computeMonthlyRankingStats({
+        meetings,
+        members,
+        yearMonth: selectedYm,
+        regionAliases
+      }),
+    [meetings, members, selectedYm, regionAliases]
+  );
 
-    currentMonthMeetings.forEach((mtg) => {
-      const attendees = getMeetingConfirmedUids(mtg);
-      if (!isMeetingEligibleForBungScore(attendees.length)) return;
-      attendees.forEach((uid) => {
-        const mem = members.find((m) => m.uid === uid);
-        if (!mem) return;
-        const calc = calculateMeetingScoreForMember(mem, mtg.location, {}, {
-          participantCount: attendees.length
-        });
-        const earned = mtg.memberScoreSnapshots?.[uid]?.earned ?? calc.total;
-        map.set(uid, (map.get(uid) || 0) + earned);
-      });
-    });
+  const actualCurrentMonthResult = useMemo(
+    () =>
+      isCurrentMonthSelected
+        ? selectedMonthResult
+        : computeMonthlyRankingStats({
+            meetings,
+            members,
+            yearMonth: currentYm,
+            regionAliases
+          }),
+    [
+      isCurrentMonthSelected,
+      selectedMonthResult,
+      meetings,
+      members,
+      currentYm,
+      regionAliases
+    ]
+  );
 
-    return map;
-  }, [meetings, members]);
+  const getSelectedMonthStats = (m) => {
+    if (!m) return null;
+    return selectedMonthResult.statsByUid.get(m.uid) || null;
+  };
 
-  const getMonthlyScore = (m) => {
+  const getSelectedMonthScore = (m) => {
     if (!m) return 0;
     if (meetings && meetings.length > 0) {
-      return currentMonthScores.get(m.uid) || 0;
+      return selectedMonthResult.statsByUid.get(m.uid)?.totalScore || 0;
+    }
+    return isCurrentMonthSelected ? m.monthlyScore || 0 : 0;
+  };
+
+  const getActualCurrentMonthScore = (m) => {
+    if (!m) return 0;
+    if (meetings && meetings.length > 0) {
+      return actualCurrentMonthResult.statsByUid.get(m.uid)?.totalScore || 0;
     }
     return m.monthlyScore || 0;
   };
 
-  // 이번 달 벙점수 1점 이상 획득한 활동 회원
+  // 선택한 월에 벙점수 1점 이상 획득한 활동 회원
   const monthlyActiveCount = useMemo(() => {
-    return activeMembers.filter((m) => getMonthlyScore(m) > 0).length;
-  }, [activeMembers, currentMonthScores]);
+    return activeMembers.filter((m) => getSelectedMonthScore(m) > 0).length;
+  }, [activeMembers, selectedMonthResult, meetings, isCurrentMonthSelected]);
 
   const cities = useMemo(() => {
     return ['ALL', ...new Set(activeMembers.map((m) => m.city).filter(Boolean))];
   }, [activeMembers]);
 
-  // Reset infinite scroll limit when filter or tab changes
+  // Reset infinite scroll limit when filter, tab, or selected month changes
   useEffect(() => {
     setDisplayLimit(30);
-  }, [subTab, searchQuery, cityFilter]);
+  }, [subTab, searchQuery, cityFilter, selectedYm]);
 
   // Filtered & Sorted Members for Ranking
   const filteredMembers = useMemo(() => {
     return activeMembers
       .filter((m) => {
-        // 이번 달 랭킹 탭에서는 이번 달 벙점수가 0점인 회원 제외
-        if (subTab === 'monthly' && getMonthlyScore(m) <= 0) {
+        // 월간 랭킹 탭에서는 해당 월 벙점수가 0점인 회원 제외
+        if (subTab === 'monthly' && getSelectedMonthScore(m) <= 0) {
           return false;
         }
 
@@ -163,12 +203,20 @@ export default function RankingPage({
       })
       .sort((a, b) => {
         if (subTab === 'monthly') {
-          const diff = getMonthlyScore(b) - getMonthlyScore(a);
+          const diff = getSelectedMonthScore(b) - getSelectedMonthScore(a);
           return diff !== 0 ? diff : getMemberTotalScore(b) - getMemberTotalScore(a);
         }
         return getMemberTotalScore(b) - getMemberTotalScore(a);
       });
-  }, [activeMembers, subTab, searchQuery, cityFilter, currentMonthScores]);
+  }, [
+    activeMembers,
+    subTab,
+    searchQuery,
+    cityFilter,
+    selectedMonthResult,
+    meetings,
+    isCurrentMonthSelected
+  ]);
 
   // Slice displayed items for infinite scroll
   const displayedMembers = useMemo(() => {
@@ -315,26 +363,63 @@ export default function RankingPage({
     const now = new Date();
     const curYearStr = String(now.getFullYear());
     const curYearShort = curYearStr.slice(2);
-    const curMonthStr = String(now.getMonth() + 1).padStart(2, '0');
-    const curYmDash = `${curYearStr}-${curMonthStr}`;
-    const curYmShort = `${curYearShort}${curMonthStr}`;
 
     return fullScoreHistory.filter((item) => {
       const d = item.date;
       if (historyPeriod === 'monthly') {
-        return d.startsWith(curYmDash) || d.startsWith(curYmShort);
+        return extractMeetingYearMonth(d) === selectedYm;
       }
       if (historyPeriod === 'yearly') {
         return d.startsWith(curYearStr) || d.startsWith(curYearShort);
       }
       return true;
     });
-  }, [fullScoreHistory, historyPeriod]);
+  }, [fullScoreHistory, historyPeriod, selectedYm]);
 
   // Milestone Progress
   const myTotalScore = currentUser ? getMemberTotalScore(currentUser) : 0;
   const myTierBadge = currentUser ? getTierBadgeByScore(myTotalScore) : '';
   const milestone = currentUser ? getNextMilestone(myTotalScore) : null;
+
+  const renderMonthNavigator = ({ showMeetingCount = false } = {}) => (
+    <div className="ranking-month-nav" role="group" aria-label="월별 랭킹 이동">
+      <button
+        type="button"
+        className="ranking-month-nav-btn"
+        aria-label="이전 달"
+        disabled={!canGoPrevMonth}
+        onClick={() => setSelectedYm((prev) => shiftYearMonth(prev, -1))}
+      >
+        ◀
+      </button>
+      <div className="ranking-month-label-wrap">
+        <strong>{formatYearMonthLabel(selectedYm)}</strong>
+        {showMeetingCount && selectedMonthResult.meetingCount > 0 && (
+          <span className="ranking-month-count">
+            {selectedMonthResult.meetingCount}벙
+          </span>
+        )}
+        {!isCurrentMonthSelected && (
+          <button
+            type="button"
+            className="ranking-month-today-btn"
+            onClick={() => setSelectedYm(currentYm)}
+          >
+            이번 달
+          </button>
+        )}
+      </div>
+      <button
+        type="button"
+        className="ranking-month-nav-btn"
+        aria-label="다음 달"
+        disabled={!canGoNextMonth}
+        onClick={() => setSelectedYm((prev) => shiftYearMonth(prev, 1))}
+      >
+        ▶
+      </button>
+    </div>
+  );
 
   return (
     <div className="list-container" style={{ paddingBottom: '90px' }}>
@@ -361,7 +446,10 @@ export default function RankingPage({
             className={`ranking-seg-btn ${subTab === 'monthly' ? 'active' : ''}`}
             onClick={() => handleSelectSubTab('monthly')}
           >
-            이번 달 ({monthlyActiveCount})
+            {isCurrentMonthSelected
+              ? '이번 달'
+              : formatShortMonthLabel(selectedYm)}{' '}
+            ({monthlyActiveCount})
           </button>
           {currentUser && (
             <button
@@ -380,6 +468,8 @@ export default function RankingPage({
             게임
           </button>
         </div>
+
+        {subTab === 'monthly' && renderMonthNavigator({ showMeetingCount: true })}
 
         {subTab !== 'history' && subTab !== 'games' && (
           <div className="ranking-filter-bar">
@@ -414,7 +504,12 @@ export default function RankingPage({
             <div className="my-rank-content">
               <div className="my-rank-title">
                 {currentUser.realName || currentUser.nickname}님의{' '}
-                {subTab === 'monthly' ? '이번 달' : '누적'} 순위
+                {subTab === 'monthly'
+                  ? isCurrentMonthSelected
+                    ? '이번 달'
+                    : formatYearMonthLabel(selectedYm)
+                  : '누적'}{' '}
+                순위
               </div>
               <div className="my-rank-stats">
                 <span className="my-rank-number">{myRankIndex + 1}위</span>
@@ -422,7 +517,11 @@ export default function RankingPage({
                   / 총 {filteredMembers.length}명
                 </span>
                 <span className="my-rank-score">
-                  ({subTab === 'monthly' ? `${getMonthlyScore(currentUser)}점` : `${myTotalScore}점`})
+                  (
+                  {subTab === 'monthly'
+                    ? `${getSelectedMonthScore(currentUser)}점`
+                    : `${myTotalScore}점`}
+                  )
                 </span>
               </div>
             </div>
@@ -466,7 +565,9 @@ export default function RankingPage({
             </div>
             <div className="score-dash-card">
               <span className="dash-label">이번 달 벙점수</span>
-              <span className="dash-value">{getMonthlyScore(currentUser)}점</span>
+              <span className="dash-value">
+                {getActualCurrentMonthScore(currentUser)}점
+              </span>
             </div>
             <div className="score-dash-card">
               <span className="dash-label">점수 구성</span>
@@ -519,6 +620,9 @@ export default function RankingPage({
               올해
             </button>
           </div>
+
+          {historyPeriod === 'monthly' &&
+            renderMonthNavigator({ showMeetingCount: false })}
 
           {filteredScoreHistory.length === 0 ? (
             <p className="muted-text" style={{ marginTop: '8px' }}>
@@ -585,17 +689,35 @@ export default function RankingPage({
             ========================================================================= */
         <section className="list-section">
           {displayedMembers.length === 0 ? (
-            <p className="muted-text" style={{ padding: '24px 0', textAlign: 'center' }}>
-              {subTab === 'monthly'
-                ? '이번 달 아직 벙점수를 획득한 회원이 없습니다.'
-                : '조건에 해당하는 회원이 없습니다.'}
-            </p>
+            <div className="ranking-month-empty">
+              <p className="muted-text" style={{ margin: 0 }}>
+                {subTab === 'monthly'
+                  ? searchQuery.trim() || cityFilter !== 'ALL'
+                    ? '조건에 해당하는 회원이 없습니다.'
+                    : `${formatYearMonthLabel(selectedYm)} 벙점수 기록이 없습니다.`
+                  : '조건에 해당하는 회원이 없습니다.'}
+              </p>
+              {subTab === 'monthly' &&
+                !searchQuery.trim() &&
+                cityFilter === 'ALL' &&
+                nearestPrevActiveYm && (
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    onClick={() => setSelectedYm(nearestPrevActiveYm)}
+                  >
+                    {formatYearMonthLabel(nearestPrevActiveYm)} 랭킹 보기
+                  </button>
+                )}
+            </div>
           ) : (
             <div className="divider-list">
               {displayedMembers.map((member, index) => {
+                const mStats =
+                  subTab === 'monthly' ? getSelectedMonthStats(member) : null;
                 const displayScore =
                   subTab === 'monthly'
-                    ? getMonthlyScore(member)
+                    ? getSelectedMonthScore(member)
                     : getMemberTotalScore(member);
 
                 const isMe = currentUser && member.uid === currentUser.uid;
@@ -633,8 +755,17 @@ export default function RankingPage({
                           </span>
                         </div>
                         <div className="sub-meta">
-                          참석 {member.attendanceCount || 0}회 · 기본 {member.baseScore || 0}점 · 원정{' '}
-                          {member.expeditionScore || 0}점 · 이벤트 {member.eventScore || 0}점
+                          {subTab === 'monthly' && mStats ? (
+                            <>
+                              참석 {mStats.attendanceCount}회 · 기본 {mStats.baseScore}점 · 원정{' '}
+                              {mStats.expeditionScore}점
+                            </>
+                          ) : (
+                            <>
+                              참석 {member.attendanceCount || 0}회 · 기본 {member.baseScore || 0}점 · 원정{' '}
+                              {member.expeditionScore || 0}점 · 이벤트 {member.eventScore || 0}점
+                            </>
+                          )}
                         </div>
                       </div>
                     </div>

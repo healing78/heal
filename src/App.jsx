@@ -3533,6 +3533,7 @@ export default function App() {
           members={members}
           meetings={meetings}
           scoreLogs={scoreLogs}
+          communityConfig={communityConfig}
           onSelectMember={handleSelectMember}
           onOpenMeetingDetail={handleOpenMeetingDetail}
           initialSubTab={rankingSubTab}
