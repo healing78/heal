@@ -13,7 +13,7 @@ import {
 } from '../core/spaceRules';
 import { buildUnifiedMessageStream } from '../core/messageStreamAggregator';
 import { buildMentionCandidates } from '../core/mentionRules';
-import TweetComposer from '../components/feed/TweetComposer';
+import FloatingTweetComposer from '../components/feed/FloatingTweetComposer';
 import TweetFeed from '../components/feed/TweetFeed';
 import { useArmedAction } from '../utils/useArmedAction';
 
@@ -1105,7 +1105,7 @@ export default function HomePage({
         {homeTab === 'messages' && showCreatorPanel && renderCreatorPanel()}
       </section>
 
-      {/* TAB 1: 메세지 (1-line notice bar + collapsible composer + timeline) */}
+      {/* TAB 1: 메세지 (1-line notice bar + timeline + floating composer) */}
       {homeTab === 'messages' && (
         <section className="list-section stack-gap home-messages-section">
           {showHealingSummary && noticeList.length > 0 && (
@@ -1332,24 +1332,6 @@ export default function HomePage({
             </div>
           )}
 
-          {actorUid && targetSpaces.length > 0 && onCreatePost && (
-            <TweetComposer
-              canonicalUid={actorUid}
-              authorName={defaultAuthorName}
-              targetSpaces={targetSpaces}
-              defaultSpaceId={defaultComposerSpaceId}
-              attachableMeetings={attachableMeetings}
-              communityConfig={communityConfig}
-              mentionCandidatesBySpace={mentionCandidatesBySpace}
-              defaultMentionCandidates={
-                mentionCandidatesBySpace[defaultComposerSpaceId] || []
-              }
-              collapsible={true}
-              placeholder="메세지를 남겨보세요 (#해시태그 · @멘션)"
-              onCreatePost={handleCreatePostScoped}
-            />
-          )}
-
           <TweetFeed
             posts={filteredPosts}
             activityItems={streamActivityItems}
@@ -1386,6 +1368,24 @@ export default function HomePage({
                 : '메세지가 없습니다.'
             }
           />
+
+          {actorUid && targetSpaces.length > 0 && onCreatePost && (
+            <FloatingTweetComposer
+              canonicalUid={actorUid}
+              authorName={defaultAuthorName}
+              targetSpaces={targetSpaces}
+              defaultSpaceId={defaultComposerSpaceId}
+              attachableMeetings={attachableMeetings}
+              communityConfig={communityConfig}
+              mentionCandidatesBySpace={mentionCandidatesBySpace}
+              defaultMentionCandidates={
+                mentionCandidatesBySpace[defaultComposerSpaceId] || []
+              }
+              placeholder="메세지를 남겨보세요 (#해시태그 · @멘션)"
+              closeNonce={(openMentionsNonce || 0) + (focusPostIntent?.nonce || 0)}
+              onCreatePost={handleCreatePostScoped}
+            />
+          )}
         </section>
       )}
 

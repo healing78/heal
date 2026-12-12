@@ -64,6 +64,13 @@ export default function TweetComposer({
   mentionCandidatesBySpace = {},
   defaultMentionCandidates = [],
   collapsible = false,
+  isModal = false,
+  isOpen = true,
+  focusTrigger = 0,
+  onDraftChange = null,
+  onSubmittingChange = null,
+  onCancel = null,
+  onSubmitted = null,
   placeholder = '소식을 남겨보세요 (#해시태그 · @멘션)',
   onCreatePost
 }) {
@@ -125,6 +132,51 @@ export default function TweetComposer({
     setSelectedMeetingId('');
     pickedMentionsRef.current = [];
   }, [activeSpaceId]);
+
+  useEffect(() => {
+    onDraftChange?.(
+      Boolean(content.trim() || images.length > 0 || selectedMeetingId)
+    );
+  }, [content, images.length, selectedMeetingId, onDraftChange]);
+
+  useEffect(() => {
+    onSubmittingChange?.(Boolean(isSubmitting || isCompressing));
+  }, [isSubmitting, isCompressing, onSubmittingChange]);
+
+  useEffect(() => {
+    if (!isOpen || lockSpaceId) return;
+    if (content.trim() || images.length > 0 || selectedMeetingId) return;
+    if (
+      defaultSpaceId &&
+      targetSpaces.some((s) => s && String(s.id) === String(defaultSpaceId))
+    ) {
+      setSelectedSpaceId(String(defaultSpaceId));
+    } else if (targetSpaces.length > 0 && targetSpaces[0]?.id) {
+      setSelectedSpaceId(String(targetSpaces[0].id));
+    }
+  }, [
+    isOpen,
+    lockSpaceId,
+    defaultSpaceId,
+    targetSpaces,
+    content,
+    images.length,
+    selectedMeetingId
+  ]);
+
+  useEffect(() => {
+    if (!focusTrigger || focusTrigger <= 0) return undefined;
+    const timerId = setTimeout(() => {
+      const el = textareaRef.current;
+      if (!el) return;
+      el.focus();
+      const len = String(el.value || '').length;
+      if (typeof el.setSelectionRange === 'function') {
+        el.setSelectionRange(len, len);
+      }
+    }, 40);
+    return () => clearTimeout(timerId);
+  }, [focusTrigger]);
 
   const hashtags = useMemo(() => extractHashtags(content), [content]);
 
@@ -307,6 +359,7 @@ export default function TweetComposer({
       if (collapsible) {
         setIsExpanded(false);
       }
+      onSubmitted?.();
     } catch (err) {
       console.error('Failed to create post:', err);
       setErrorMsg(err?.message || '게시글 저장에 실패했습니다.');
@@ -361,16 +414,24 @@ export default function TweetComposer({
   return (
     <form
       onSubmit={handleSubmit}
-      className="tweet-composer"
-      style={{
-        background: 'var(--color-surface, #ffffff)',
-        border: '1px solid var(--color-border, #cbd5e1)',
-        borderRadius: 'var(--radius-base, 6px)',
-        padding: '12px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '10px'
-      }}
+      className={`tweet-composer${isModal ? ' is-modal' : ''}`}
+      style={
+        isModal
+          ? {
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px'
+            }
+          : {
+              background: 'var(--color-surface, #ffffff)',
+              border: '1px solid var(--color-border, #cbd5e1)',
+              borderRadius: 'var(--radius-base, 6px)',
+              padding: '12px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px'
+            }
+      }
     >
       {sharedFileInput}
       {!lockSpaceId && targetSpaces.length > 1 && (
@@ -420,7 +481,7 @@ export default function TweetComposer({
 
       <MentionTextInput
         multiline={true}
-        rows={3}
+        rows={isModal ? 4 : 3}
         popupPlacement="below"
         inputRef={textareaRef}
         maxLength={MAX_CONTENT_LENGTH}
@@ -438,7 +499,7 @@ export default function TweetComposer({
         style={{
           width: '100%',
           resize: 'vertical',
-          minHeight: '72px',
+          minHeight: isModal ? '96px' : '72px',
           padding: '10px',
           borderRadius: 'var(--radius-base, 6px)',
           border: '1px solid var(--color-divider, #e2e8f0)',
@@ -685,7 +746,7 @@ export default function TweetComposer({
           >
             {content.length}/{MAX_CONTENT_LENGTH}
           </span>
-          {collapsible && (
+          {collapsible ? (
             <button
               type="button"
               className="btn btn-outline btn-sm"
@@ -694,6 +755,17 @@ export default function TweetComposer({
             >
               접기
             </button>
+          ) : (
+            typeof onCancel === 'function' && (
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                disabled={isSubmitting || isCompressing}
+                onClick={onCancel}
+              >
+                닫기
+              </button>
+            )
           )}
           <button
             type="submit"

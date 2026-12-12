@@ -37,7 +37,7 @@ import {
   updateSpaceMemberProfile,
   updateSpaceMemberRole
 } from '../services/spaceService';
-import TweetComposer from '../components/feed/TweetComposer';
+import FloatingTweetComposer from '../components/feed/FloatingTweetComposer';
 import TweetFeed from '../components/feed/TweetFeed';
 import GameLobbyPanel from '../components/games/GameLobbyPanel';
 import ErrorBoundary from '../components/ErrorBoundary';
@@ -2412,21 +2412,6 @@ export default function PrivateSpacePage({
       {/* Space Twitter Feed */}
       <section className="list-section stack-gap">
         <h2 style={{ margin: 0 }}>메세지</h2>
-        {canPostInSpace && onCreatePost && (
-          <TweetComposer
-            canonicalUid={actorUid}
-            authorName={authorDisplayName}
-            targetSpaces={[{ id: space.id, label: space.name }]}
-            defaultSpaceId={space.id}
-            lockSpaceId={space.id}
-            attachableMeetings={attachableMeetings}
-            mentionCandidatesBySpace={{ [space.id]: spaceMentionCandidates }}
-            defaultMentionCandidates={spaceMentionCandidates}
-            collapsible={true}
-            placeholder="메세지를 남겨보세요 (#해시태그 · @멘션)"
-            onCreatePost={onCreatePost}
-          />
-        )}
         <TweetFeed
           posts={spacePosts}
           activityItems={spaceActivityItems}
@@ -2490,6 +2475,23 @@ export default function PrivateSpacePage({
           ))}
         </div>
       </section>
+
+      {canPostInSpace && onCreatePost && (
+        <FloatingTweetComposer
+          key={space.id}
+          canonicalUid={actorUid}
+          authorName={authorDisplayName}
+          targetSpaces={[{ id: space.id, label: space.name }]}
+          defaultSpaceId={space.id}
+          lockSpaceId={space.id}
+          attachableMeetings={attachableMeetings}
+          mentionCandidatesBySpace={{ [space.id]: spaceMentionCandidates }}
+          defaultMentionCandidates={spaceMentionCandidates}
+          placeholder="메세지를 남겨보세요 (#해시태그 · @멘션)"
+          closeNonce={(openMentionsNonce || 0) + (focusPostIntent?.nonce || 0)}
+          onCreatePost={onCreatePost}
+        />
+      )}
     </div>
   );
 }
