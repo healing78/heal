@@ -4,6 +4,7 @@ import {
   extractHashtags,
   HEALING78_SPACE_ID
 } from '../../core/spaceRules';
+import { extractMentionsFromText } from '../../core/mentionRules';
 import { ACTIVITY_CATEGORIES } from '../../core/messageStreamAggregator';
 import {
   getGoogleDriveBridgeUrl,
@@ -15,10 +16,11 @@ import {
 } from '../../services/spaceService';
 import { compressImage } from '../../utils/mediaCompressor';
 import { useArmedAction } from '../../utils/useArmedAction';
+import MentionText from './MentionText';
+import MentionTextInput from './MentionTextInput';
 
 const PAGE_CHUNK = 20;
 const MAX_REPLY_LENGTH = 500;
-const HASHTAG_TOKEN_REGEX = /(#[\uAC00-\uD7A3\u3131-\u318E\u1100-\u11FFa-zA-Z0-9_]+)/g;
 const SAFE_AVATAR_BG = [
   '#e2e8f0',
   '#dbeafe',
@@ -83,51 +85,18 @@ function normalizeImageList(rawImages) {
     .filter(Boolean);
 }
 
-function renderContentWithHashtags(text, onSelectTag) {
-  const str = String(text || '');
-  if (!str) return null;
-  const parts = str.split(HASHTAG_TOKEN_REGEX);
-  return parts.map((part, idx) => {
-    if (part.startsWith('#') && part.length > 1) {
-      const normalized = part
-        .slice(1)
-        .replace(/[A-Z]/g, (ch) => ch.toLowerCase());
-      return (
-        <button
-          key={`tag_${idx}`}
-          type="button"
-          className="hashtag-token"
-          onClick={(e) => {
-            e.stopPropagation();
-            onSelectTag(normalized);
-          }}
-          style={{
-            border: 'none',
-            background: 'transparent',
-            padding: 0,
-            margin: 0,
-            color: 'var(--color-primary, #1e293b)',
-            fontWeight: 700,
-            fontSize: 'inherit',
-            fontFamily: 'inherit',
-            cursor: 'pointer',
-            textDecoration: 'underline',
-            textUnderlineOffset: '2px'
-          }}
-        >
-          {part}
-        </button>
-      );
-    }
-    return <React.Fragment key={`txt_${idx}`}>{part}</React.Fragment>;
-  });
-}
-
 export default function TweetFeed({
   posts = [],
   activityItems = [],
+  mentionItems = [],
+  unreadMentionCount = 0,
+  lastMentionSeenAt = '',
+  mentionCandidatesBySpace = {},
+  defaultMentionCandidates = [],
+  openMentionsNonce = 0,
   canonicalUid = '',
   authorName = '',
+  userUids = null,
   adminSpaceIds = [],
   spaceNamesMap = {},
   communityConfig = {},
@@ -140,6 +109,8 @@ export default function TweetFeed({
   onToggleReplyLike,
   onOpenMeeting,
   onOpenActivityTarget,
+  onMarkMentionsSeen = null,
+  onSelectMentionMember = null,
   focusPostIntent = null,
   showCategoryBar = false,
   emptyText = '게시글이 없습니다.'
@@ -150,7 +121,18 @@ export default function TweetFeed({
   const [activeHashtag, setActiveHashtag] = useState('');
   const [displayLimit, setDisplayLimit] = useState(PAGE_CHUNK);
   const [focusedPostId, setFocusedPostId] = useState('');
+  const [seenCutoffMs, setSeenCutoffMs] = useState(() =>
+    lastMentionSeenAt ? Date.parse(String(lastMentionSeenAt)) || 0 : 0
+  );
   const sentinelRef = useRef(null);
+  const focusTimersRef = useRef({ scroll: null, clear: null });
+  const quotePickedMentionsRef = useRef([]);
+  const replyPickedMentionsRef = useRef({});
+
+  const resolveCandidatesForSpace = (spaceId) =>
+    mentionCandidatesBySpace[String(spaceId || '')] ||
+    defaultMentionCandidates ||
+    [];
 
   const [expandedReplyIds, setExpandedReplyIds] = useState(() => new Set());
   const [repostingPostId, setRepostingPostId] = useState(null);
@@ -189,6 +171,29 @@ export default function TweetFeed({
   const filteredAndSortedItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const tagFilter = activeHashtag.trim().toLowerCase();
+
+    if (activeCategory === 'mentions' && !tagFilter) {
+      return (mentionItems || [])
+        .filter((item) => {
+          if (!item) return false;
+          if (!q) return true;
+          const haystacks = [
+            item.content,
+            item.actorName,
+            item.contextTitle,
+            item.badgeLabel,
+            item.spaceName
+          ]
+            .filter(Boolean)
+            .map((s) => String(s).toLowerCase());
+          return haystacks.some((h) => h.includes(q));
+        })
+        .sort(
+          (a, b) =>
+            (b?.sortMs || 0) - (a?.sortMs || 0) ||
+            String(b?.createdAt || '').localeCompare(String(a?.createdAt || ''))
+        );
+    }
 
     const postEntries = (posts || [])
       .filter(Boolean)
@@ -270,18 +275,32 @@ export default function TweetFeed({
 
       return String(b?.createdAt || '').localeCompare(String(a?.createdAt || ''));
     });
-  }, [posts, activityItems, activeCategory, sortBy, searchQuery, activeHashtag]);
+  }, [
+    posts,
+    activityItems,
+    mentionItems,
+    activeCategory,
+    sortBy,
+    searchQuery,
+    activeHashtag
+  ]);
 
   const displayedItems = useMemo(
     () => filteredAndSortedItems.slice(0, displayLimit),
     [filteredAndSortedItems, displayLimit]
   );
 
-  useEffect(() => {
-    const targetId = focusPostIntent?.postId;
-    if (!targetId) return undefined;
-
+  const focusLocalPost = (targetId) => {
+    if (!targetId) return;
     const strId = String(targetId);
+
+    if (focusTimersRef.current.scroll) {
+      clearTimeout(focusTimersRef.current.scroll);
+    }
+    if (focusTimersRef.current.clear) {
+      clearTimeout(focusTimersRef.current.clear);
+    }
+
     setActiveCategory('all');
     setSearchQuery('');
     setActiveHashtag('');
@@ -291,17 +310,14 @@ export default function TweetFeed({
       return next;
     });
 
-    const matchIndex = filteredAndSortedItems.findIndex(
-      (item) => item && String(item.id) === strId
-    );
     const rawIndex = (posts || []).findIndex(
       (p) => p && String(p.id) === strId
     );
-    const targetIdx = Math.max(matchIndex, rawIndex, 0);
+    const targetIdx = Math.max(rawIndex, 0);
     setDisplayLimit((prev) => Math.max(prev, targetIdx + PAGE_CHUNK));
     setFocusedPostId(strId);
 
-    const scrollTimer = setTimeout(() => {
+    focusTimersRef.current.scroll = setTimeout(() => {
       if (typeof document !== 'undefined') {
         const escaped =
           typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
@@ -314,15 +330,40 @@ export default function TweetFeed({
       }
     }, 160);
 
-    const clearTimer = setTimeout(() => {
+    focusTimersRef.current.clear = setTimeout(() => {
       setFocusedPostId((prev) => (prev === strId ? '' : prev));
     }, 2500);
+  };
 
-    return () => {
-      clearTimeout(scrollTimer);
-      clearTimeout(clearTimer);
-    };
+  useEffect(() => {
+    const targetId = focusPostIntent?.postId;
+    if (!targetId) return undefined;
+    focusLocalPost(targetId);
+    return undefined;
   }, [focusPostIntent?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!openMentionsNonce) return;
+    const prevSeenMs = lastMentionSeenAt
+      ? Date.parse(String(lastMentionSeenAt)) || 0
+      : 0;
+    setSeenCutoffMs(prevSeenMs);
+    setActiveCategory('mentions');
+    setSearchQuery('');
+    setActiveHashtag('');
+    onMarkMentionsSeen?.();
+  }, [openMentionsNonce]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    return () => {
+      if (focusTimersRef.current.scroll) {
+        clearTimeout(focusTimersRef.current.scroll);
+      }
+      if (focusTimersRef.current.clear) {
+        clearTimeout(focusTimersRef.current.clear);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!sentinelRef.current) return undefined;
@@ -384,6 +425,7 @@ export default function TweetFeed({
         thumbUrl: '',
         mimeType: 'image/jpeg',
         replyToReplyId: null,
+        replyToUid: '',
         replyToAuthorName: '',
         ...(prev[postId] || {}),
         ...patch
@@ -463,14 +505,24 @@ export default function TweetFeed({
         }
       }
 
+      const spaceCands = resolveCandidatesForSpace(post.spaceId);
+      const { mentionUids, mentionGroups } = extractMentionsFromText(
+        cleanText,
+        spaceCands,
+        replyPickedMentionsRef.current[post.id] || []
+      );
+
       const simulatedReply = {
         id: 'rep_00000000',
         authorUid: String(canonicalUid),
         authorName: String(authorName || '').trim() || '회원',
         content: cleanText,
+        mentionUids,
+        mentionGroups,
         imageUrl: finalImageUrl,
         thumbUrl: finalThumbUrl,
         replyToReplyId: draft.replyToReplyId || null,
+        replyToUid: draft.replyToUid || '',
         replyToAuthorName: draft.replyToAuthorName || '',
         likes: [],
         createdAt: new Date().toISOString()
@@ -493,12 +545,16 @@ export default function TweetFeed({
         authorUid: String(canonicalUid),
         authorName: String(authorName || '').trim() || '회원',
         content: cleanText,
+        mentionUids,
+        mentionGroups,
         imageUrl: finalImageUrl,
         thumbUrl: finalThumbUrl,
         replyToReplyId: draft.replyToReplyId || null,
+        replyToUid: draft.replyToUid || '',
         replyToAuthorName: draft.replyToAuthorName || ''
       });
 
+      delete replyPickedMentionsRef.current[post.id];
       setReplyDrafts((prev) => {
         const next = { ...prev };
         delete next[post.id];
@@ -530,6 +586,13 @@ export default function TweetFeed({
     setRepostError('');
 
     try {
+      const spaceCands = resolveCandidatesForSpace(sourcePost.spaceId);
+      const { mentionUids, mentionGroups } = extractMentionsFromText(
+        cleanQuote,
+        spaceCands,
+        quotePickedMentionsRef.current
+      );
+
       const candidateRepost = {
         id: 'post_0000000000',
         spaceId: sourcePost.spaceId,
@@ -537,6 +600,8 @@ export default function TweetFeed({
         authorName: String(authorName || '').trim() || '회원',
         content: cleanQuote,
         hashtags: extractHashtags(cleanQuote),
+        mentionUids,
+        mentionGroups,
         images: [],
         attachedMeeting: null,
         repostOf: {
@@ -567,10 +632,13 @@ export default function TweetFeed({
         authorUid: String(canonicalUid),
         authorName: String(authorName || '').trim() || '회원',
         content: cleanQuote,
+        mentionUids,
+        mentionGroups,
         repostOfPost: sourcePost,
         isQuote: Boolean(cleanQuote)
       });
 
+      quotePickedMentionsRef.current = [];
       setRepostingPostId(null);
       setQuoteContent('');
       setRepostError('');
@@ -584,7 +652,7 @@ export default function TweetFeed({
 
   return (
     <div className="tweet-feed" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-      {(showCategoryBar || activityItems.length > 0) && (
+      {(showCategoryBar || activityItems.length > 0 || mentionItems.length > 0) && (
         <div className="message-category-bar" role="tablist" aria-label="메세지 분류">
           {ACTIVITY_CATEGORIES.map((cat) => (
             <button
@@ -595,9 +663,23 @@ export default function TweetFeed({
               className={`home-feed-filter-chip ${
                 activeCategory === cat.key ? 'active' : ''
               }`}
-              onClick={() => setActiveCategory(cat.key)}
+              onClick={() => {
+                if (cat.key === 'mentions') {
+                  const prevSeenMs = lastMentionSeenAt
+                    ? Date.parse(String(lastMentionSeenAt)) || 0
+                    : 0;
+                  setSeenCutoffMs(prevSeenMs);
+                  onMarkMentionsSeen?.();
+                }
+                setActiveCategory(cat.key);
+              }}
             >
-              {cat.label}
+              <span>{cat.label}</span>
+              {cat.key === 'mentions' && unreadMentionCount > 0 && (
+                <span className="mention-cat-badge">
+                  {unreadMentionCount > 99 ? '99+' : unreadMentionCount}
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -723,14 +805,116 @@ export default function TweetFeed({
             background: 'var(--color-subtle-bg, #f8fafc)'
           }}
         >
-          {emptyText}
+          {activeCategory === 'mentions'
+            ? searchQuery.trim()
+              ? '검색 결과가 없습니다.'
+              : '나를 멘션한 내용이 없습니다.'
+            : emptyText}
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
           {displayedItems.map((entry) => {
+            if (entry.streamKind === 'mention') {
+              const timeLabel = formatCompactTimestamp(entry.createdAt);
+              const isUnread = Boolean((entry.sortMs || 0) > seenCutoffMs);
+              const cardCandidates = resolveCandidatesForSpace(entry.spaceId);
+              const canOpenSource = Boolean(
+                entry.target &&
+                  (onOpenActivityTarget ||
+                    (entry.target.kind === 'post' && entry.target.postId))
+              );
+
+              return (
+                <article
+                  key={entry.id}
+                  className={`tweet-card activity-card mention-inbox-card ${
+                    isUnread ? 'is-unread' : ''
+                  }`}
+                >
+                  <div className="activity-card-header">
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        flexWrap: 'wrap',
+                        minWidth: 0
+                      }}
+                    >
+                      {isUnread && (
+                        <span className="mention-unread-dot" aria-label="새 멘션" />
+                      )}
+                      <span className="activity-badge">{entry.badgeLabel}</span>
+                      <strong
+                        className="tweet-author-name"
+                        style={{ color: 'var(--color-text, #0f172a)' }}
+                      >
+                        {entry.actorName || '회원'}
+                      </strong>
+                      {entry.contextTitle && (
+                        <span className="activity-context-tag">
+                          {entry.contextTitle}
+                        </span>
+                      )}
+                    </div>
+                    {timeLabel && (
+                      <span className="sub-meta" style={{ flexShrink: 0 }}>
+                        {timeLabel}
+                      </span>
+                    )}
+                  </div>
+
+                  {entry.content && (
+                    <div
+                      className="tweet-body"
+                      style={{ color: 'var(--color-text, #0f172a)' }}
+                    >
+                      <MentionText
+                        text={entry.content}
+                        candidates={cardCandidates}
+                        userUids={userUids}
+                        onSelectMentionMember={onSelectMentionMember}
+                      />
+                    </div>
+                  )}
+
+                  <div className="activity-card-footer">
+                    {entry.spaceName && (
+                      <span className="sub-meta" style={{ fontSize: '11.5px' }}>
+                        {entry.spaceName}
+                      </span>
+                    )}
+                    {canOpenSource && (
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm activity-source-btn"
+                        style={{ marginLeft: 'auto' }}
+                        onClick={() => {
+                          if (
+                            entry.target?.kind === 'post' &&
+                            entry.target?.postId &&
+                            (posts || []).some(
+                              (p) => p && String(p.id) === String(entry.target.postId)
+                            )
+                          ) {
+                            focusLocalPost(entry.target.postId);
+                            return;
+                          }
+                          onOpenActivityTarget?.(entry.target);
+                        }}
+                      >
+                        원본 보기
+                      </button>
+                    )}
+                  </div>
+                </article>
+              );
+            }
+
             if (entry.streamKind === 'activity') {
               const images = normalizeImageList(entry.images || []);
               const timeLabel = formatCompactTimestamp(entry.createdAt);
+              const activityCandidates = resolveCandidatesForSpace(entry.spaceId);
 
               if (entry.displayStyle === 'compact') {
                 return (
@@ -806,7 +990,12 @@ export default function TweetFeed({
 
                   {entry.content && (
                     <div className="tweet-body" style={{ color: 'var(--color-text, #0f172a)' }}>
-                      {entry.content}
+                      <MentionText
+                        text={entry.content}
+                        candidates={activityCandidates}
+                        userUids={userUids}
+                        onSelectMentionMember={onSelectMentionMember}
+                      />
                     </div>
                   )}
 
@@ -1017,19 +1206,25 @@ export default function TweetFeed({
 
                 {/* Post Body Content */}
                 {post.content && (
-                  <div
-                    style={{
-                      fontSize: '14px',
-                      lineHeight: 1.55,
-                      color: 'var(--color-text, #0f172a)',
-                      whiteSpace: 'pre-wrap',
-                      wordBreak: 'break-word'
-                    }}
-                  >
-                    {renderContentWithHashtags(post.content, (tag) =>
-                      setActiveHashtag((prev) => (prev === tag ? '' : tag))
-                    )}
-                  </div>
+                    <div
+                      style={{
+                        fontSize: '14px',
+                        lineHeight: 1.55,
+                        color: 'var(--color-text, #0f172a)',
+                        whiteSpace: 'pre-wrap',
+                        wordBreak: 'break-word'
+                      }}
+                    >
+                      <MentionText
+                        text={post.content}
+                        candidates={resolveCandidatesForSpace(post.spaceId)}
+                        userUids={userUids}
+                        onSelectHashtag={(tag) =>
+                          setActiveHashtag((prev) => (prev === tag ? '' : tag))
+                        }
+                        onSelectMentionMember={onSelectMentionMember}
+                      />
+                    </div>
                 )}
 
                 {/* Nested Quote / Repost Card */}
@@ -1082,7 +1277,17 @@ export default function TweetFeed({
                               wordBreak: 'break-word'
                             }}
                           >
-                            {post.repostOf.content}
+                            <MentionText
+                              text={post.repostOf.content}
+                              candidates={resolveCandidatesForSpace(
+                                post.repostOf.spaceId || post.spaceId
+                              )}
+                              userUids={userUids}
+                              onSelectHashtag={(tag) =>
+                                setActiveHashtag((prev) => (prev === tag ? '' : tag))
+                              }
+                              onSelectMentionMember={onSelectMentionMember}
+                            />
                           </div>
                         )}
                         {quoteImages.length > 0 && (
@@ -1361,13 +1566,22 @@ export default function TweetFeed({
                       gap: '8px'
                     }}
                   >
-                    <textarea
+                    <MentionTextInput
+                      multiline={true}
                       rows={2}
+                      popupPlacement="below"
                       maxLength={MAX_REPLY_LENGTH}
-                      placeholder="인용 코멘트 (선택)"
-                      aria-label="인용 코멘트"
+                      placeholder="인용 코멘트 (#해시태그 · @멘션)"
+                      ariaLabel="인용 코멘트"
                       value={quoteContent}
-                      onChange={(e) => setQuoteContent(e.target.value)}
+                      candidates={resolveCandidatesForSpace(post.spaceId)}
+                      onMentionPicked={(cand) => {
+                        quotePickedMentionsRef.current = [
+                          ...quotePickedMentionsRef.current,
+                          cand
+                        ];
+                      }}
+                      onChange={(nextVal) => setQuoteContent(nextVal)}
                       style={{
                         width: '100%',
                         padding: '8px',
@@ -1531,6 +1745,7 @@ export default function TweetFeed({
                                       onClick={() =>
                                         updateReplyDraft(post.id, {
                                           replyToReplyId: rep.id,
+                                          replyToUid: rep.authorUid || '',
                                           replyToAuthorName: rep.authorName || '회원'
                                         })
                                       }
@@ -1581,6 +1796,13 @@ export default function TweetFeed({
                                 >
                                   {rep.replyToAuthorName && (
                                     <span
+                                      className={`mention-token ${
+                                        rep.replyToUid &&
+                                        userUids instanceof Set &&
+                                        userUids.has(String(rep.replyToUid))
+                                          ? 'is-mention-me'
+                                          : ''
+                                      }`}
                                       style={{
                                         fontWeight: 700,
                                         color: 'var(--color-text, #0f172a)',
@@ -1590,7 +1812,17 @@ export default function TweetFeed({
                                       @{rep.replyToAuthorName}
                                     </span>
                                   )}
-                                  {rep.content}
+                                  <MentionText
+                                    text={rep.content}
+                                    candidates={resolveCandidatesForSpace(post.spaceId)}
+                                    userUids={userUids}
+                                    onSelectHashtag={(tag) =>
+                                      setActiveHashtag((prev) =>
+                                        prev === tag ? '' : tag
+                                      )
+                                    }
+                                    onSelectMentionMember={onSelectMentionMember}
+                                  />
                                 </div>
                               )}
 
@@ -1672,6 +1904,7 @@ export default function TweetFeed({
                               onClick={() =>
                                 updateReplyDraft(post.id, {
                                   replyToReplyId: null,
+                                  replyToUid: '',
                                   replyToAuthorName: ''
                                 })
                               }
@@ -1784,18 +2017,28 @@ export default function TweetFeed({
                             />
                           </label>
 
-                          <input
-                            type="text"
+                          <MentionTextInput
+                            multiline={false}
+                            popupPlacement="above"
                             maxLength={MAX_REPLY_LENGTH}
-                            placeholder="답글 입력"
-                            aria-label="답글 입력"
+                            placeholder="답글 입력 (@멘션)"
+                            ariaLabel="답글 입력"
                             value={replyDraft.text || ''}
-                            onChange={(e) =>
-                              updateReplyDraft(post.id, { text: e.target.value })
+                            candidates={resolveCandidatesForSpace(post.spaceId)}
+                            onMentionPicked={(cand) => {
+                              const prevList =
+                                replyPickedMentionsRef.current[post.id] || [];
+                              replyPickedMentionsRef.current[post.id] = [
+                                ...prevList,
+                                cand
+                              ];
+                            }}
+                            onChange={(nextVal) =>
+                              updateReplyDraft(post.id, { text: nextVal })
                             }
+                            wrapperStyle={{ flex: 1, minWidth: 0 }}
                             style={{
-                              flex: 1,
-                              minWidth: 0,
+                              width: '100%',
                               height: '34px',
                               padding: '6px 10px',
                               borderRadius: 'var(--radius-base, 6px)',

@@ -12,6 +12,7 @@ import {
   SPACE_CATEGORIES
 } from '../core/spaceRules';
 import { buildUnifiedMessageStream } from '../core/messageStreamAggregator';
+import { buildMentionCandidates } from '../core/mentionRules';
 import TweetComposer from '../components/feed/TweetComposer';
 import TweetFeed from '../components/feed/TweetFeed';
 import { useArmedAction } from '../utils/useArmedAction';
@@ -39,6 +40,12 @@ export default function HomePage({
   gameRooms = [],
   gameMatches = [],
   activityEvents = [],
+  mentionItems = [],
+  unreadMentionCount = 0,
+  lastMentionSeenAt = '',
+  openMentionsNonce = 0,
+  onMarkMentionsSeen = null,
+  onSelectMentionMember = null,
   onOpenActivityTarget = null,
   expandNoticeNonce = 0,
   focusPostIntent = null,
@@ -132,6 +139,14 @@ export default function HomePage({
       setFeedFilter('ALL');
     }
   }, [focusPostIntent?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (openMentionsNonce > 0) {
+      setHomeTab('messages');
+      setFeedFilter('ALL');
+      setShowCreatorPanel(false);
+    }
+  }, [openMentionsNonce]);
 
   const validFilters = isHealing78Member
     ? ['ALL', 'healing78', 'mine']
@@ -399,6 +414,64 @@ export default function HomePage({
     }
     return mySpaces[0]?.id || '';
   }, [isHealing78Member, activeFilter, mySpaces]);
+
+  const mentionCandidatesBySpace = useMemo(() => {
+    const map = {};
+    if (isHealing78Member) {
+      map[HEALING78_SPACE_ID] = buildMentionCandidates({
+        scopeKind: 'healing78',
+        members,
+        includeGroupAll: true,
+        excludeUid: actorUid
+      });
+    }
+    (mySpaces || []).forEach((sp) => {
+      if (!sp?.id) return;
+      map[String(sp.id)] = buildMentionCandidates({
+        scopeKind: 'space',
+        space: sp,
+        includeGroupAll: true,
+        excludeUid: actorUid
+      });
+    });
+    return map;
+  }, [isHealing78Member, members, mySpaces, actorUid]);
+
+  const filteredMentionItems = useMemo(() => {
+    return (mentionItems || []).filter((item) => {
+      if (!item) return false;
+      if (activeFilter === 'ALL') return true;
+      if (activeFilter === 'healing78') {
+        return item.spaceId === HEALING78_SPACE_ID;
+      }
+      if (activeFilter === 'mine') {
+        return item.spaceId !== HEALING78_SPACE_ID;
+      }
+      if (activeFilter === 'space') {
+        return (
+          item.scopeKind === 'space' && item.spaceId !== HEALING78_SPACE_ID
+        );
+      }
+      if (activeFilter === 'standalone') {
+        return item.scopeKind === 'standalone';
+      }
+      return true;
+    });
+  }, [mentionItems, activeFilter]);
+
+  const filteredUnreadMentionCount = useMemo(() => {
+    if (activeFilter === 'ALL') return unreadMentionCount;
+    const seenMs = lastMentionSeenAt
+      ? Date.parse(String(lastMentionSeenAt)) || 0
+      : 0;
+    return filteredMentionItems.filter((it) => (it.sortMs || 0) > seenMs)
+      .length;
+  }, [
+    activeFilter,
+    unreadMentionCount,
+    filteredMentionItems,
+    lastMentionSeenAt
+  ]);
 
   const handleCreatePostScoped = async (payload) => {
     if (!onCreatePost || !payload) return;
@@ -1267,8 +1340,12 @@ export default function HomePage({
               defaultSpaceId={defaultComposerSpaceId}
               attachableMeetings={attachableMeetings}
               communityConfig={communityConfig}
+              mentionCandidatesBySpace={mentionCandidatesBySpace}
+              defaultMentionCandidates={
+                mentionCandidatesBySpace[defaultComposerSpaceId] || []
+              }
               collapsible={true}
-              placeholder="메세지를 남겨보세요 (#해시태그)"
+              placeholder="메세지를 남겨보세요 (#해시태그 · @멘션)"
               onCreatePost={handleCreatePostScoped}
             />
           )}
@@ -1276,8 +1353,17 @@ export default function HomePage({
           <TweetFeed
             posts={filteredPosts}
             activityItems={streamActivityItems}
+            mentionItems={filteredMentionItems}
+            unreadMentionCount={filteredUnreadMentionCount}
+            lastMentionSeenAt={lastMentionSeenAt}
+            mentionCandidatesBySpace={mentionCandidatesBySpace}
+            defaultMentionCandidates={
+              mentionCandidatesBySpace[defaultComposerSpaceId] || []
+            }
+            openMentionsNonce={openMentionsNonce}
             canonicalUid={actorUid}
             authorName={defaultAuthorName}
+            userUids={userUids}
             adminSpaceIds={adminSpaceIds}
             spaceNamesMap={spaceNamesMap}
             communityConfig={communityConfig}
@@ -1292,6 +1378,8 @@ export default function HomePage({
             onToggleReplyLike={onToggleReplyLike}
             onOpenMeeting={handleOpenAttachedMeeting}
             onOpenActivityTarget={onOpenActivityTarget}
+            onMarkMentionsSeen={onMarkMentionsSeen}
+            onSelectMentionMember={onSelectMentionMember}
             emptyText={
               !isHealing78Member && mySpaces.length === 0
                 ? '참여 중인 공간이 없습니다.'

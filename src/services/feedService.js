@@ -122,7 +122,9 @@ export const createPost = async ({
   images = [],
   attachedMeeting = null,
   repostOfPost = null,
-  isQuote = false
+  isQuote = false,
+  mentionUids = [],
+  mentionGroups = []
 }) => {
   if (!spaceId) throw new Error('게시할 공간 정보가 필요합니다.');
   if (!authorUid) throw new Error('로그인이 필요합니다.');
@@ -143,6 +145,12 @@ export const createPost = async ({
 
   const now = new Date().toISOString();
   const postId = `post_${generateSecureToken('', 10)}`;
+  const normalizedMentionUids = Array.isArray(mentionUids)
+    ? Array.from(new Set(mentionUids.filter(Boolean).map(String)))
+    : [];
+  const normalizedMentionGroups = Array.isArray(mentionGroups)
+    ? Array.from(new Set(mentionGroups.filter(Boolean).map(String)))
+    : [];
 
   const post = {
     id: postId,
@@ -151,6 +159,8 @@ export const createPost = async ({
     authorName: String(authorName || '').trim() || '회원',
     content: cleanContent,
     hashtags: extractHashtags(cleanContent),
+    mentionUids: normalizedMentionUids,
+    mentionGroups: normalizedMentionGroups,
     images: normalizedImages,
     attachedMeeting: attachedMeeting || null,
     repostOf: repostOfPost
@@ -271,7 +281,10 @@ export const addPostReply = async (
     imageUrl = '',
     thumbUrl = '',
     replyToReplyId = null,
-    replyToAuthorName = ''
+    replyToUid = '',
+    replyToAuthorName = '',
+    mentionUids = [],
+    mentionGroups = []
   }
 ) => {
   if (!postId) throw new Error('대상 게시글 정보가 필요합니다.');
@@ -286,14 +299,24 @@ export const addPostReply = async (
   }
 
   const now = new Date().toISOString();
+  const normalizedMentionUids = Array.isArray(mentionUids)
+    ? Array.from(new Set(mentionUids.filter(Boolean).map(String)))
+    : [];
+  const normalizedMentionGroups = Array.isArray(mentionGroups)
+    ? Array.from(new Set(mentionGroups.filter(Boolean).map(String)))
+    : [];
+
   const reply = {
     id: `rep_${generateSecureToken('', 8)}`,
     authorUid: String(authorUid),
     authorName: String(authorName || '').trim() || '회원',
     content: cleanContent,
+    mentionUids: normalizedMentionUids,
+    mentionGroups: normalizedMentionGroups,
     imageUrl: String(imageUrl || ''),
     thumbUrl: String(thumbUrl || ''),
     replyToReplyId: replyToReplyId ? String(replyToReplyId) : null,
+    replyToUid: replyToUid ? String(replyToUid) : '',
     replyToAuthorName: String(replyToAuthorName || '').trim(),
     likes: [],
     createdAt: now

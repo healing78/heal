@@ -17,9 +17,10 @@ Heal 플랫폼의 **커뮤니티 트위터 피드(`posts/{postId}`)**와 **3대 
     - `src/utils/mediaCompressor.js`의 `compressImage(file, 960, 0.72)` 규격으로 리사이징(장변 최대 `960px`, 품질 `0.72`) 및 정사각 썸네일(`360px`) 생성.
     - **850KB 페이로드 가드:** Firestore 단일 문서 1MB 제한 초과를 방지하기 위해 전체 게시물 직렬화 크기(Base64 포함)가 **850KB**를 넘지 않도록 사전 검사하고 초과 시 업로드를 제한합니다.
     - 구글 드라이브 GAS 브릿지 URL(`getGoogleDriveBridgeUrl`)이 설정된 경우 `uploadMediaToGoogleDrive`로 원본/고화질 미디어를 드라이브에 저장하고 반환 URL을 `driveUrl`에 함께 보관합니다.
-  - **해시태그 (`#hashtag`) 자동 추출 및 필터:**
-    - 본문 내 `#태그` 패턴(한글·영문·숫자·밑줄)을 정규식으로 자동 추출해 `hashtags: string[]`에 중복 없이 저장합니다.
-    - 피드 내 `#태그` 칩 클릭 시 해당 해시태그가 포함된 게시글만 즉시 필터링해 표시하고 상단에 `[#태그 ✕]` 필터 해제 칩을 노출합니다.
+  - **해시태그 (`#hashtag`) 및 `@멘션` (개인 + 그룹 `@전체`·`@all`·`@참석자`):**
+    - 본문 내 `#태그` 패턴(한글·영문·숫자·밑줄)을 정규식으로 자동 추출해 `hashtags: string[]`에 중복 없이 저장하며, `#태그` 칩 클릭 시 해당 해시태그가 포함된 게시글만 즉시 필터링해 상단에 `[#태그 ✕]` 칩을 노출합니다.
+    - 홈·공간 `메세지`(글·인용·답글), 일정 상세 한줄 댓글, 벙대기실 실시간 대화 **4개 입력 위치 모두**에서 `@` 입력 시 공간 격리된 멤버·그룹(`@전체`, `@all`, 모임 내 `@참석자`) 자동완성 팝업(한글 초성 검색 포함)을 제공하며 `mentionUids: string[]` / `mentionGroups: string[]`를 저장합니다.
+    - 본문 내 `@이름` 및 그룹 멘션은 한국 문화 빨간색 금기를 준수하여 모든 테마에서 `var(--color-text)`를 유지하고 나를 부른 멘션과 그룹 멘션은 테마별 비적색 강조 배경(`mono` 슬레이트 / `excel` 민트 / `rose` 소프트 라벤더)으로 표시합니다.
   - **모임 첨부 카드 (`attachedMeeting`):**
     - 작성자가 접근 권한을 가진 모임(Healing78 모임 또는 동일 공간 내 모임) 중 1건을 첨부할 수 있으며, 피드 카드 내 첨부 카드를 탭하면 해당 모임 상세 또는 벙대기실로 즉시 이동합니다.
 - **동일 공간 전용 리포스트 및 인용 리포스트 (`canRepostAcrossSpaces`):**
@@ -63,10 +64,13 @@ Heal 플랫폼의 **커뮤니티 트위터 피드(`posts/{postId}`)**와 **3대 
     - **2단계 삭제 (`2-Tap Delete`):** 업로더 본인 또는 공간 관리자에게만 노출되며 `useArmedAction` 2단계 탭으로 안전하게 삭제.
 - **무한 스크롤:** 그리드 렌더링 시 `IntersectionObserver` 센티넬을 통해 초기 24~30장만 마운트하고 스크롤 시 +24장씩 점진 확장합니다.
 
-### 3. Unified Activity & Message Stream (`messageStreamAggregator.js`)
-- **홈/공간 통합 메세지 타임라인:**
+### 3. Unified Activity & Message Stream (`messageStreamAggregator.js`, `mentionRules.js`)
+- **홈/공간 통합 메세지 타임라인 및 `@나` 멘션함:**
   - `HomePage`의 `메세지` 탭과 `PrivateSpacePage`의 `메세지` 탭은 일반 게시글(`posts`)뿐만 아니라 커뮤니티 내 주요 이벤트를 단일 최신순 타임라인(`buildUnifiedMessageStream`)으로 통합 표시합니다.
-  - 상단 1줄 카테고리 필터 바 **`[전체 | 글 | 대화·댓글 | 모임·사진 | 게임·소식]`** 으로 관심 영역만 즉시 걸러낼 수 있습니다.
+  - 상단 1줄 카테고리 필터 바 **`[전체 | @나 | 글 | 대화·댓글 | 모임·사진 | 게임·소식]`** 으로 관심 영역과 나를 부른 멘션만 즉시 걸러낼 수 있습니다.
+  - **`@나` 멘션함 & 읽음 동기화 (`buildUserMentionsInbox`):**
+    - 게시글, 게시글 답글, 일정 댓글, 벙대기실 개별 대화(15분 묶음과 무관하게 누락 없이 검사)에서 본인 UID(서브폰 `subUids` 포함) 또는 스코프 내 그룹(`@전체`, `@all`, 모임 내 `@참석자`)을 언급한 모든 항목을 최신순 수집합니다.
+    - `lastMentionSeenAt`(`users/{uid}`·`members/{uid}` + `localStorage`)을 기준으로 읽지 않은 멘션 건수를 계산해 모바일 상단 헤더·하단 `홈` 탭·PC 사이드바·`@나` 칩에 배지를 표시하고, 열람 시 읽음 상태를 동기화합니다.
 - **실시간 프로젝션(이중 저장 없음) vs 경량 이벤트(`activityEvents`):**
   1. **실시간 프로젝션 원천:** 모임 일정 댓글(`meeting_comment`), 벙대기실 대화 15분 버스트 묶음(`lounge_chat`), 모임/직접 앨범 30분 버스트 업로드(`album_upload`), 열린 게임방(`game_room`) 및 종료된 게임 결과(`game_match`), 최근 개설 일정(`meeting_created` 폴백).
   2. **영속 이벤트 로그 (`activityEvents/{eventId}`):** `meeting_created`, `lounge_opened`, `golden_bell`, `meeting_settled`, `profile_updated`(닉네임·거주지 변경 전/후만 기록), `member_approved`, `member_role_changed`, `notice_created`, `space_member_joined`, `album_unlocked`.
@@ -106,15 +110,16 @@ Heal 플랫폼의 **커뮤니티 트위터 피드(`posts/{postId}`)**와 **3대 
   ```
 
 ### Service & Utility API (`src/core/spaceRules.js`, `src/core/albumAggregator.js`, `src/services/feedService.js`, `src/services/albumService.js`)
-- **Pure Rules (`src/core/spaceRules.js`, `src/core/albumAggregator.js`):**
+- **Pure Rules (`src/core/spaceRules.js`, `src/core/albumAggregator.js`, `src/core/mentionRules.js`):**
   - `extractHashtags(text)`: `#태그` 문자열 추출·정규화 순수 함수.
+  - `buildMentionCandidates(...)` / `filterMentionCandidates(...)` / `extractMentionsFromText(...)` / `tokenizeTextWithMentionsAndHashtags(...)` / `buildUserMentionsInbox(...)`: 공간 격리 `@멘션`(한글 초성·조사 및 그룹 `@전체`·`@all`·`@참석자`) 파싱·자동완성·멘션함 집계 순수 함수.
   - `canRepostAcrossSpaces(sourcePost, targetSpaceId)`: 동일 공간 리포스트 가능 여부 판별 순수 함수.
   - `aggregateUnifiedAlbums({ isHealing78Member, currentUser, canonicalUid, healingMeetings, privateMeetings, spaces, posts, directAlbums, filterSpaceId, communityConfig })`: 3대 원천 미디어 통합 및 `canViewMeetingAlbum` 권한 필터링 순수 함수.
 - **Feed Service (`src/services/feedService.js`):**
   - `subscribePostsForSpaces(spaceIds, cb)`
-  - `createPost({ spaceId, authorUid, authorName, content, images, attachedMeeting, repostOfPost, isQuote })`
+  - `createPost({ spaceId, authorUid, authorName, content, mentionUids, mentionGroups, images, attachedMeeting, repostOfPost, isQuote })`
   - `togglePostLike(postId, uid)` / `togglePostPin(postId, isPinned)` / `deletePost(postId)`
-  - `addPostReply(postId, { authorUid, authorName, content, imageUrl, thumbUrl, replyToReplyId, replyToAuthorName })` / `deletePostReply(postId, replyId)` / `toggleReplyLike(postId, replyId, uid)`
+  - `addPostReply(postId, { authorUid, authorName, content, mentionUids, mentionGroups, imageUrl, thumbUrl, replyToReplyId, replyToUid, replyToAuthorName })` / `deletePostReply(postId, replyId)` / `toggleReplyLike(postId, replyId, uid)`
 - **Album Service (`src/services/albumService.js`):**
   - `subscribeDirectAlbumsForSpaces(spaceIds, cb)`
   - `createDirectAlbumItem({ spaceId, uploaderUid, uploaderName, mediaType, url, thumbUrl, driveFileId, driveViewUrl, driveDownloadUrl, caption })`

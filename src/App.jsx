@@ -28,6 +28,7 @@ import {
   isHealing78SecretMeeting,
   isSpaceMember
 } from './core/spaceRules';
+import { buildUserMentionsInbox } from './core/mentionRules';
 import { getSavedTheme, saveAndApplyTheme } from './core/theme';
 import {
   adminAdjustEventScore,
@@ -319,6 +320,8 @@ export default function App() {
   const [newSpaceForm, setNewSpaceForm] = useState({ name: '', description: '' });
   const [newSpaceSubmitting, setNewSpaceSubmitting] = useState(false);
   const [newSpaceError, setNewSpaceError] = useState('');
+  const [localLastMentionSeenAt, setLocalLastMentionSeenAt] = useState('');
+  const [openMentionsNonce, setOpenMentionsNonce] = useState(0);
 
   const processedInviteRef = useRef('');
 
@@ -398,6 +401,20 @@ export default function App() {
   );
 
   const canonicalUid = healingMember?.uid || effectiveUid || '';
+
+  useEffect(() => {
+    if (!canonicalUid) {
+      setLocalLastMentionSeenAt('');
+      return;
+    }
+    try {
+      setLocalLastMentionSeenAt(
+        localStorage.getItem(`heal_last_mention_seen_${canonicalUid}`) || ''
+      );
+    } catch {
+      setLocalLastMentionSeenAt('');
+    }
+  }, [canonicalUid]);
 
   const actorProfile = useMemo(() => {
     if (isHealing78Member && healingMember) {
@@ -724,6 +741,70 @@ export default function App() {
       dedupeById([myGameMatches, healingGameMatches, spaceGameMatches]),
     [myGameMatches, healingGameMatches, spaceGameMatches]
   );
+
+  const effectiveLastMentionSeenAt = useMemo(() => {
+    const timestamps = [
+      localLastMentionSeenAt,
+      globalUser?.lastMentionSeenAt,
+      healingMember?.lastMentionSeenAt
+    ].filter(Boolean);
+    if (timestamps.length === 0) return '';
+    return timestamps.sort((a, b) => String(b).localeCompare(String(a)))[0];
+  }, [
+    localLastMentionSeenAt,
+    globalUser?.lastMentionSeenAt,
+    healingMember?.lastMentionSeenAt
+  ]);
+
+  const mentionsInbox = useMemo(
+    () =>
+      buildUserMentionsInbox({
+        canonicalUid,
+        currentUser: isHealing78Member ? healingMember : actorProfile,
+        isHealing78Member,
+        members: isHealing78Member ? members : [],
+        spaces: mySpaces,
+        posts,
+        healingMeetings: isHealing78Member ? meetings : [],
+        privateMeetings: allPrivateMeetings,
+        communityConfig: isHealing78Member ? communityConfig : {},
+        lastMentionSeenAt: effectiveLastMentionSeenAt
+      }),
+    [
+      canonicalUid,
+      isHealing78Member,
+      healingMember,
+      actorProfile,
+      members,
+      mySpaces,
+      posts,
+      meetings,
+      allPrivateMeetings,
+      communityConfig,
+      effectiveLastMentionSeenAt
+    ]
+  );
+
+  const handleMarkMentionsSeen = () => {
+    if (!canonicalUid) return;
+    const nowIso = new Date().toISOString();
+    setLocalLastMentionSeenAt(nowIso);
+    try {
+      localStorage.setItem(`heal_last_mention_seen_${canonicalUid}`, nowIso);
+    } catch {
+      // ignore storage failure
+    }
+    if (isHealing78Member && healingMember?.uid) {
+      updateMemberProfile(healingMember.uid, {
+        lastMentionSeenAt: nowIso
+      }).catch(() => {});
+    }
+    if (globalUser?.uid) {
+      upsertGlobalUser(globalUser.uid, {
+        lastMentionSeenAt: nowIso
+      }).catch(() => {});
+    }
+  };
 
   const showSyncError = (
     err,
@@ -1203,6 +1284,23 @@ export default function App() {
         nonce: (prev?.nonce || 0) + 1
       }));
     };
+
+    if (target.kind === 'post' && target.postId) {
+      setHomeFocusPostIntent({ postId: target.postId, nonce: Date.now() });
+      if (
+        activeTab === 'space' &&
+        target.spaceId &&
+        String(selectedSpaceId) === String(target.spaceId)
+      ) {
+        navigateToTab('space', {
+          spaceId: target.spaceId,
+          spaceSubTab: 'home'
+        });
+      } else {
+        navigateToTab('home');
+      }
+      return;
+    }
 
     if (target.kind === 'notice') {
       setHomeNoticeExpandNonce((n) => n + 1);
@@ -2486,6 +2584,11 @@ export default function App() {
     navigateToTab(nextId);
   };
 
+  const handleOpenMentionsInbox = () => {
+    setOpenMentionsNonce((n) => n + 1);
+    navigateToTab('home');
+  };
+
   const handleSubmitNewSpaceModal = async (e) => {
     e.preventDefault();
     const cleanName = newSpaceForm.name.trim();
@@ -2719,6 +2822,16 @@ export default function App() {
         );
       }
 
+      const spaceMentionItems = mentionsInbox.items.filter(
+        (it) => it && String(it.spaceId) === String(selectedSpaceId)
+      );
+      const spaceSeenMs = effectiveLastMentionSeenAt
+        ? Date.parse(String(effectiveLastMentionSeenAt)) || 0
+        : 0;
+      const spaceUnreadMentionCount = spaceMentionItems.filter(
+        (it) => (it.sortMs || 0) > spaceSeenMs
+      ).length;
+
       return (
         <PrivateSpacePage
           space={activeSingleSpace}
@@ -2732,6 +2845,12 @@ export default function App() {
           spaceGameRooms={spaceGameRooms}
           spaceGameMatches={spaceGameMatches}
           spaceActivityEvents={spaceScopedActivityEvents}
+          spaceMentionItems={spaceMentionItems}
+          spaceUnreadMentionCount={spaceUnreadMentionCount}
+          lastMentionSeenAt={effectiveLastMentionSeenAt}
+          openMentionsNonce={openMentionsNonce}
+          onMarkMentionsSeen={handleMarkMentionsSeen}
+          focusPostIntent={homeFocusPostIntent}
           onOpenActivityTarget={handleOpenActivityTarget}
           meetingNavIntent={meetingNavIntent}
           selectedMeetingId={selectedMeetingId}
@@ -3264,8 +3383,17 @@ export default function App() {
           gameRooms={allGameRooms}
           gameMatches={allGameMatches}
           activityEvents={activityEvents}
+          mentionItems={mentionsInbox.items}
+          unreadMentionCount={mentionsInbox.unreadCount}
+          lastMentionSeenAt={effectiveLastMentionSeenAt}
+          openMentionsNonce={openMentionsNonce}
+          onMarkMentionsSeen={handleMarkMentionsSeen}
+          onSelectMentionMember={
+            isHealing78Member ? (uid) => handleSelectMember(uid) : null
+          }
           onOpenActivityTarget={handleOpenActivityTarget}
           expandNoticeNonce={homeNoticeExpandNonce}
+          focusPostIntent={homeFocusPostIntent}
           onOpenSpace={(spaceId) =>
             navigateToTab('space', { spaceId, spaceSubTab: 'home' })
           }
@@ -3649,6 +3777,14 @@ export default function App() {
         gameRooms={allGameRooms}
         gameMatches={allGameMatches}
         activityEvents={activityEvents}
+        mentionItems={mentionsInbox.items}
+        unreadMentionCount={mentionsInbox.unreadCount}
+        lastMentionSeenAt={effectiveLastMentionSeenAt}
+        openMentionsNonce={openMentionsNonce}
+        onMarkMentionsSeen={handleMarkMentionsSeen}
+        onSelectMentionMember={
+          isHealing78Member ? (uid) => handleSelectMember(uid) : null
+        }
         onOpenActivityTarget={handleOpenActivityTarget}
         expandNoticeNonce={homeNoticeExpandNonce}
         focusPostIntent={homeFocusPostIntent}
@@ -3892,6 +4028,8 @@ export default function App() {
           setShowNewSpaceCreator(true);
         }}
         isApprovalBlocked={isApprovalBlocked}
+        unreadMentionCount={mentionsInbox.unreadCount}
+        onOpenMentionsInbox={handleOpenMentionsInbox}
       >
         <ErrorBoundary
           onReset={() => {

@@ -19,6 +19,7 @@ import {
 
 export const ACTIVITY_CATEGORIES = [
   { key: 'all', label: '전체' },
+  { key: 'mentions', label: '@나' },
   { key: 'posts', label: '글' },
   { key: 'chat', label: '대화·댓글' },
   { key: 'media', label: '모임·사진' },
@@ -134,7 +135,7 @@ function resolveMemberName({
   return scopeKind === 'healing78' ? '회원' : '참석자';
 }
 
-function canUserAccessMeetingLounge({
+export function canUserAccessMeetingLounge({
   meeting,
   scopeKind,
   space = null,
@@ -319,6 +320,8 @@ function groupLoungeChatMessages({
         text,
         imageUrl,
         thumbUrl,
+        mentionUids: Array.isArray(msg.mentionUids) ? msg.mentionUids : [],
+        mentionGroups: Array.isArray(msg.mentionGroups) ? msg.mentionGroups : [],
         ms,
         createdAt: toSafeIso(msg.createdAt, ms)
       };
@@ -373,6 +376,16 @@ function groupLoungeChatMessages({
     });
     const extraCount = Math.max(0, burst.messages.length - 1);
     const bodyText = latest.text || '사진을 공유했습니다.';
+    const burstMentionUids = Array.from(
+      new Set(
+        burst.messages.flatMap((m) => (Array.isArray(m.mentionUids) ? m.mentionUids : []))
+      )
+    );
+    const burstMentionGroups = Array.from(
+      new Set(
+        burst.messages.flatMap((m) => (Array.isArray(m.mentionGroups) ? m.mentionGroups : []))
+      )
+    );
 
     return {
       id: `act:chat:${meeting.id}:${burst.latestMs}`,
@@ -388,6 +401,8 @@ function groupLoungeChatMessages({
       actorName,
       contextTitle: meeting.title || '모임',
       content: bodyText,
+      mentionUids: burstMentionUids,
+      mentionGroups: burstMentionGroups,
       images: burst.photo ? [burst.photo] : [],
       extraCount,
       extraLabel: extraCount > 0 ? `외 ${extraCount}건의 대화` : '',
@@ -515,6 +530,8 @@ export function buildUnifiedMessageStream({
         actorName: resolveActor(cmt.uid, cmt.authorName),
         contextTitle: meeting.title || '모임',
         content: String(cmt.text || '').trim(),
+        mentionUids: Array.isArray(cmt.mentionUids) ? cmt.mentionUids : [],
+        mentionGroups: Array.isArray(cmt.mentionGroups) ? cmt.mentionGroups : [],
         images: [],
         createdAt,
         sortMs,

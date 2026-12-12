@@ -59,6 +59,8 @@ export default function AppLayout({
   onSelectSpaceContext,
   onOpenNewSpaceCreator,
   isApprovalBlocked,
+  unreadMentionCount = 0,
+  onOpenMentionsInbox = null,
   children
 }) {
   const [platformInfo, setPlatformInfo] = useState(() => getPlatformInfo());
@@ -169,6 +171,8 @@ export default function AppLayout({
   const dbLabel = isFirebaseConfigured ? 'DB 연결됨' : '로컬 데모';
   const isRoseTheme = theme === 'rose';
   const isExcelTheme = theme === 'excel';
+  const mentionBadgeText =
+    unreadMentionCount > 99 ? '99+' : String(unreadMentionCount);
 
   const contextClass =
     scopeContext === 'space'
@@ -456,6 +460,19 @@ export default function AppLayout({
               </button>
             ))}
           </div>
+
+          {unreadMentionCount > 0 &&
+            onOpenMentionsInbox &&
+            !isApprovalGateActive && (
+              <button
+                type="button"
+                className="pc-mention-shortcut-btn"
+                onClick={onOpenMentionsInbox}
+              >
+                <span>@ 새 멘션</span>
+                <span className="nav-mention-badge">{mentionBadgeText}</span>
+              </button>
+            )}
         </div>
 
         {!isApprovalGateActive && navItems.length > 0 && (
@@ -469,6 +486,22 @@ export default function AppLayout({
                 >
                   {isRoseTheme && <span className="nav-icon">{item.icon}</span>}
                   <span>{item.label}</span>
+                  {item.id === 'home' &&
+                    unreadMentionCount > 0 &&
+                    scopeContext !== 'space' && (
+                      <span
+                        className="nav-mention-badge"
+                        title="읽지 않은 멘션"
+                        onClick={(e) => {
+                          if (onOpenMentionsInbox) {
+                            e.stopPropagation();
+                            onOpenMentionsInbox();
+                          }
+                        }}
+                      >
+                        @{mentionBadgeText}
+                      </span>
+                    )}
                 </button>
               </li>
             ))}
@@ -558,6 +591,19 @@ export default function AppLayout({
           </div>
 
           <div className="mobile-header-actions">
+            {unreadMentionCount > 0 &&
+              onOpenMentionsInbox &&
+              !isApprovalGateActive && (
+                <button
+                  type="button"
+                  className="header-mention-btn"
+                  onClick={onOpenMentionsInbox}
+                  aria-label={`읽지 않은 멘션 ${unreadMentionCount}건`}
+                >
+                  @{mentionBadgeText}
+                </button>
+              )}
+
             {/* Compact 3-way Theme Switcher: [무채색 | 엑셀 | 로즈] */}
             <div
               className="mobile-theme-toggle"
@@ -640,6 +686,16 @@ export default function AppLayout({
                   </span>
                 )}
                 <span className="tab-label">{item.label}</span>
+                {item.id === 'home' &&
+                  unreadMentionCount > 0 &&
+                  scopeContext !== 'space' && (
+                    <span
+                      className="tab-mention-badge"
+                      aria-label={`읽지 않은 멘션 ${unreadMentionCount}건`}
+                    >
+                      {mentionBadgeText}
+                    </span>
+                  )}
               </button>
             ))}
           </nav>

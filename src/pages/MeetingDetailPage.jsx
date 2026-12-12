@@ -49,6 +49,12 @@ import {
   isHealing78ScoredMeeting,
   isHealing78SecretMeeting
 } from '../core/spaceRules';
+import {
+  buildMentionCandidates,
+  extractMentionsFromText
+} from '../core/mentionRules';
+import MentionText from '../components/feed/MentionText';
+import MentionTextInput from '../components/feed/MentionTextInput';
 
 const WEEKDAY_SHORT_KO = ['일', '월', '화', '수', '목', '금', '토'];
 const WEEKDAY_FULL_KO = [
@@ -465,6 +471,35 @@ export default function MeetingDetailPage({
       : { ...baseScope, communityConfig };
   }, [meetingScope, meeting, currentUser, communityConfig]);
   const isHealing78Scope = effectiveScope.kind === 'healing78';
+  const meetingUserUids = useMemo(() => {
+    const set = new Set();
+    if (currentUser?.uid) set.add(String(currentUser.uid));
+    if (Array.isArray(currentUser?.subUids)) {
+      currentUser.subUids.forEach((u) => u && set.add(String(u)));
+    }
+    return set;
+  }, [currentUser]);
+  const meetingMentionCandidates = useMemo(
+    () =>
+      buildMentionCandidates({
+        scopeKind: effectiveScope.kind,
+        members,
+        space: effectiveScope.space || null,
+        meeting,
+        includeGroupAll: true,
+        includeGroupAttendees: true,
+        excludeUid: currentUser?.uid || ''
+      }),
+    [
+      effectiveScope.kind,
+      effectiveScope.space,
+      members,
+      meeting,
+      currentUser?.uid
+    ]
+  );
+  const commentPickedMentionsRef = useRef([]);
+  const chatPickedMentionsRef = useRef([]);
   const scoreEnabled = Boolean(
     isHealing78Scope && meetingScope?.scoreEnabled === undefined
       ? isHealing78ScoredMeeting(meeting)
@@ -1744,22 +1779,31 @@ export default function MeetingDetailPage({
   // Add Comment
   const handleAddComment = async (e) => {
     e.preventDefault();
-    if (!currentUser || !commentInput.trim()) return;
+    const cleanText = commentInput.trim();
+    if (!currentUser || !cleanText) return;
     const now = new Date();
     const hh = String(now.getHours()).padStart(2, '0');
     const mm = String(now.getMinutes()).padStart(2, '0');
+    const { mentionUids, mentionGroups } = extractMentionsFromText(
+      cleanText,
+      meetingMentionCandidates,
+      commentPickedMentionsRef.current
+    );
     const newComment = {
       id: `cmt-${Date.now()}`,
       uid: currentUser.uid,
       authorName: displayMemberName(currentUser),
-      text: commentInput.trim(),
+      text: cleanText,
+      mentionUids,
+      mentionGroups,
       createdAt: `${hh}:${mm}`,
       createdAtIso: now.toISOString()
     };
+    commentPickedMentionsRef.current = [];
+    setCommentInput('');
     await onUpdateMeeting(meeting.id, {
       comments: [...comments, newComment]
     });
-    setCommentInput('');
   };
 
   const handleDeleteComment = async (commentId) => {
@@ -1939,6 +1983,11 @@ export default function MeetingDetailPage({
     if ((!textToSend?.trim() && !photoItem) || !currentUser || !onUpdateMeeting)
       return;
     const cleanText = (textToSend || '').trim();
+    const { mentionUids, mentionGroups } = extractMentionsFromText(
+      cleanText,
+      meetingMentionCandidates,
+      chatPickedMentionsRef.current
+    );
     const senderLabel = isHealing78Scope
       ? currentUser.realName || currentUser.displayName || currentUser.nickname || '참석자'
       : currentUser.displayName || currentUser.realName || currentUser.nickname || '참석자';
@@ -1947,11 +1996,14 @@ export default function MeetingDetailPage({
       senderUid: currentUser.uid,
       senderName: senderLabel,
       text: cleanText,
+      mentionUids,
+      mentionGroups,
       imageUrl: photoItem?.url || '',
       thumbUrl: photoItem?.thumbUrl || photoItem?.url || '',
       createdAt: new Date().toISOString()
     };
     const nextChats = [...chatMessages, newMsg];
+    chatPickedMentionsRef.current = [];
     setChatInput('');
     if (chatTextInputRef.current) {
       chatTextInputRef.current.focus();
@@ -4192,7 +4244,20 @@ export default function MeetingDetailPage({
                                     }
                                   />
                                 )}
-                                {msg.text && <div>{msg.text}</div>}
+                                {msg.text && (
+                                  <div>
+                                    <MentionText
+                                      text={msg.text}
+                                      candidates={meetingMentionCandidates}
+                                      userUids={meetingUserUids}
+                                      onSelectMentionMember={
+                                        isHealing78Scope && onNavigateTab
+                                          ? (uid) => onNavigateTab('members', { uid })
+                                          : null
+                                      }
+                                    />
+                                  </div>
+                                )}
                               </div>
                               <span className="lounge-chat-time">{timeStr}</span>
                             </div>
@@ -4239,13 +4304,26 @@ export default function MeetingDetailPage({
                     }}
                   />
 
-                  <input
-                    ref={chatTextInputRef}
-                    type="text"
+                  <MentionTextInput
+                    multiline={false}
+                    popupPlacement="above"
+                    inputRef={chatTextInputRef}
                     disabled={isMeetingSettled}
-                    placeholder={isMeetingSettled ? '마감된 모임입니다. (대화 비활성화)' : '메시지 입력...'}
+                    placeholder={
+                      isMeetingSettled
+                        ? '마감된 모임입니다. (대화 비활성화)'
+                        : '메시지 입력 (@멘션)...'
+                    }
+                    ariaLabel="대기실 메시지 입력"
                     value={chatInput}
-                    onChange={(e) => setChatInput(e.target.value)}
+                    candidates={meetingMentionCandidates}
+                    onMentionPicked={(cand) => {
+                      chatPickedMentionsRef.current = [
+                        ...chatPickedMentionsRef.current,
+                        cand
+                      ];
+                    }}
+                    onChange={(nextVal) => setChatInput(nextVal)}
                     onFocus={() => {
                       setTimeout(() => {
                         chatMessagesEndRef.current?.scrollIntoView({
@@ -4253,6 +4331,7 @@ export default function MeetingDetailPage({
                         });
                       }, 160);
                     }}
+                    wrapperStyle={{ flex: 1, minWidth: 0 }}
                     autoComplete="off"
                   />
 
@@ -7709,7 +7788,18 @@ export default function MeetingDetailPage({
                       )}
                     </div>
                     <div className="feed-comment-time">{cmt.createdAt}</div>
-                    <div className="feed-comment-text">{cmt.text}</div>
+                    <div className="feed-comment-text">
+                      <MentionText
+                        text={cmt.text}
+                        candidates={meetingMentionCandidates}
+                        userUids={meetingUserUids}
+                        onSelectMentionMember={
+                          isHealing78Scope && onNavigateTab
+                            ? (uid) => onNavigateTab('members', { uid })
+                            : null
+                        }
+                      />
+                    </div>
                   </div>
                 </div>
               );
@@ -7727,12 +7817,22 @@ export default function MeetingDetailPage({
           >
             {isLiked ? '♥' : '♡'}
           </button>
-          <input
-            type="text"
+          <MentionTextInput
+            multiline={false}
+            popupPlacement="above"
             className="feed-comment-input"
-            placeholder="댓글을 남겨보세요."
+            placeholder="댓글을 남겨보세요 (@멘션)."
+            ariaLabel="일정 댓글 입력"
             value={commentInput}
-            onChange={(e) => setCommentInput(e.target.value)}
+            candidates={meetingMentionCandidates}
+            onMentionPicked={(cand) => {
+              commentPickedMentionsRef.current = [
+                ...commentPickedMentionsRef.current,
+                cand
+              ];
+            }}
+            onChange={(nextVal) => setCommentInput(nextVal)}
+            wrapperStyle={{ flex: 1, minWidth: 0 }}
           />
           <button type="submit" className="feed-comment-submit-btn">
             등록

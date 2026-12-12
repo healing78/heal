@@ -23,6 +23,7 @@ import {
   SPACE_CATEGORIES
 } from '../core/spaceRules';
 import { buildUnifiedMessageStream } from '../core/messageStreamAggregator';
+import { buildMentionCandidates } from '../core/mentionRules';
 import { logActivityEvent } from '../services/activityService';
 import {
   approveSpaceJoinRequest,
@@ -191,6 +192,12 @@ export default function PrivateSpacePage({
   onShareUrl,
   onNavigateMyHub,
   spaceActivityEvents = [],
+  spaceMentionItems = [],
+  spaceUnreadMentionCount = 0,
+  lastMentionSeenAt = '',
+  openMentionsNonce = 0,
+  onMarkMentionsSeen = null,
+  focusPostIntent = null,
   onOpenActivityTarget = null,
   meetingNavIntent = null
 }) {
@@ -278,6 +285,24 @@ export default function PrivateSpacePage({
     globalUser?.bankAccount,
     isSpaceAdmin
   ]);
+
+  const spaceUserUids = useMemo(
+    () => new Set([actorUid].filter(Boolean)),
+    [actorUid]
+  );
+
+  const spaceMentionCandidates = useMemo(
+    () =>
+      space
+        ? buildMentionCandidates({
+            scopeKind: 'space',
+            space,
+            includeGroupAll: true,
+            excludeUid: actorUid
+          })
+        : [],
+    [space, actorUid]
+  );
 
   useEffect(() => {
     setMyProfileForm({
@@ -2395,18 +2420,28 @@ export default function PrivateSpacePage({
             defaultSpaceId={space.id}
             lockSpaceId={space.id}
             attachableMeetings={attachableMeetings}
+            mentionCandidatesBySpace={{ [space.id]: spaceMentionCandidates }}
+            defaultMentionCandidates={spaceMentionCandidates}
             collapsible={true}
-            placeholder="메세지를 남겨보세요 (#해시태그)"
+            placeholder="메세지를 남겨보세요 (#해시태그 · @멘션)"
             onCreatePost={onCreatePost}
           />
         )}
         <TweetFeed
           posts={spacePosts}
           activityItems={spaceActivityItems}
+          mentionItems={spaceMentionItems}
+          unreadMentionCount={spaceUnreadMentionCount}
+          lastMentionSeenAt={lastMentionSeenAt}
+          mentionCandidatesBySpace={{ [space.id]: spaceMentionCandidates }}
+          defaultMentionCandidates={spaceMentionCandidates}
+          openMentionsNonce={openMentionsNonce}
           canonicalUid={actorUid}
           authorName={authorDisplayName}
+          userUids={spaceUserUids}
           adminSpaceIds={isSpaceAdmin ? [space.id] : []}
           spaceNamesMap={{ [space.id]: space.name }}
+          focusPostIntent={focusPostIntent}
           showCategoryBar={true}
           onToggleLike={onTogglePostLike}
           onTogglePin={onTogglePostPin}
@@ -2415,6 +2450,7 @@ export default function PrivateSpacePage({
           onAddReply={onAddPostReply}
           onDeleteReply={onDeletePostReply}
           onToggleReplyLike={onToggleReplyLike}
+          onMarkMentionsSeen={onMarkMentionsSeen}
           onOpenActivityTarget={onOpenActivityTarget}
           onOpenMeeting={(attached) => {
             if (attached?.id) {

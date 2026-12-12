@@ -3,6 +3,8 @@ import {
   extractHashtags,
   HEALING78_SPACE_ID
 } from '../../core/spaceRules';
+import { extractMentionsFromText } from '../../core/mentionRules';
+import MentionTextInput from './MentionTextInput';
 import {
   getGoogleDriveBridgeUrl,
   uploadMediaToGoogleDrive
@@ -59,8 +61,10 @@ export default function TweetComposer({
   lockSpaceId = null,
   attachableMeetings = [],
   communityConfig = {},
+  mentionCandidatesBySpace = {},
+  defaultMentionCandidates = [],
   collapsible = false,
-  placeholder = '소식을 남겨보세요 (#해시태그)',
+  placeholder = '소식을 남겨보세요 (#해시태그 · @멘션)',
   onCreatePost
 }) {
   const resolveInitialSpaceId = () => {
@@ -88,8 +92,13 @@ export default function TweetComposer({
   const [errorMsg, setErrorMsg] = useState('');
   const fileInputRef = useRef(null);
   const textareaRef = useRef(null);
+  const pickedMentionsRef = useRef([]);
 
   const activeSpaceId = lockSpaceId ? String(lockSpaceId) : selectedSpaceId;
+  const activeMentionCandidates = useMemo(
+    () => mentionCandidatesBySpace[activeSpaceId] || defaultMentionCandidates || [],
+    [mentionCandidatesBySpace, activeSpaceId, defaultMentionCandidates]
+  );
 
   useEffect(() => {
     if (lockSpaceId) {
@@ -114,6 +123,7 @@ export default function TweetComposer({
 
   useEffect(() => {
     setSelectedMeetingId('');
+    pickedMentionsRef.current = [];
   }, [activeSpaceId]);
 
   const hashtags = useMemo(() => extractHashtags(content), [content]);
@@ -245,6 +255,11 @@ export default function TweetComposer({
       }
 
       const nowIso = new Date().toISOString();
+      const { mentionUids, mentionGroups } = extractMentionsFromText(
+        cleanContent,
+        activeMentionCandidates,
+        pickedMentionsRef.current
+      );
       const candidateDoc = {
         id: 'post_0000000000',
         spaceId: String(activeSpaceId),
@@ -252,6 +267,8 @@ export default function TweetComposer({
         authorName: String(authorName || '').trim() || '회원',
         content: cleanContent,
         hashtags: extractHashtags(cleanContent),
+        mentionUids,
+        mentionGroups,
         images: finalImages,
         attachedMeeting: attachedMeeting || null,
         repostOf: null,
@@ -275,6 +292,8 @@ export default function TweetComposer({
         authorUid: String(canonicalUid),
         authorName: String(authorName || '').trim() || '회원',
         content: cleanContent,
+        mentionUids,
+        mentionGroups,
         images: finalImages,
         attachedMeeting: attachedMeeting || null
       });
@@ -284,6 +303,7 @@ export default function TweetComposer({
       setSelectedMeetingId('');
       setShowMeetingPicker(false);
       setErrorMsg('');
+      pickedMentionsRef.current = [];
       if (collapsible) {
         setIsExpanded(false);
       }
@@ -398,15 +418,21 @@ export default function TweetComposer({
         </div>
       )}
 
-      <textarea
-        ref={textareaRef}
+      <MentionTextInput
+        multiline={true}
         rows={3}
+        popupPlacement="below"
+        inputRef={textareaRef}
         maxLength={MAX_CONTENT_LENGTH}
         placeholder={placeholder}
-        aria-label="메세지 내용"
+        ariaLabel="메세지 내용"
         value={content}
-        onChange={(e) => {
-          setContent(e.target.value);
+        candidates={activeMentionCandidates}
+        onMentionPicked={(cand) => {
+          pickedMentionsRef.current = [...pickedMentionsRef.current, cand];
+        }}
+        onChange={(nextVal) => {
+          setContent(nextVal);
           if (errorMsg) setErrorMsg('');
         }}
         style={{
