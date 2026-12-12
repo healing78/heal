@@ -55,6 +55,7 @@ export default function AppLayout({
   activeSpaceSubTab = 'home',
   isHealing78Member = false,
   mySpaces = [],
+  standaloneMeetingCount = 0,
   onSelectSpaceContext,
   onOpenNewSpaceCreator,
   isApprovalBlocked,
@@ -190,17 +191,27 @@ export default function AppLayout({
     activeSpace?.memberCount ||
     (Array.isArray(activeSpace?.memberUids) ? activeSpace.memberUids.length : 0);
 
+  const hubLabel = isHealing78Member ? '일회성 번개' : '내 모임';
+  const showHubSwitcherItem =
+    !isHealing78Member ||
+    Number(standaloneMeetingCount) > 0 ||
+    scopeContext === 'hub';
+  const switcherOptionCount =
+    (isHealing78Member ? 1 : 0) +
+    (showHubSwitcherItem ? 1 : 0) +
+    mySpaces.length;
+
   const switcherLabel =
     scopeContext === 'healing78' && isHealing78Member
       ? 'Healing78'
       : scopeContext === 'space'
         ? activeSpaceName
-        : '내 모임';
+        : hubLabel;
 
   const showSpaceSwitcher =
     !isApprovalGateActive &&
     typeof onSelectSpaceContext === 'function' &&
-    (isHealing78Member || mySpaces.length > 0);
+    switcherOptionCount > 1;
 
   const handleSelectSwitcherItem = (target) => {
     setOpenSwitcher(null);
@@ -266,17 +277,19 @@ export default function AppLayout({
               </button>
             )}
 
-            <button
-              type="button"
-              role="menuitem"
-              className={`space-switcher-item ${
-                scopeContext === 'hub' ? 'active' : ''
-              }`}
-              onClick={() => handleSelectSwitcherItem({ kind: 'my' })}
-            >
-              <span>내 모임</span>
-              {scopeContext === 'hub' && <span>✓</span>}
-            </button>
+            {showHubSwitcherItem && (
+              <button
+                type="button"
+                role="menuitem"
+                className={`space-switcher-item ${
+                  scopeContext === 'hub' ? 'active' : ''
+                }`}
+                onClick={() => handleSelectSwitcherItem({ kind: 'my' })}
+              >
+                <span>{hubLabel}</span>
+                {scopeContext === 'hub' && <span>✓</span>}
+              </button>
+            )}
 
             {mySpaces.map((space) => {
               const isSelected =
@@ -360,14 +373,18 @@ export default function AppLayout({
 
     return (
       <>
-        <span className="brand-mono-badge">{isExcelTheme ? 'XLS' : 'M'}</span>
+        <span className="brand-mono-badge">
+          {isExcelTheme ? 'XLS' : isHealing78Member ? '번' : 'M'}
+        </span>
         <div style={{ minWidth: 0 }}>
           <div className="brand-name-row">
-            <span>내 모임</span>
+            <span>{hubLabel}</span>
             <span className="platform-badge">{envLabel}</span>
           </div>
           <div className="sub-meta">
-            {mySpaces.length}개 공간 · {dbLabel}
+            {isHealing78Member
+              ? `${standaloneMeetingCount}개 번개 · ${dbLabel}`
+              : `${mySpaces.length}개 공간 · ${dbLabel}`}
           </div>
         </div>
       </>
@@ -385,6 +402,7 @@ export default function AppLayout({
       const prefixes = [
         '힐링78 - ',
         'Healing78 - ',
+        '일회성 번개 - ',
         '내 모임 - ',
         activeSpaceName ? `${activeSpaceName} - ` : ''
       ].filter(Boolean);

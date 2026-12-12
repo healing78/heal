@@ -3130,6 +3130,7 @@ export default function App() {
       return (
         <MyHubPage
           globalUser={actorProfile}
+          isHealing78Member={isHealing78Member}
           mySpaces={mySpaces}
           myPrivateMeetings={allPrivateMeetings}
           onOpenSpace={(spaceId) =>
@@ -3878,6 +3879,7 @@ export default function App() {
         activeSpaceSubTab={selectedSpaceSubTab}
         isHealing78Member={isHealing78Member}
         mySpaces={mySpaces}
+        standaloneMeetingCount={myStandaloneMeetings.length}
         onSelectSpaceContext={handleSelectSpaceContext}
         onOpenNewSpaceCreator={() => {
           if (!actorProfile?.uid) {

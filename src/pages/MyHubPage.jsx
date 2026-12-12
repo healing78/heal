@@ -48,13 +48,16 @@ function buildHubScheduleMeta(mtg) {
 
 export default function MyHubPage({
   globalUser,
+  isHealing78Member = false,
   mySpaces = [],
   myPrivateMeetings = [],
   onOpenPrivateMeeting,
   onCreateStandaloneMeeting
 }) {
   const [subTab, setSubTab] = useState('open'); // 'open' | 'past'
-  const [scopeFilter, setScopeFilter] = useState('ALL'); // 'ALL' | 'space' | 'standalone'
+  const [scopeFilter, setScopeFilter] = useState(() =>
+    isHealing78Member ? 'standalone' : 'ALL'
+  ); // 'ALL' | 'space' | 'standalone'
   const [showAllLounges, setShowAllLounges] = useState(false);
   const [showCreator, setShowCreator] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -120,14 +123,15 @@ export default function MyHubPage({
     [normalizedEntries]
   );
   const hasMixed = hasSpaceMeetings && hasStandaloneMeetings;
+  const effectiveScopeFilter = hasMixed ? scopeFilter : 'ALL';
 
   const scopedEntries = useMemo(() => {
     return normalizedEntries.filter((entry) => {
-      if (scopeFilter === 'space') return entry.isSpaceMtg;
-      if (scopeFilter === 'standalone') return !entry.isSpaceMtg;
+      if (effectiveScopeFilter === 'space') return entry.isSpaceMtg;
+      if (effectiveScopeFilter === 'standalone') return !entry.isSpaceMtg;
       return true;
     });
-  }, [normalizedEntries, scopeFilter]);
+  }, [normalizedEntries, effectiveScopeFilter]);
 
   const openLounges = useMemo(() => {
     return scopedEntries
@@ -158,7 +162,7 @@ export default function MyHubPage({
 
   useEffect(() => {
     setDisplayLimit(PAGE_CHUNK_SIZE);
-  }, [subTab, scopeFilter]);
+  }, [subTab, effectiveScopeFilter]);
 
   const displayedEntries = useMemo(
     () => sortedScheduleEntries.slice(0, displayLimit),
@@ -184,7 +188,7 @@ export default function MyHubPage({
 
     observer.observe(el);
     return () => observer.disconnect();
-  }, [sortedScheduleEntries.length, subTab, scopeFilter]);
+  }, [sortedScheduleEntries.length, subTab, effectiveScopeFilter]);
 
   const monthGroups = useMemo(() => {
     const groups = [];
@@ -285,7 +289,7 @@ export default function MyHubPage({
                 key={chip.key}
                 type="button"
                 className={`home-feed-filter-chip ${
-                  scopeFilter === chip.key ? 'active' : ''
+                  effectiveScopeFilter === chip.key ? 'active' : ''
                 }`}
                 onClick={() => setScopeFilter(chip.key)}
               >
@@ -459,7 +463,7 @@ export default function MyHubPage({
                   <div className="live-lounge-top">
                     <div className="community-row-top">
                       <strong className="live-lounge-title">{mtg.title}</strong>
-                      {hasMixed && scopeFilter === 'ALL' && (
+                      {hasMixed && effectiveScopeFilter === 'ALL' && (
                         <span className="community-tag">{entry.sourceTag}</span>
                       )}
                     </div>
@@ -556,7 +560,7 @@ export default function MyHubPage({
                             {meta.locationText ? ` · ${meta.locationText}` : ''}
                           </div>
                           <div className="schedule-meta-badges">
-                            {hasMixed && scopeFilter === 'ALL' && (
+                            {hasMixed && effectiveScopeFilter === 'ALL' && (
                               <span className="community-tag">{entry.sourceTag}</span>
                             )}
                             <span className="sub-meta">{entry.attendeeCount}명</span>

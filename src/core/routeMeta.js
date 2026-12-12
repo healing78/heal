@@ -555,6 +555,15 @@ export function buildRouteMeta({
 
   // Neutral Route: My Hub (/my)
   if (tab === 'my') {
+    if (isHealing78Member) {
+      return buildNeutralMeta({
+        headerSummary: '일회성 번개 - 일정',
+        pageTitle: '일회성 번개',
+        shareText: '일회성 번개',
+        description: '일회성 번개 일정 관리',
+        sharePath: '/my'
+      });
+    }
     return buildNeutralMeta({
       headerSummary: '내 모임',
       pageTitle: '내 모임',
