@@ -199,13 +199,13 @@ html[data-theme='large'] .mobile-tabbar.is-dense .tab-label {
 /* Unified Large-Theme Typography Hierarchy & Overflow Safety */
 html[data-theme='large'] .section-title-row h2,
 html[data-theme='large'] .list-section > h2 {
-  font-size: 1.2rem;
+  font-size: 1.28rem;
   font-weight: 800;
   letter-spacing: -0.02em;
 }
 
 html[data-theme='large'] .sub-meta {
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   line-height: 1.45;
 }
 
@@ -215,7 +215,30 @@ html[data-theme='large'] .meetings-subtab-bar {
 }
 
 html[data-theme='large'] .meetings-subtab-btn {
-  padding: 6px 10px;
+  padding: 6px 11px;
+  font-size: 0.86rem;
+}
+
+html[data-theme='large'] .subtab-btn,
+html[data-theme='large'] .ranking-seg-btn {
+  font-size: 0.86rem;
+}
+
+html[data-theme='large'] .tweet-author-name,
+html[data-theme='large'] .activity-compact-head strong,
+html[data-theme='large'] .community-row-title {
+  font-size: 0.98rem;
+}
+
+html[data-theme='large'] .tweet-feed-list .tweet-body,
+html[data-theme='large'] .tweet-feed-list .activity-compact-text {
+  font-size: 0.94rem;
+}
+
+html[data-theme='large'] .tweet-feed-list .activity-badge,
+html[data-theme='large'] .tweet-feed-list .community-tag,
+html[data-theme='large'] .tweet-feed-list .tweet-space-tag {
+  font-size: 0.8rem;
 }
 
 html[data-theme='large'] .list-item-row {
@@ -7883,9 +7906,9 @@ button.mention-token.is-clickable:hover {
 
 .message-category-row .home-underline-tab {
   position: relative;
-  font-size: 0.74rem;
+  font-size: 0.84rem;
   font-weight: 600;
-  padding: 5px 5px 6px;
+  padding: 6px 6px 6px;
   margin-bottom: -1px;
   border: 1px solid var(--color-divider);
   border-bottom: 1px solid var(--color-border);
@@ -7893,6 +7916,7 @@ button.mention-token.is-clickable:hover {
   background: var(--color-subtle-bg);
   color: var(--color-text-muted);
   line-height: 1.2;
+  transition: padding 0.14s ease, font-size 0.14s ease, background-color 0.14s ease;
 }
 
 .message-category-row .home-underline-tab:hover {
@@ -7902,6 +7926,8 @@ button.mention-token.is-clickable:hover {
 
 .message-category-row .home-underline-tab.active {
   z-index: 2;
+  font-size: 0.92rem;
+  padding: 9px 9px 7px;
   background: var(--color-surface);
   color: var(--color-primary);
   font-weight: 800;
@@ -7911,11 +7937,11 @@ button.mention-token.is-clickable:hover {
 
 .feed-search-toggle-btn {
   flex-shrink: 0;
-  padding: 5px 4px 7px;
+  padding: 6px 4px 7px;
   border: none;
   background: transparent;
   color: var(--color-text-muted);
-  font-size: 0.78rem;
+  font-size: 0.84rem;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;

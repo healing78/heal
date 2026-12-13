@@ -29,6 +29,15 @@ Heal 플랫폼의 **4종 멀티 테마 시스템(① 힐링 로즈, ② 오피�
     - `3단계`: 아주 크게 (`126%`)
   - 다른 테마(`rose`, `mono`, `excel`)로 전환하면 `data-large-scale` 속성을 즉시 제거하여 기본 크기(`100%`)로 복원합니다.
   - **전 화면 `rem` 폰트 통일 원칙:** 모든 본문/카드/인라인 폰트 크기는 `px` 하드코딩 대신 **`rem` (`16px = 1rem` 기준)**을 사용하여 `큰글` 1·2·3단계에서 모든 탭이 동일한 비율로 확대되도록 유지합니다. 상단 헤더·하단 탭바 고정 UI만 오버플로우 방지를 위해 `px` 상한을 유지합니다.
+  - **큰글씨 5단 공통 타이포그래피 규격 (`html[data-theme='large']`):**
+    - 페이지 제목 (`h2`): `1.28rem` / `800`
+    - 카드 제목 · 이름 · 작성자: `0.98rem`
+    - 본문 (`.tweet-body`, `.activity-compact-text`): `0.94rem` / `line-height: 1.65`
+    - 서브탭 · 세그먼트 (`.meetings-subtab-btn`, `.subtab-btn`, `.ranking-seg-btn`): `0.86rem`
+    - 보조 메타 · 배지 (`.sub-meta`, `.activity-badge`, `.community-tag`, `.tweet-space-tag`): `0.80rem`
+  - **홈 서류철(폴더 인덱스) 탭 규격:**
+    - 비활성 탭: `0.84rem` / `padding: 6px 6px 6px`, 옅은 배경(`var(--color-subtle-bg)`)
+    - 선택된 탭 (`active`): `0.92rem` / `padding: 9px 9px 7px` / `font-weight: 800`, 위로 돌출되어 하단 본문과 자연스럽게 연결됩니다.
 - **상단 원터치 테마 전환기 (`.mobile-theme-toggle`, `.theme-switcher-group`):**
   - 모바일 상단 헤더 우측과 PC 좌측 사이드바 상단에 `[로즈 | 무채색 | 엑셀 | 큰글]` 4단 토글 스위치 제공. 선택된 테마는 `localStorage`(`healing78_ui_theme_v2`), 큰글씨 단계는 `localStorage`(`healing78_large_font_scale_v1`)에 영구 저장됩니다.
 
