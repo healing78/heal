@@ -147,3 +147,32 @@ Heal 플랫폼의 **커뮤니티 트위터 피드(`posts/{postId}`)**와 **3대 
 4. **전용 앨범 3대 원천 통합 & 랜덤박스 잠금 보존 검증:**
    - `/albums` 진입 시 모임 앨범 + 피드 사진 + 직접 업로드 사진이 시간순으로 통합 노출되는지 확인.
    - 미참석 모임 중 랜덤박스가 잠긴 모임의 사진은 `전체 사진`에서 숨겨지고 `모임별`에서 잠금 카드로 표시되며, 퀴즈 해제 후 즉시 라이트박스로 열람·다운로드·원천 이동이 가능한지 확인.
+
+
+## Event Posts & Home Activity Tab
+
+### Overview
+홈 피드의 소통성 이벤트(골든벨, 신규 가입, 공지, 정산 마감, 역할 변경)를 `posts` 컬렉션의 별도 게시글로 생성하여 댓글·좋아요·멘션·고정을 지원하고, 로그인·접속·승인 요청 같은 시스템성 기록은 홈 서류철의 전용 **`활동`** 탭으로 분리합니다.
+
+### Folder Tab Bar & Home Layout
+- **서류철(폴더 인덱스) 탭 구성:** `전체` · `@나` · `글` · `대화` · `사진` · `게임` · `활동` (우측 `검색` 토글 버튼 클릭 시 정렬·검색 바 펼침)
+- **공간 스코프 필터:** 추가 가입한 소모임이 있는 경우(`mySpaces.length > 0`)에만 `전체 | 힐링78 | 내 모임` 텍스트 탭을 노출합니다.
+- **구분선 리스트:** 피드 카드는 사방 테두리 없이 순백색 배경 위 `border-bottom` 구분선으로 렌더링하며, `고정`/`삭제` 액션은 우측 상단 `⋯` 메뉴(2단계 삭제 확인 유지)에 수납합니다.
+
+### System Event Posts (`ensureEventPost`)
+- **위치:** `src/services/feedService.js` (`ensureEventPost`)
+- **중복 방지:** `post_ev_<sanitized eventKey>` 결정론적 문서 ID + Firestore `runTransaction`으로 동일 이벤트당 최대 1건만 생성합니다.
+- **지원 `postKind` 및 배지:**
+  - `birthday` (`생일` — 기존 `ensureBirthdayPost`)
+  - `golden_bell` (`골든벨`)
+  - `member_approved` (`가입`)
+  - `notice_created` (`공지`)
+  - `meeting_settled` (`정산`)
+  - `member_role_changed` (`역할`)
+
+### Activity Log Tab (`buildActivityLogItems`)
+- **위치:** `src/core/messageStreamAggregator.js` (`buildActivityLogItems`)
+- **분리 원칙:** 로그인·접속·요청 항목은 `전체` 탭에 섞이지 않고 서류철 **`활동`** 탭에서만 렌더링합니다.
+- **권한 분리:**
+  - **운영진 (`Leader` / `Deputy` / `SuperAdmin`):** 전체 대기 요청(신규 가입·기기변경·서브폰, 클릭 시 `운영` 탭 이동) + 전체 `loginLogs` + 활동 이벤트 로그
+  - **일반 회원:** 본인 대기 요청 + 본인 `loginLogs` + 공개 활동 이벤트 로그

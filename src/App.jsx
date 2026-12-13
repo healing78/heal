@@ -105,6 +105,7 @@ import {
   deletePost,
   deletePostReply,
   ensureBirthdayPost,
+  ensureEventPost,
   subscribePostsForSpaces,
   togglePostLike,
   togglePostPin,
@@ -1319,6 +1320,11 @@ export default function App() {
       return;
     }
 
+    if (target.kind === 'admin_requests') {
+      navigateToTab('admin');
+      return;
+    }
+
     if (target.kind === 'space' && target.spaceId) {
       navigateToTab('space', {
         spaceId: target.spaceId,
@@ -1601,6 +1607,20 @@ export default function App() {
             loungeTab: 'settlement'
           }
         });
+        void ensureEventPost({
+          spaceId: HEALING78_SPACE_ID,
+          eventKey: `meeting_settled_${prev.id}`,
+          postKind: 'meeting_settled',
+          content: `${prev.title || '모임'} 정산이 마감되었습니다 (${count}명 참석). #정산마감`,
+          hashtags: ['정산마감'],
+          attachedMeeting: {
+            id: prev.id,
+            title: prev.title || '모임',
+            dateOnly: prev.dateOnly || String(prev.date || '').slice(0, 10),
+            scopeKind: 'healing78',
+            spaceId: HEALING78_SPACE_ID
+          }
+        });
       }
     } catch (err) {
       showSyncError(err, '정산 결과 저장에 실패했습니다.');
@@ -1668,6 +1688,20 @@ export default function App() {
                 spaceId: HEALING78_SPACE_ID,
                 meetingId: prev.id,
                 loungeTab: 'settlement'
+              }
+            });
+            void ensureEventPost({
+              spaceId: HEALING78_SPACE_ID,
+              eventKey: `golden_bell_${prev.id}_${round.id || idx}`,
+              postKind: 'golden_bell',
+              content: `${donorName}님이 ${prev.title || '모임'} ${roundLabel} 골든벨을 울렸습니다! #골든벨`,
+              hashtags: ['골든벨'],
+              attachedMeeting: {
+                id: prev.id,
+                title: prev.title || '모임',
+                dateOnly: prev.dateOnly || String(prev.date || '').slice(0, 10),
+                scopeKind: 'healing78',
+                spaceId: HEALING78_SPACE_ID
               }
             });
           });
@@ -1799,6 +1833,13 @@ export default function App() {
           uid: targetUid
         }
       });
+      void ensureEventPost({
+        spaceId: HEALING78_SPACE_ID,
+        eventKey: `member_role_${targetUid}_${patch.role}_${new Date().toISOString().slice(0, 10)}`,
+        postKind: 'member_role_changed',
+        content: `${actorName}님이 ${prevLabel}에서 ${nextLabel}(으)로 변경되었습니다. #역할변경`,
+        hashtags: ['역할변경']
+      });
     }
 
     if (
@@ -1862,6 +1903,13 @@ export default function App() {
           noticeId: latest.id
         }
       });
+      void ensureEventPost({
+        spaceId: HEALING78_SPACE_ID,
+        eventKey: `notice_${latest.id}`,
+        postKind: 'notice_created',
+        content: `[공지] ${latest.title || '새 공지'}${latest.body ? `\n${latest.body}` : ''} #공지`,
+        hashtags: ['공지']
+      });
     }
   };
 
@@ -1901,6 +1949,13 @@ export default function App() {
           spaceId: HEALING78_SPACE_ID,
           uid: targetUid
         }
+      });
+      void ensureEventPost({
+        spaceId: HEALING78_SPACE_ID,
+        eventKey: `member_approved_${targetUid}`,
+        postKind: 'member_approved',
+        content: `${targetName}님이 힐링78 새 식구로 합류했습니다! #신규가입`,
+        hashtags: ['신규가입']
       });
     }
   };
@@ -3394,6 +3449,7 @@ export default function App() {
           gameRooms={allGameRooms}
           gameMatches={allGameMatches}
           activityEvents={activityEvents}
+          loginLogs={isHealing78Member ? loginLogs : []}
           mentionItems={mentionsInbox.items}
           unreadMentionCount={mentionsInbox.unreadCount}
           lastMentionSeenAt={effectiveLastMentionSeenAt}
@@ -3788,6 +3844,7 @@ export default function App() {
         gameRooms={allGameRooms}
         gameMatches={allGameMatches}
         activityEvents={activityEvents}
+        loginLogs={isHealing78Member ? loginLogs : []}
         mentionItems={mentionsInbox.items}
         unreadMentionCount={mentionsInbox.unreadCount}
         lastMentionSeenAt={effectiveLastMentionSeenAt}

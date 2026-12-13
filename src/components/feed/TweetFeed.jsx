@@ -21,6 +21,14 @@ import MentionTextInput from './MentionTextInput';
 
 const PAGE_CHUNK = 20;
 const MAX_REPLY_LENGTH = 500;
+const POST_KIND_META = {
+  birthday: { label: '생일', roseEmoji: '🎂 ' },
+  golden_bell: { label: '골든벨', roseEmoji: '🔔 ' },
+  member_approved: { label: '가입', roseEmoji: '👋 ' },
+  notice_created: { label: '공지', roseEmoji: '📢 ' },
+  meeting_settled: { label: '정산', roseEmoji: '🧾 ' },
+  member_role_changed: { label: '역할', roseEmoji: '⭐ ' }
+};
 const SAFE_AVATAR_BG = [
   '#e2e8f0',
   '#dbeafe',
@@ -88,6 +96,7 @@ function normalizeImageList(rawImages) {
 export default function TweetFeed({
   posts = [],
   activityItems = [],
+  activityLogItems = [],
   mentionItems = [],
   unreadMentionCount = 0,
   lastMentionSeenAt = '',
@@ -174,6 +183,25 @@ export default function TweetFeed({
   const filteredAndSortedItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const tagFilter = activeHashtag.trim().toLowerCase();
+
+    if (activeCategory === 'activity' && !tagFilter) {
+      return (activityLogItems || [])
+        .filter((item) => {
+          if (!item) return false;
+          if (!q) return true;
+          const haystacks = [
+            item.content,
+            item.actorName,
+            item.contextTitle,
+            item.badgeLabel,
+            item.spaceName
+          ]
+            .filter(Boolean)
+            .map((s) => String(s).toLowerCase());
+          return haystacks.some((h) => h.includes(q));
+        })
+        .sort((a, b) => (b?.sortMs || 0) - (a?.sortMs || 0));
+    }
 
     if (activeCategory === 'mentions' && !tagFilter) {
       return (mentionItems || [])
@@ -281,6 +309,7 @@ export default function TweetFeed({
   }, [
     posts,
     activityItems,
+    activityLogItems,
     mentionItems,
     activeCategory,
     sortBy,
@@ -839,7 +868,11 @@ export default function TweetFeed({
             ? searchQuery.trim()
               ? '검색 결과가 없습니다.'
               : '나를 멘션한 내용이 없습니다.'
-            : emptyText}
+            : activeCategory === 'activity'
+              ? searchQuery.trim()
+                ? '검색 결과가 없습니다.'
+                : '활동 기록이 없습니다.'
+              : emptyText}
         </div>
       ) : (
         <div className="tweet-feed-list">
@@ -1179,10 +1212,12 @@ export default function TweetFeed({
                       >
                         {post.authorName || '회원'}
                       </strong>
-                      {post.postKind === 'birthday' && (
+                      {post.postKind && POST_KIND_META[post.postKind] && (
                         <span className="community-tag">
-                          <span className="rose-only" aria-hidden="true">🎂 </span>
-                          생일
+                          <span className="rose-only" aria-hidden="true">
+                            {POST_KIND_META[post.postKind].roseEmoji}
+                          </span>
+                          {POST_KIND_META[post.postKind].label}
                         </span>
                       )}
                       {showSpaceBadge && spaceLabel && (

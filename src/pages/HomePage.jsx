@@ -11,7 +11,10 @@ import {
   isSpaceMember,
   SPACE_CATEGORIES
 } from '../core/spaceRules';
-import { buildUnifiedMessageStream } from '../core/messageStreamAggregator';
+import {
+  buildActivityLogItems,
+  buildUnifiedMessageStream
+} from '../core/messageStreamAggregator';
 import { buildMentionCandidates } from '../core/mentionRules';
 import FloatingTweetComposer from '../components/feed/FloatingTweetComposer';
 import TweetFeed from '../components/feed/TweetFeed';
@@ -40,6 +43,7 @@ export default function HomePage({
   gameRooms = [],
   gameMatches = [],
   activityEvents = [],
+  loginLogs = [],
   mentionItems = [],
   unreadMentionCount = 0,
   lastMentionSeenAt = '',
@@ -402,6 +406,29 @@ export default function HomePage({
       activityEvents,
       communityConfig,
       activeFilter
+    ]
+  );
+
+  const activityLogItems = useMemo(
+    () =>
+      buildActivityLogItems({
+        isHealing78Member,
+        currentUser: isHealing78Member ? currentUser : globalUser,
+        canonicalUid: actorUid,
+        members,
+        loginLogs,
+        activityEvents,
+        communityConfig
+      }),
+    [
+      isHealing78Member,
+      currentUser,
+      globalUser,
+      actorUid,
+      members,
+      loginLogs,
+      activityEvents,
+      communityConfig
     ]
   );
 
@@ -1327,6 +1354,7 @@ export default function HomePage({
           <TweetFeed
             posts={filteredPosts}
             activityItems={streamActivityItems}
+            activityLogItems={activityLogItems}
             mentionItems={filteredMentionItems}
             unreadMentionCount={filteredUnreadMentionCount}
             lastMentionSeenAt={lastMentionSeenAt}

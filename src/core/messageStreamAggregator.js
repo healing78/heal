@@ -23,7 +23,8 @@ export const ACTIVITY_CATEGORIES = [
   { key: 'posts', label: '글' },
   { key: 'chat', label: '대화' },
   { key: 'media', label: '사진' },
-  { key: 'games', label: '게임' }
+  { key: 'games', label: '게임' },
+  { key: 'activity', label: '활동' }
 ];
 
 const CHAT_BURST_WINDOW_MS = 15 * 60 * 1000;
@@ -895,4 +896,160 @@ export function buildUnifiedMessageStream({
 
   streamItems.sort((a, b) => (b.sortMs || 0) - (a.sortMs || 0));
   return streamItems.slice(0, MAX_STREAM_ITEMS);
+}
+
+/**
+ * Builds role-aware activity log items (logins, visits, pending requests, system events)
+ * dedicated to the Home folder tab '활동' so they never clutter the main '전체' feed.
+ */
+export function buildActivityLogItems({
+  isHealing78Member = false,
+  currentUser = null,
+  canonicalUid = '',
+  members = [],
+  loginLogs = [],
+  activityEvents = [],
+  communityConfig = {}
+} = {}) {
+  const actorUid = String(canonicalUid || currentUser?.uid || '');
+  const adminUser = Boolean(
+    isHealing78Member && currentUser && isAdminUser(currentUser, communityConfig)
+  );
+  const membersMap = new Map();
+  (members || []).forEach((m) => {
+    if (m?.uid) membersMap.set(String(m.uid), m);
+  });
+
+  const items = [];
+
+  // 1. Pending membership / device change / sub-phone requests
+  if (isHealing78Member) {
+    (members || []).forEach((m) => {
+      if (!m?.uid || m.isSimulation) return;
+      const isPending = m.approvalStatus === 'pending';
+      const isSelf = actorUid && String(m.uid) === actorUid;
+      if (!isPending) return;
+      if (!adminUser && !isSelf) return;
+
+      const reqKind = m.subPhoneRequest
+        ? '서브폰 연동 요청'
+        : m.accountLinkRequest
+          ? '기기변경 요청'
+          : '가입 승인 요청';
+      const name = formatMemberNickname(m) || m.realName || '회원';
+      const rawTs = m.requestedAt || m.createdAt || m.updatedAt || '';
+      const ms = toSortTimestampMs(rawTs) || Date.now();
+
+      items.push({
+        id: `log:req:${m.uid}`,
+        streamKind: 'activity',
+        eventType: 'request',
+        category: 'activity',
+        displayStyle: 'compact',
+        badgeLabel: '요청',
+        spaceId: HEALING78_SPACE_ID,
+        spaceName: '힐링78',
+        scopeKind: 'healing78',
+        actorUid: String(m.uid),
+        actorName: name,
+        contextTitle: reqKind,
+        content: `${name}님의 ${reqKind}이 대기 중입니다.`,
+        createdAt: toSafeIso(rawTs, ms),
+        sortMs: ms,
+        target: adminUser ? { kind: 'admin_requests' } : null
+      });
+    });
+  }
+
+  // 2. Login / access logs
+  const safeLoginLogs = Array.isArray(loginLogs) ? loginLogs : [];
+  let loginCount = 0;
+  const maxLogins = adminUser ? 100 : 30;
+  const sortedLogins = [...safeLoginLogs].sort(
+    (a, b) =>
+      toSortTimestampMs(b?.timestamp || b?.createdAt || b?.loginAt) -
+      toSortTimestampMs(a?.timestamp || a?.createdAt || a?.loginAt)
+  );
+  for (const log of sortedLogins) {
+    if (loginCount >= maxLogins) break;
+    if (!log) continue;
+    const logUid = String(log.uid || log.userUid || '');
+    if (!adminUser && (!actorUid || logUid !== actorUid)) continue;
+
+    const rawTs = log.timestamp || log.createdAt || log.loginAt || '';
+    const ms = toSortTimestampMs(rawTs);
+    if (!ms) continue;
+
+    const matchedMember = logUid ? membersMap.get(logUid) : null;
+    const name =
+      (matchedMember && formatMemberNickname(matchedMember)) ||
+      log.realName ||
+      log.displayName ||
+      '회원';
+    const isAccess = log.type === 'access' || log.action === 'visit';
+    const badgeLabel = isAccess ? '접속' : '로그인';
+
+    items.push({
+      id: `log:auth:${log.id || `${logUid}:${ms}`}`,
+      streamKind: 'activity',
+      eventType: isAccess ? 'visit' : 'login',
+      category: 'activity',
+      displayStyle: 'compact',
+      badgeLabel,
+      spaceId: HEALING78_SPACE_ID,
+      spaceName: '힐링78',
+      scopeKind: 'healing78',
+      actorUid: logUid,
+      actorName: name,
+      contextTitle: log.platform || '',
+      content: isAccess ? `${name}님이 접속했습니다.` : `${name}님이 로그인했습니다.`,
+      createdAt: toSafeIso(rawTs, ms),
+      sortMs: ms,
+      target:
+        adminUser && matchedMember?.uid
+          ? {
+              kind: 'member',
+              scopeKind: 'healing78',
+              spaceId: HEALING78_SPACE_ID,
+              uid: matchedMember.uid
+            }
+          : null
+    });
+    loginCount += 1;
+  }
+
+  // 3. System & community activity events
+  const safeEvents = Array.isArray(activityEvents) ? activityEvents : [];
+  for (const ev of safeEvents.slice(0, adminUser ? 100 : 60)) {
+    if (!ev?.id) continue;
+    if (!adminUser && ev.visibility === 'secret') {
+      const allowed = Array.isArray(ev.allowedUids) ? ev.allowedUids.map(String) : [];
+      if (!actorUid || !allowed.includes(actorUid)) continue;
+    }
+    const rawTs = ev.createdAt || '';
+    const ms = toSortTimestampMs(rawTs);
+    if (!ms) continue;
+    const meta = resolveEventBadgeAndCategory(ev.eventType, ev.category);
+    items.push({
+      id: `log:ev:${ev.id}`,
+      streamKind: 'activity',
+      eventType: ev.eventType,
+      category: 'activity',
+      displayStyle: 'compact',
+      badgeLabel: meta.badgeLabel,
+      spaceId: String(ev.spaceId || HEALING78_SPACE_ID),
+      spaceName: ev.spaceId === HEALING78_SPACE_ID ? '힐링78' : '',
+      scopeKind: ev.spaceId === HEALING78_SPACE_ID ? 'healing78' : 'space',
+      actorUid: String(ev.actorUid || ''),
+      actorName: String(ev.actorName || '회원'),
+      contextTitle: ev.title || '',
+      content: ev.summary || ev.title || '',
+      createdAt: toSafeIso(rawTs, ms),
+      sortMs: ms,
+      target: ev.target || null
+    });
+  }
+
+  items.sort((a, b) => (b.sortMs || 0) - (a.sortMs || 0));
+  return items.slice(0, 200);
 }

@@ -457,3 +457,88 @@ export const ensureBirthdayPost = async ({
   notifyPostListeners();
   return resolvedPost;
 };
+
+function buildEventPostId(eventKey) {
+  const safe = String(eventKey || '')
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]/g, '_')
+    .slice(0, 96);
+  return `post_ev_${safe}`;
+}
+
+/**
+ * Ensures at most one system event post exists per deterministic eventKey.
+ * Supported postKinds: 'golden_bell' | 'member_approved' | 'notice_created' | 'meeting_settled' | 'member_role_changed'
+ */
+export const ensureEventPost = async ({
+  spaceId = HEALING78_SPACE_ID,
+  eventKey,
+  postKind,
+  authorUid = 'system:event',
+  authorName = 'Healing78',
+  content,
+  hashtags = [],
+  attachedMeeting = null
+}) => {
+  const cleanKey = String(eventKey || '').trim();
+  const cleanContent = String(content || '').trim();
+  if (!spaceId || !cleanKey || !postKind || !cleanContent) return null;
+
+  const postId = buildEventPostId(cleanKey);
+  const now = new Date().toISOString();
+  const mergedTags = Array.from(
+    new Set([...(Array.isArray(hashtags) ? hashtags : []), ...extractHashtags(cleanContent)])
+  ).filter(Boolean);
+
+  const post = {
+    id: postId,
+    spaceId: String(spaceId),
+    authorUid: String(authorUid || 'system:event'),
+    authorName: String(authorName || 'Healing78').trim() || 'Healing78',
+    postKind: String(postKind),
+    eventKey: cleanKey,
+    content: cleanContent,
+    hashtags: mergedTags,
+    images: [],
+    attachedMeeting: attachedMeeting || null,
+    repostOf: null,
+    isQuote: false,
+    likes: [],
+    replies: [],
+    isPinned: false,
+    createdAt: now,
+    updatedAt: now
+  };
+
+  let resolvedPost = null;
+
+  if (isFirebaseConfigured && db) {
+    try {
+      const postRef = doc(db, 'posts', postId);
+      resolvedPost = await runTransaction(db, async (tx) => {
+        const snap = await tx.get(postRef);
+        if (snap.exists()) {
+          const data = snap.data();
+          return { ...data, id: data.id || snap.id };
+        }
+        tx.set(postRef, post);
+        return post;
+      });
+    } catch (err) {
+      console.warn(
+        'Firestore tx fallback (ensureEventPost):',
+        err?.code || err?.message
+      );
+      return null;
+    }
+  } else {
+    const existing = readLocalPosts().find(
+      (p) => p && String(p.id) === postId
+    );
+    resolvedPost = existing || post;
+  }
+
+  upsertLocalPost(resolvedPost);
+  notifyPostListeners();
+  return resolvedPost;
+};
