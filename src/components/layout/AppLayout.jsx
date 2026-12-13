@@ -8,7 +8,11 @@ import {
 } from '../../core/communityRules';
 import { HERO_IMAGE_PATH } from '../../core/routeMeta';
 import { canManageSpace } from '../../core/spaceRules';
-import { THEME_OPTIONS } from '../../core/theme';
+import {
+  DEFAULT_LARGE_SCALE,
+  LARGE_SCALE_OPTIONS,
+  THEME_OPTIONS
+} from '../../core/theme';
 import { isFirebaseConfigured } from '../../services/firebase';
 
 const HEALING78_BASE_NAV_ITEMS = [
@@ -49,6 +53,8 @@ export default function AppLayout({
   shareToast,
   theme,
   onChangeTheme,
+  largeScale = DEFAULT_LARGE_SCALE,
+  onChangeLargeScale,
   isMasterTabEnabled = false,
   scopeContext = 'healing78',
   activeSpace = null,
@@ -171,6 +177,7 @@ export default function AppLayout({
   const dbLabel = isFirebaseConfigured ? 'DB 연결됨' : '로컬 데모';
   const isRoseTheme = theme === 'rose';
   const isExcelTheme = theme === 'excel';
+  const isLargeTheme = theme === 'large';
   const mentionBadgeText =
     unreadMentionCount > 99 ? '99+' : String(unreadMentionCount);
 
@@ -461,6 +468,31 @@ export default function AppLayout({
             ))}
           </div>
 
+          {isLargeTheme && onChangeLargeScale && (
+            <div
+              className="large-scale-bar"
+              role="group"
+              aria-label="큰글씨 크기 3단계 선택"
+            >
+              <span className="large-scale-label">글씨 크기</span>
+              <div className="large-scale-btns">
+                {LARGE_SCALE_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={`large-scale-btn ${
+                      Number(largeScale) === opt.id ? 'active' : ''
+                    }`}
+                    title={opt.label}
+                    onClick={() => onChangeLargeScale(opt.id)}
+                  >
+                    {opt.shortLabel}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {unreadMentionCount > 0 &&
             onOpenMentionsInbox &&
             !isApprovalGateActive && (
@@ -604,7 +636,7 @@ export default function AppLayout({
                 </button>
               )}
 
-            {/* Compact 3-way Theme Switcher: [무채색 | 엑셀 | 로즈] */}
+            {/* Compact 4-way Theme Switcher: [로즈 | 무채색 | 엑셀 | 큰글] */}
             <div
               className="mobile-theme-toggle"
               role="group"
@@ -653,6 +685,32 @@ export default function AppLayout({
             <span>A (구분/항목)</span>
             <span>B (상세 데이터)</span>
             <span>C (상태/점수)</span>
+          </div>
+        )}
+
+        {/* 3-Step Font Size Bar (Shown only in 'large' theme) */}
+        {isLargeTheme && onChangeLargeScale && (
+          <div
+            className="mobile-large-scale-bar"
+            role="group"
+            aria-label="큰글씨 크기 3단계 선택"
+          >
+            <span className="large-scale-label">글씨 크기</span>
+            <div className="large-scale-btns">
+              {LARGE_SCALE_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className={`large-scale-btn ${
+                    Number(largeScale) === opt.id ? 'active' : ''
+                  }`}
+                  title={opt.label}
+                  onClick={() => onChangeLargeScale(opt.id)}
+                >
+                  {opt.shortLabel}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 

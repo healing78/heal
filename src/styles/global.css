@@ -120,6 +120,87 @@
   --admin-edit-chip-bg: #ede9fe;
 }
 
+/* ==========================================================================
+   4. Theme: 'large' (High-Contrast Large Text Theme with 3-Step Scale)
+   ========================================================================== */
+[data-theme='large'] {
+  --color-primary: #0f172a;
+  --color-primary-hover: #020617;
+  --color-primary-light: #e2e8f0;
+  --color-primary-border: #94a3b8;
+  --color-accent: #1e293b;
+  --color-accent-light: #f1f5f9;
+  --color-bg: #ffffff;
+  --color-surface: #ffffff;
+  --color-subtle-bg: #f8fafc;
+  --color-section-gap: #e2e8f0;
+  --color-divider: #cbd5e1;
+  --color-border: #94a3b8;
+  --color-text: #020617;
+  --color-text-muted: #334155;
+
+  --role-leader: #020617;
+  --role-deputy: #1e293b;
+  --role-vip: #334155;
+  --role-member: #334155;
+  --role-rookie: #0f766e;
+  --role-onleave: #c2410c;
+  --role-wanderer: #57534e;
+
+  --radius-base: 8px;
+  --radius-pill: 8px;
+
+  /* Admin Edit Section Theme Tokens (large: High-Contrast Slate) */
+  --admin-edit-bg: #e2e8f0;
+  --admin-edit-border: #64748b;
+  --admin-edit-accent: #0f172a;
+  --admin-edit-chip-bg: #cbd5e1;
+
+  --sidebar-width: 288px;
+  --mobile-header-height: 58px;
+  --mobile-tabbar-height: 54px;
+}
+
+html[data-theme='large'][data-large-scale='1'] {
+  font-size: 110%;
+}
+
+html[data-theme='large'][data-large-scale='2'] {
+  font-size: 118%;
+}
+
+html[data-theme='large'][data-large-scale='3'] {
+  font-size: 126%;
+}
+
+html[data-theme='large'] body {
+  line-height: 1.6;
+}
+
+html[data-theme='large'] .btn,
+html[data-theme='large'] .tab-btn,
+html[data-theme='large'] .nav-btn {
+  font-weight: 700;
+}
+
+html[data-theme='large'] .header-summary-title {
+  font-size: 16px;
+}
+
+html[data-theme='large'] .mobile-theme-btn,
+html[data-theme='large'] .header-login-btn,
+html[data-theme='large'] .header-share-btn {
+  font-size: 11px;
+}
+
+html[data-theme='large'] .mobile-tabbar .tab-label {
+  font-size: 13px;
+}
+
+html[data-theme='large'] .mobile-tabbar.is-dense .tab-label {
+  font-size: 12px;
+}
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -243,8 +324,8 @@ body {
 /* Theme Switcher Controls (PC & Mobile) */
 .theme-switcher-group {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3px;
   background: var(--color-subtle-bg);
   padding: 3px;
   border: 1px solid var(--color-divider);
@@ -252,14 +333,76 @@ body {
 }
 
 .theme-chip-btn {
-  padding: 5px 6px;
+  padding: 5px 4px;
   border: none;
   border-radius: calc(var(--radius-base) - 1px);
   background: transparent;
   color: var(--color-text-muted);
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
+}
+
+.large-scale-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  background: var(--color-primary-light);
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-base);
+}
+
+.mobile-large-scale-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  background: var(--color-primary-light);
+  border-bottom: 1px solid var(--color-primary-border);
+}
+
+@media (min-width: 768px) {
+  .mobile-large-scale-bar {
+    display: none;
+  }
+}
+
+.large-scale-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
+.large-scale-btns {
+  display: inline-grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  background: var(--color-bg);
+  padding: 2px;
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-base);
+}
+
+.large-scale-btn {
+  padding: 4px 10px;
+  border: none;
+  border-radius: calc(var(--radius-base) - 2px);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.large-scale-btn.active {
+  background: var(--color-primary);
+  color: #ffffff;
 }
 
 .theme-chip-btn.active {
@@ -384,7 +527,7 @@ body {
   flex-shrink: 0;
 }
 
-/* Mobile 3-way Theme Toggle: [무채색 | 엑셀 | 로즈] */
+/* Mobile 4-way Theme Toggle: [로즈 | 무채색 | 엑셀 | 큰글] */
 .mobile-theme-toggle {
   display: inline-flex;
   background: var(--color-subtle-bg);
@@ -395,15 +538,16 @@ body {
 }
 
 .mobile-theme-btn {
-  padding: 3px 6px;
+  padding: 3px 5px;
   border: none;
   border-radius: calc(var(--radius-base) - 1px);
   background: transparent;
   color: var(--color-text-muted);
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   font-weight: 600;
   cursor: pointer;
   line-height: 1.2;
+  white-space: nowrap;
 }
 
 .mobile-theme-btn.active {

@@ -29,7 +29,12 @@ import {
   isSpaceMember
 } from './core/spaceRules';
 import { buildUserMentionsInbox } from './core/mentionRules';
-import { getSavedTheme, saveAndApplyTheme } from './core/theme';
+import {
+  getSavedLargeScale,
+  getSavedTheme,
+  saveAndApplyLargeScale,
+  saveAndApplyTheme
+} from './core/theme';
 import {
   adminAdjustEventScore,
   adminApproveNewMember,
@@ -306,6 +311,7 @@ export default function App() {
   });
   const [homeNoticeExpandNonce, setHomeNoticeExpandNonce] = useState(0);
   const [theme, setTheme] = useState(() => getSavedTheme());
+  const [largeScale, setLargeScale] = useState(() => getSavedLargeScale());
   const [isOnboardingSimulation, setIsOnboardingSimulation] = useState(
     () => initialRoute.debugMode === 'onboarding'
   );
@@ -329,8 +335,8 @@ export default function App() {
   const isHealing78Route = HEALING78_ROUTES.has(activeTab);
 
   useEffect(() => {
-    saveAndApplyTheme(theme);
-  }, [theme]);
+    saveAndApplyTheme(theme, largeScale);
+  }, [theme, largeScale]);
 
   // Fast single-doc Healing78 membership check whenever effectiveUid changes
   useEffect(() => {
@@ -1058,8 +1064,13 @@ export default function App() {
   };
 
   const handleChangeTheme = (nextTheme) => {
-    const applied = saveAndApplyTheme(nextTheme);
+    const applied = saveAndApplyTheme(nextTheme, largeScale);
     setTheme(applied);
+  };
+
+  const handleChangeLargeScale = (nextScale) => {
+    const applied = saveAndApplyLargeScale(nextScale);
+    setLargeScale(applied);
   };
 
   const handleSelectMember = (
@@ -4008,6 +4019,8 @@ export default function App() {
         shareToast={shareToast}
         theme={theme}
         onChangeTheme={handleChangeTheme}
+        largeScale={largeScale}
+        onChangeLargeScale={handleChangeLargeScale}
         isMasterTabEnabled={
           scopeContext === 'healing78' && isHealing78Member && isMasterTabEnabled
         }
