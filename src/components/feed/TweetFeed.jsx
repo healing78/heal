@@ -113,11 +113,14 @@ export default function TweetFeed({
   onSelectMentionMember = null,
   focusPostIntent = null,
   showCategoryBar = false,
+  showSpaceBadge = true,
   emptyText = '게시글이 없습니다.'
 }) {
   const [activeCategory, setActiveCategory] = useState('all');
   const [sortBy, setSortBy] = useState('latest'); // 'latest' | 'popular'
   const [searchQuery, setSearchQuery] = useState('');
+  const [showSearchBar, setShowSearchBar] = useState(false);
+  const [openMenuPostId, setOpenMenuPostId] = useState(null);
   const [activeHashtag, setActiveHashtag] = useState('');
   const [displayLimit, setDisplayLimit] = useState(PAGE_CHUNK);
   const [focusedPostId, setFocusedPostId] = useState('');
@@ -380,6 +383,17 @@ export default function TweetFeed({
     observer.observe(sentinelRef.current);
     return () => observer.disconnect();
   }, [filteredAndSortedItems.length]);
+
+  useEffect(() => {
+    if (!openMenuPostId) return undefined;
+    const handlePointerDown = (e) => {
+      if (!e.target?.closest?.('.tweet-overflow-wrap')) {
+        setOpenMenuPostId(null);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    return () => document.removeEventListener('mousedown', handlePointerDown);
+  }, [openMenuPostId]);
 
   useEffect(() => {
     if (!lightboxState) return undefined;
@@ -650,115 +664,131 @@ export default function TweetFeed({
     }
   };
 
+  const isSearchBarVisible =
+    showSearchBar || Boolean(searchQuery.trim()) || sortBy !== 'latest';
+
   return (
-    <div className="tweet-feed" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+    <div className="tweet-feed" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
       {(showCategoryBar || activityItems.length > 0 || mentionItems.length > 0) && (
-        <div className="message-category-bar" role="tablist" aria-label="메세지 분류">
-          {ACTIVITY_CATEGORIES.map((cat) => (
-            <button
-              key={cat.key}
-              type="button"
-              role="tab"
-              aria-selected={activeCategory === cat.key}
-              className={`home-feed-filter-chip ${
-                activeCategory === cat.key ? 'active' : ''
-              }`}
-              onClick={() => {
-                if (cat.key === 'mentions') {
-                  const prevSeenMs = lastMentionSeenAt
-                    ? Date.parse(String(lastMentionSeenAt)) || 0
-                    : 0;
-                  setSeenCutoffMs(prevSeenMs);
-                  onMarkMentionsSeen?.();
-                }
-                setActiveCategory(cat.key);
-              }}
-            >
-              <span>{cat.label}</span>
-              {cat.key === 'mentions' && unreadMentionCount > 0 && (
-                <span className="mention-cat-badge">
-                  {unreadMentionCount > 99 ? '99+' : unreadMentionCount}
-                </span>
-              )}
-            </button>
-          ))}
+        <div className="message-category-row">
+          <div className="message-category-bar" role="tablist" aria-label="메세지 분류">
+            {ACTIVITY_CATEGORIES.map((cat) => (
+              <button
+                key={cat.key}
+                type="button"
+                role="tab"
+                aria-selected={activeCategory === cat.key}
+                className={`home-feed-filter-chip ${
+                  activeCategory === cat.key ? 'active' : ''
+                }`}
+                onClick={() => {
+                  if (cat.key === 'mentions') {
+                    const prevSeenMs = lastMentionSeenAt
+                      ? Date.parse(String(lastMentionSeenAt)) || 0
+                      : 0;
+                    setSeenCutoffMs(prevSeenMs);
+                    onMarkMentionsSeen?.();
+                  }
+                  setActiveCategory(cat.key);
+                }}
+              >
+                <span>{cat.label}</span>
+                {cat.key === 'mentions' && unreadMentionCount > 0 && (
+                  <span className="mention-cat-badge">
+                    {unreadMentionCount > 99 ? '99+' : unreadMentionCount}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            className={`feed-search-toggle-btn ${isSearchBarVisible ? 'active' : ''}`}
+            aria-expanded={isSearchBarVisible}
+            aria-label="검색 및 정렬"
+            onClick={() => {
+              if (isSearchBarVisible && !searchQuery.trim() && sortBy === 'latest') {
+                setShowSearchBar(false);
+              } else {
+                setShowSearchBar((prev) => !prev);
+              }
+            }}
+          >
+            검색
+          </button>
         </div>
       )}
 
-      {/* Controls: Sort chips + Search */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px',
-          flexWrap: 'wrap'
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <button
-            type="button"
-            className={`subtab-btn ${sortBy === 'latest' ? 'active' : ''}`}
-            onClick={() => setSortBy('latest')}
-          >
-            최신순
-          </button>
-          <button
-            type="button"
-            className={`subtab-btn ${sortBy === 'popular' ? 'active' : ''}`}
-            onClick={() => setSortBy('popular')}
-          >
-            인기순
-          </button>
-        </div>
-
-        <div
-          style={{
-            position: 'relative',
-            flex: 1,
-            minWidth: '160px'
-          }}
-        >
-          <input
-            type="text"
-            placeholder="검색"
-            aria-label="피드 검색"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            style={{
-              width: '100%',
-              height: '36px',
-              padding: '6px 30px 6px 10px',
-              borderRadius: 'var(--radius-base, 6px)',
-              border: '1px solid var(--color-border, #cbd5e1)',
-              background: 'var(--color-surface, #ffffff)',
-              color: 'var(--color-text, #0f172a)',
-              fontSize: '13px',
-              outline: 'none'
-            }}
-          />
-          {searchQuery && (
+      {/* Collapsible Controls: Sort chips + Search */}
+      {isSearchBarVisible && (
+        <div className="feed-search-panel">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <button
               type="button"
-              aria-label="검색어 지우기"
-              onClick={() => setSearchQuery('')}
-              style={{
-                position: 'absolute',
-                right: '6px',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                border: 'none',
-                background: 'transparent',
-                color: 'var(--color-text-muted, #64748b)',
-                cursor: 'pointer',
-                fontSize: '14px',
-                padding: '2px 4px'
-              }}
+              className={`subtab-btn ${sortBy === 'latest' ? 'active' : ''}`}
+              onClick={() => setSortBy('latest')}
             >
-              ✕
+              최신순
             </button>
-          )}
+            <button
+              type="button"
+              className={`subtab-btn ${sortBy === 'popular' ? 'active' : ''}`}
+              onClick={() => setSortBy('popular')}
+            >
+              인기순
+            </button>
+          </div>
+
+          <div
+            style={{
+              position: 'relative',
+              flex: 1,
+              minWidth: '140px'
+            }}
+          >
+            <input
+              type="text"
+              placeholder="검색"
+              aria-label="피드 검색"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              style={{
+                width: '100%',
+                height: '34px',
+                padding: '5px 28px 5px 10px',
+                borderRadius: 'var(--radius-base, 6px)',
+                border: '1px solid var(--color-border, #cbd5e1)',
+                background: 'var(--color-surface, #ffffff)',
+                color: 'var(--color-text, #0f172a)',
+                fontSize: '0.8125rem',
+                outline: 'none'
+              }}
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                aria-label="검색어 지우기"
+                onClick={() => setSearchQuery('')}
+                style={{
+                  position: 'absolute',
+                  right: '6px',
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  border: 'none',
+                  background: 'transparent',
+                  color: 'var(--color-text-muted, #64748b)',
+                  cursor: 'pointer',
+                  fontSize: '0.875rem',
+                  padding: '2px 4px'
+                }}
+              >
+                ✕
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Active Hashtag Filter Banner */}
       {activeHashtag && (
@@ -812,7 +842,7 @@ export default function TweetFeed({
             : emptyText}
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        <div className="tweet-feed-list">
           {displayedItems.map((entry) => {
             if (entry.streamKind === 'mention') {
               const timeLabel = formatCompactTimestamp(entry.createdAt);
@@ -879,8 +909,8 @@ export default function TweetFeed({
                   )}
 
                   <div className="activity-card-footer">
-                    {entry.spaceName && (
-                      <span className="sub-meta" style={{ fontSize: '11.5px' }}>
+                    {showSpaceBadge && entry.spaceName && (
+                      <span className="sub-meta" style={{ fontSize: '0.72rem' }}>
                         {entry.spaceName}
                       </span>
                     )}
@@ -1047,8 +1077,8 @@ export default function TweetFeed({
                   )}
 
                   <div className="activity-card-footer">
-                    {entry.spaceName && (
-                      <span className="sub-meta" style={{ fontSize: '11.5px' }}>
+                    {showSpaceBadge && entry.spaceName && (
+                      <span className="sub-meta" style={{ fontSize: '0.72rem' }}>
                         {entry.spaceName}
                       </span>
                     )}
@@ -1092,18 +1122,9 @@ export default function TweetFeed({
               <article
                 key={post.id}
                 data-post-id={post.id}
-                className={`tweet-card ${
+                className={`tweet-card tweet-post-card ${
                   focusedPostId === post.id ? 'is-focused-post' : ''
                 }`}
-                style={{
-                  background: 'var(--color-surface, #ffffff)',
-                  border: '1px solid var(--color-divider, #e2e8f0)',
-                  borderRadius: 'var(--radius-base, 6px)',
-                  padding: '14px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '10px'
-                }}
               >
                 {/* Post Header */}
                 <div
@@ -1164,18 +1185,8 @@ export default function TweetFeed({
                           생일
                         </span>
                       )}
-                      {spaceLabel && (
-                        <span
-                          style={{
-                            fontSize: '11px',
-                            fontWeight: 600,
-                            padding: '1px 6px',
-                            borderRadius: 'var(--radius-pill, 6px)',
-                            background: 'var(--color-subtle-bg, #f8fafc)',
-                            border: '1px solid var(--color-border, #cbd5e1)',
-                            color: 'var(--color-text-muted, #64748b)'
-                          }}
-                        >
+                      {showSpaceBadge && spaceLabel && (
+                        <span className="tweet-space-tag">
                           {spaceLabel}
                         </span>
                       )}
@@ -1185,23 +1196,70 @@ export default function TweetFeed({
                     </div>
                   </div>
 
-                  {post.isPinned && (
-                    <span
-                      style={{
-                        fontSize: '11px',
-                        fontWeight: 700,
-                        padding: '2px 7px',
-                        borderRadius: 'var(--radius-pill, 6px)',
-                        background: 'var(--color-primary-light, #f1f5f9)',
-                        border: '1px solid var(--color-primary-border, #cbd5e1)',
-                        color: 'var(--color-primary, #1e293b)',
-                        whiteSpace: 'nowrap',
-                        flexShrink: 0
-                      }}
-                    >
-                      📌 고정
-                    </span>
-                  )}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
+                    {post.isPinned && (
+                      <span className="tweet-pin-tag">고정</span>
+                    )}
+                    {((isAdmin && onTogglePin) ||
+                      ((isOwner || isAdmin) && onDeletePost)) && (
+                      <div className="tweet-overflow-wrap">
+                        <button
+                          type="button"
+                          className="tweet-overflow-btn"
+                          aria-label="게시글 메뉴"
+                          aria-expanded={openMenuPostId === post.id}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setOpenMenuPostId((prev) =>
+                              prev === post.id ? null : post.id
+                            );
+                          }}
+                        >
+                          ⋯
+                        </button>
+                        {openMenuPostId === post.id && (
+                          <div className="tweet-overflow-menu" role="menu">
+                            {isAdmin && onTogglePin && (
+                              <button
+                                type="button"
+                                role="menuitem"
+                                className="tweet-overflow-item"
+                                onClick={() => {
+                                  setOpenMenuPostId(null);
+                                  onTogglePin(post.id, !post.isPinned);
+                                }}
+                              >
+                                {post.isPinned ? '고정 해제' : '고정'}
+                              </button>
+                            )}
+                            {(isOwner || isAdmin) && onDeletePost && (
+                              <button
+                                type="button"
+                                role="menuitem"
+                                className={`tweet-overflow-item ${
+                                  isArmed(`delete-post:${post.id}`)
+                                    ? 'is-armed'
+                                    : ''
+                                }`}
+                                onClick={() => {
+                                  const armed = isArmed(`delete-post:${post.id}`);
+                                  runArmed(`delete-post:${post.id}`, () => {
+                                    setOpenMenuPostId(null);
+                                    onDeletePost(post.id);
+                                  });
+                                  if (!armed) return;
+                                }}
+                              >
+                                {isArmed(`delete-post:${post.id}`)
+                                  ? '삭제 확인'
+                                  : '삭제'}
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 {/* Post Body Content */}
@@ -1454,102 +1512,44 @@ export default function TweetFeed({
                   </div>
                 )}
 
-                {/* Actions Row */}
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '8px',
-                    flexWrap: 'wrap',
-                    paddingTop: '4px',
-                    borderTop: '1px solid var(--color-divider, #e2e8f0)'
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                {/* Actions Row (Minimal Borderless Thread Style) */}
+                <div className="tweet-actions-row">
+                  <button
+                    type="button"
+                    className={`tweet-action-btn ${isRepliesOpen ? 'active' : ''}`}
+                    onClick={() => toggleExpandReplies(post.id)}
+                    aria-expanded={isRepliesOpen}
+                  >
+                    <span>💬</span>
+                    <span>{replies.length}</span>
+                  </button>
+
+                  {canRepost && (
                     <button
                       type="button"
-                      className="btn btn-outline btn-sm"
-                      onClick={() => toggleExpandReplies(post.id)}
-                      style={{ padding: '4px 9px', fontSize: '12px' }}
-                    >
-                      💬 {replies.length}
-                    </button>
-
-                    {canRepost && (
-                      <button
-                        type="button"
-                        className="btn btn-outline btn-sm"
-                        onClick={() => {
-                          setRepostingPostId((prev) =>
-                            prev === post.id ? null : post.id
-                          );
-                          setQuoteContent('');
-                          setRepostError('');
-                        }}
-                        style={{ padding: '4px 9px', fontSize: '12px' }}
-                      >
-                        🔁
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      className="btn btn-outline btn-sm"
-                      disabled={!canonicalUid || !onToggleLike}
-                      onClick={() => onToggleLike && onToggleLike(post.id, post)}
-                      style={{
-                        padding: '4px 9px',
-                        fontSize: '12px',
-                        color: isLiked
-                          ? 'var(--color-primary, #1e293b)'
-                          : 'var(--color-text-muted, #64748b)',
-                        borderColor: isLiked
-                          ? 'var(--color-primary-border, #cbd5e1)'
-                          : 'var(--color-border, #cbd5e1)',
-                        background: isLiked
-                          ? 'var(--color-primary-light, #f1f5f9)'
-                          : 'var(--color-surface, #ffffff)'
+                      className={`tweet-action-btn ${repostingPostId === post.id ? 'active' : ''}`}
+                      onClick={() => {
+                        setRepostingPostId((prev) =>
+                          prev === post.id ? null : post.id
+                        );
+                        setQuoteContent('');
+                        setRepostError('');
                       }}
+                      aria-label="리포스트"
                     >
-                      {isLiked ? '♥' : '♡'} {likes.length}
+                      <span>🔁</span>
                     </button>
-                  </div>
+                  )}
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    {isAdmin && onTogglePin && (
-                      <button
-                        type="button"
-                        className="btn btn-outline btn-sm"
-                        onClick={() => onTogglePin(post.id, !post.isPinned)}
-                        style={{ padding: '4px 8px', fontSize: '12px' }}
-                      >
-                        {post.isPinned ? '고정 해제' : '고정'}
-                      </button>
-                    )}
-
-                    {(isOwner || isAdmin) && onDeletePost && (
-                      <button
-                        type="button"
-                        className="btn btn-outline btn-sm"
-                        onClick={() =>
-                          runArmed(`delete-post:${post.id}`, () =>
-                            onDeletePost(post.id)
-                          )
-                        }
-                        style={{
-                          padding: '4px 8px',
-                          fontSize: '12px',
-                          borderColor: isArmed(`delete-post:${post.id}`)
-                            ? 'var(--color-primary, #1e293b)'
-                            : undefined,
-                          fontWeight: isArmed(`delete-post:${post.id}`) ? 800 : 600
-                        }}
-                      >
-                        {isArmed(`delete-post:${post.id}`) ? '삭제 확인' : '삭제'}
-                      </button>
-                    )}
-                  </div>
+                  <button
+                    type="button"
+                    className={`tweet-action-btn ${isLiked ? 'is-liked' : ''}`}
+                    disabled={!canonicalUid || !onToggleLike}
+                    onClick={() => onToggleLike && onToggleLike(post.id, post)}
+                  >
+                    <span>{isLiked ? '♥' : '♡'}</span>
+                    <span>{likes.length}</span>
+                  </button>
                 </div>
 
                 {/* Inline Same-Space Repost / Quote Drawer */}
@@ -1634,18 +1634,7 @@ export default function TweetFeed({
 
                 {/* Expandable Reply Thread */}
                 {isRepliesOpen && (
-                  <div
-                    className="tweet-thread"
-                    style={{
-                      background: 'var(--color-subtle-bg, #f8fafc)',
-                      border: '1px solid var(--color-divider, #e2e8f0)',
-                      borderRadius: 'var(--radius-base, 6px)',
-                      padding: '10px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '8px'
-                    }}
-                  >
+                  <div className="tweet-thread">
                     {replies.length === 0 ? (
                       <div className="sub-meta">답글이 없습니다.</div>
                     ) : (

@@ -7767,3 +7767,212 @@ button.mention-token.is-clickable:hover {
   }
 }
 
+/* ==========================================================================
+   Clean Divider-List Home Feed Overrides
+   ========================================================================== */
+.message-category-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.message-category-row .message-category-bar {
+  flex: 1;
+  min-width: 0;
+}
+
+.feed-search-toggle-btn {
+  flex-shrink: 0;
+  padding: 5px 10px;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.feed-search-toggle-btn.active {
+  background: var(--color-primary-light);
+  border-color: var(--color-primary-border);
+  color: var(--color-primary);
+}
+
+.feed-search-panel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 0 4px;
+}
+
+.tweet-feed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding-bottom: 76px;
+}
+
+.tweet-post-card,
+.tweet-feed-list .tweet-card.activity-card,
+.tweet-feed-list .activity-compact-row {
+  background: var(--color-surface);
+  border: none;
+  border-bottom: 1px solid var(--color-divider);
+  border-radius: 0;
+  box-shadow: none;
+  padding: 14px 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tweet-feed-list .activity-compact-row {
+  flex-direction: row;
+  padding: 12px 2px;
+}
+
+.tweet-feed-list .tweet-card.is-focused-post {
+  background: var(--color-primary-light);
+}
+
+.tweet-space-tag {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-subtle-bg);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.tweet-pin-tag {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+  white-space: nowrap;
+}
+
+.tweet-overflow-wrap {
+  position: relative;
+}
+
+.tweet-overflow-btn {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tweet-overflow-btn:hover {
+  background: var(--color-subtle-bg);
+  color: var(--color-text);
+}
+
+.tweet-overflow-menu {
+  position: absolute;
+  top: 30px;
+  right: 0;
+  min-width: 108px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-base);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14);
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 25;
+}
+
+.tweet-overflow-item {
+  width: 100%;
+  text-align: left;
+  padding: 7px 10px;
+  border: none;
+  border-radius: calc(var(--radius-base) - 2px);
+  background: transparent;
+  color: var(--color-text);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tweet-overflow-item:hover {
+  background: var(--color-subtle-bg);
+}
+
+.tweet-overflow-item.is-armed {
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+  font-weight: 800;
+}
+
+.tweet-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-top: 2px;
+}
+
+.tweet-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 2px;
+  border: none;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tweet-action-btn:hover {
+  color: var(--color-text);
+}
+
+.tweet-action-btn.active,
+.tweet-action-btn.is-liked {
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+.tweet-action-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.tweet-thread {
+  margin-top: 4px;
+  padding: 8px 0 4px 12px;
+  border-left: 2px solid var(--color-divider);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tweet-feed-list .activity-source-btn {
+  border: none;
+  background: transparent;
+  color: var(--color-primary);
+  padding: 2px 4px;
+  font-weight: 700;
+}
+
+

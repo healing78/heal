@@ -1351,6 +1351,7 @@ export default function HomePage({
             communityConfig={communityConfig}
             focusPostIntent={focusPostIntent}
             showCategoryBar={true}
+            showSpaceBadge={activeFilter === 'ALL'}
             onToggleLike={onTogglePostLike}
             onTogglePin={onTogglePostPin}
             onDeletePost={onDeletePost}
