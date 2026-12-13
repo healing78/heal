@@ -464,7 +464,6 @@ export function buildUnifiedMessageStream({
 
   const streamItems = [];
   const loggedCreatedMeetingIds = new Set();
-
   for (const ev of activityEvents || []) {
     if (ev?.eventType === 'meeting_created' && ev?.target?.meetingId) {
       loggedCreatedMeetingIds.add(String(ev.target.meetingId));
@@ -825,6 +824,15 @@ export function buildUnifiedMessageStream({
   }
 
   // 7. Persisted `activityEvents` (Profile updates, approvals, golden bell, settled, notices, space joins)
+  // 7. Persisted activity events
+  const knownMeetingIds = new Set();
+  for (const hm of healingMeetings || []) {
+    if (hm?.id) knownMeetingIds.add(String(hm.id));
+  }
+  for (const pm of privateMeetings || []) {
+    if (pm?.id) knownMeetingIds.add(String(pm.id));
+  }
+
   for (const ev of activityEvents || []) {
     if (!ev || !ev.id) continue;
     const evSpaceId = String(ev.spaceId || '');
@@ -867,13 +875,29 @@ export function buildUnifiedMessageStream({
           : '번개';
     const meta = resolveEventBadgeAndCategory(ev.eventType, ev.category);
 
+    const targetMeetingId = ev?.target?.meetingId
+      ? String(ev.target.meetingId)
+      : '';
+    const isMeetingEvent =
+      Boolean(targetMeetingId) &&
+      (ev.target?.kind === 'meeting' ||
+        ev.target?.kind === 'lounge' ||
+        ev.eventType === 'meeting_created' ||
+        ev.eventType === 'meeting_settled' ||
+        ev.eventType === 'lounge_opened' ||
+        ev.eventType === 'golden_bell');
+    const isDeletedMeeting =
+      isMeetingEvent && !knownMeetingIds.has(targetMeetingId);
+
     streamItems.push({
       id: `act:ev:${ev.id}`,
+      eventDocId: String(ev.id),
       streamKind: 'activity',
       eventType: ev.eventType,
       category: meta.category,
       displayStyle: 'compact',
-      badgeLabel: meta.badgeLabel,
+      badgeLabel: isDeletedMeeting ? '삭제된 모임' : meta.badgeLabel,
+      isDeletedMeeting,
       spaceId: evSpaceId,
       spaceName,
       scopeKind,
@@ -890,7 +914,7 @@ export function buildUnifiedMessageStream({
       content: ev.summary || ev.title || '',
       createdAt: toSafeIso(ev.createdAt, ms),
       sortMs: ms,
-      target: ev.target || null
+      target: isDeletedMeeting ? null : ev.target || null
     });
   }
 
@@ -1032,6 +1056,7 @@ export function buildActivityLogItems({
     const meta = resolveEventBadgeAndCategory(ev.eventType, ev.category);
     items.push({
       id: `log:ev:${ev.id}`,
+      eventDocId: String(ev.id),
       streamKind: 'activity',
       eventType: ev.eventType,
       category: 'activity',

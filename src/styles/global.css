@@ -7938,6 +7938,11 @@ button.mention-token.is-clickable:hover {
   gap: 10px;
 }
 
+.tweet-feed-list .activity-compact-row.is-deleted-meeting {
+  opacity: 0.72;
+  cursor: default;
+}
+
 .tweet-feed-list .activity-compact-main {
   display: flex;
   flex-direction: column;

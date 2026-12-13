@@ -64,6 +64,7 @@ export default function HomePage({
   onShareUrl = null,
   onCreatePost,
   onDeletePost,
+  onDeleteActivityEvent = null,
   onTogglePostLike,
   onTogglePostPin,
   onAddPostReply,
@@ -1375,6 +1376,7 @@ export default function HomePage({
             onToggleLike={onTogglePostLike}
             onTogglePin={onTogglePostPin}
             onDeletePost={onDeletePost}
+            onDeleteActivityEvent={onDeleteActivityEvent}
             onRepost={handleCreatePostScoped}
             onAddReply={handleAddReplyScoped}
             onDeleteReply={onDeletePostReply}

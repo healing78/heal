@@ -1,5 +1,6 @@
 import {
   collection,
+  deleteDoc,
   doc,
   onSnapshot,
   query,
@@ -207,4 +208,30 @@ export const logActivityEvent = async ({
     console.warn('Activity event log skipped:', err?.code || err?.message);
     return null;
   }
+};
+
+/**
+ * Deletes an activity event (`activityEvents/{eventId}`).
+ */
+export const deleteActivityEvent = async (eventId) => {
+  if (!eventId) return;
+  const targetId = String(eventId);
+
+  if (isFirebaseConfigured && db) {
+    try {
+      await deleteDoc(doc(db, 'activityEvents', targetId));
+    } catch (err) {
+      console.warn(
+        'Firestore delete failed (deleteActivityEvent):',
+        err?.code || err?.message
+      );
+      throw new Error('활동 기록 삭제에 실패했습니다. 네트워크 상태를 확인해 주세요.');
+    }
+  }
+
+  const next = readLocalEvents().filter(
+    (item) => item && String(item.id) !== targetId
+  );
+  writeLocalJson(ACTIVITY_STORAGE_KEY, next);
+  notifyActivityListeners();
 };

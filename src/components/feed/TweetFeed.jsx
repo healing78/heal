@@ -112,6 +112,7 @@ export default function TweetFeed({
   onToggleLike,
   onTogglePin,
   onDeletePost,
+  onDeleteActivityEvent = null,
   onRepost,
   onAddReply,
   onDeleteReply,
@@ -980,21 +981,34 @@ export default function TweetFeed({
               const activityCandidates = resolveCandidatesForSpace(entry.spaceId);
 
               if (entry.displayStyle === 'compact') {
+                const canDeleteEvent = Boolean(
+                  entry.eventDocId &&
+                    onDeleteActivityEvent &&
+                    ((canonicalUid && entry.actorUid === canonicalUid) ||
+                      adminSpaceSet.has(String(entry.spaceId)) ||
+                      (entry.spaceId === 'standalone' &&
+                        canonicalUid &&
+                        entry.actorUid === canonicalUid))
+                );
+                const eventMenuKey = `ev:${entry.id}`;
+                const eventArmKey = `delete-ev:${entry.eventDocId}`;
+                const isClickable = Boolean(
+                  !entry.isDeletedMeeting && onOpenActivityTarget && entry.target
+                );
+
                 return (
                   <div
                     key={entry.id}
-                    role={onOpenActivityTarget && entry.target ? 'button' : undefined}
-                    tabIndex={onOpenActivityTarget && entry.target ? 0 : undefined}
-                    className="activity-compact-row"
+                    role={isClickable ? 'button' : undefined}
+                    tabIndex={isClickable ? 0 : undefined}
+                    className={`activity-compact-row ${
+                      entry.isDeletedMeeting ? 'is-deleted-meeting' : ''
+                    }`}
                     onClick={() =>
-                      onOpenActivityTarget && entry.target && onOpenActivityTarget(entry.target)
+                      isClickable && onOpenActivityTarget(entry.target)
                     }
                     onKeyDown={(e) => {
-                      if (
-                        (e.key === 'Enter' || e.key === ' ') &&
-                        onOpenActivityTarget &&
-                        entry.target
-                      ) {
+                      if ((e.key === 'Enter' || e.key === ' ') && isClickable) {
                         e.preventDefault();
                         onOpenActivityTarget(entry.target);
                       }
@@ -1020,8 +1034,50 @@ export default function TweetFeed({
                       )}
                     </div>
                     <div className="activity-compact-side">
-                      {timeLabel && <span className="sub-meta">{timeLabel}</span>}
-                      {onOpenActivityTarget && entry.target && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        {timeLabel && <span className="sub-meta">{timeLabel}</span>}
+                        {canDeleteEvent && (
+                          <div
+                            className="tweet-overflow-wrap"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <button
+                              type="button"
+                              className="tweet-overflow-btn"
+                              aria-label="활동 기록 메뉴"
+                              aria-expanded={openMenuPostId === eventMenuKey}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setOpenMenuPostId((prev) =>
+                                  prev === eventMenuKey ? null : eventMenuKey
+                                );
+                              }}
+                            >
+                              ⋯
+                            </button>
+                            {openMenuPostId === eventMenuKey && (
+                              <div className="tweet-overflow-menu" role="menu">
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  className={`tweet-overflow-item ${
+                                    isArmed(eventArmKey) ? 'is-armed' : ''
+                                  }`}
+                                  onClick={() => {
+                                    runArmed(eventArmKey, () => {
+                                      setOpenMenuPostId(null);
+                                      onDeleteActivityEvent(entry.eventDocId);
+                                    });
+                                  }}
+                                >
+                                  {isArmed(eventArmKey) ? '삭제 확인' : '삭제'}
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                      {isClickable && (
                         <span className="activity-source-label">원본</span>
                       )}
                     </div>

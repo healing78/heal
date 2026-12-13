@@ -113,6 +113,7 @@ import {
 } from './services/feedService';
 import { subscribeDirectAlbumsForSpaces } from './services/albumService';
 import {
+  deleteActivityEvent,
   logActivityEvent,
   subscribeActivityEventsForSpaces
 } from './services/activityService';
@@ -2375,6 +2376,14 @@ export default function App() {
     }
   };
 
+  const handleDeleteActivityEvent = async (eventId) => {
+    try {
+      await deleteActivityEvent(eventId);
+    } catch (err) {
+      showSyncError(err, '활동 기록 삭제에 실패했습니다.');
+    }
+  };
+
   const handleTogglePostLike = async (postId) => {
     if (!canonicalUid) return;
     try {
@@ -2941,6 +2950,7 @@ export default function App() {
           onOpenPost={() => handleSpaceTabChange('home')}
           onCreatePost={handleCreatePost}
           onDeletePost={handleDeletePost}
+          onDeleteActivityEvent={handleDeleteActivityEvent}
           onTogglePostLike={handleTogglePostLike}
           onTogglePostPin={handleTogglePostPin}
           onAddPostReply={handleAddPostReply}
@@ -3487,6 +3497,7 @@ export default function App() {
           onShareUrl={handleShareCustomUrl}
           onCreatePost={handleCreatePost}
           onDeletePost={handleDeletePost}
+          onDeleteActivityEvent={handleDeleteActivityEvent}
           onTogglePostLike={handleTogglePostLike}
           onTogglePostPin={handleTogglePostPin}
           onAddPostReply={handleAddPostReply}
@@ -3882,6 +3893,7 @@ export default function App() {
         onShareUrl={handleShareCustomUrl}
         onCreatePost={handleCreatePost}
         onDeletePost={handleDeletePost}
+        onDeleteActivityEvent={handleDeleteActivityEvent}
         onTogglePostLike={handleTogglePostLike}
         onTogglePostPin={handleTogglePostPin}
         onAddPostReply={handleAddPostReply}
