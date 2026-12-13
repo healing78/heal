@@ -160,7 +160,7 @@ export function canViewHealing78Meeting(
 
   if (!currentUser) return false;
 
-  if (meeting.scoreEnabled === true && isAdminUser(currentUser, communityConfig)) {
+  if (isAdminUser(currentUser, communityConfig)) {
     return true;
   }
 
@@ -193,11 +193,12 @@ export function isSpaceOwner(uid, space) {
 /**
  * Checks whether the given UID can administer a private space.
  */
-export function canManageSpace(uid, space) {
+export function canManageSpace(uid, space, isHealingLeaderOrMaster = false) {
   return Boolean(
     uid &&
       space &&
-      (space.ownerUid === uid ||
+      (isHealingLeaderOrMaster ||
+        space.ownerUid === uid ||
         (Array.isArray(space.adminUids) && space.adminUids.includes(uid)))
   );
 }
@@ -217,7 +218,13 @@ export function isSpaceMember(uid, space) {
 /**
  * Checks whether a UID (or active invite token) can access a private or standalone meeting.
  */
-export function canAccessPrivateMeeting(uid, meeting, space = null, activeInviteToken = '') {
+export function canAccessPrivateMeeting(
+  uid,
+  meeting,
+  space = null,
+  activeInviteToken = '',
+  isHealingLeaderOrMaster = false
+) {
   if (!meeting) return false;
 
   if (
@@ -230,6 +237,7 @@ export function canAccessPrivateMeeting(uid, meeting, space = null, activeInvite
   }
 
   if (!uid) return false;
+  if (isHealingLeaderOrMaster) return true;
 
   const allowedUids = Array.isArray(meeting.allowedUids) ? meeting.allowedUids : [];
   if (meeting.scopeType === 'space') {
@@ -258,13 +266,19 @@ export function canAccessPrivateMeeting(uid, meeting, space = null, activeInvite
 /**
  * Checks whether a UID can manage/edit/settle a private or standalone meeting.
  */
-export function canManagePrivateMeeting(uid, meeting, space = null) {
+export function canManagePrivateMeeting(
+  uid,
+  meeting,
+  space = null,
+  isHealingLeaderOrMaster = false
+) {
   return Boolean(
     uid &&
       meeting &&
-      (meeting.hostUid === uid ||
+      (isHealingLeaderOrMaster ||
+        meeting.hostUid === uid ||
         meeting.treasurerUid === uid ||
-        (meeting.scopeType === 'space' && canManageSpace(uid, space)))
+        (meeting.scopeType === 'space' && canManageSpace(uid, space, isHealingLeaderOrMaster)))
   );
 }
 

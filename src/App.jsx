@@ -89,6 +89,7 @@ import {
   settlePrivateMeeting,
   subscribeGlobalUser,
   subscribeMySpaces,
+  subscribeAllSpaces,
   subscribeMyStandaloneMeetings,
   subscribePublicSpaces,
   subscribeSinglePrivateMeeting,
@@ -234,6 +235,7 @@ export default function App() {
   const [globalUser, setGlobalUser] = useState(null);
   const [globalUserLoaded, setGlobalUserLoaded] = useState(false);
   const [mySpaces, setMySpaces] = useState([]);
+  const [allSpaces, setAllSpaces] = useState([]);
   const [publicSpaces, setPublicSpaces] = useState([]);
   const [myStandaloneMeetings, setMyStandaloneMeetings] = useState([]);
   const [spacesBatchMeetings, setSpacesBatchMeetings] = useState([]);
@@ -411,6 +413,27 @@ export default function App() {
       healingMember.approvalStatus !== 'rejected'
   );
 
+  const isHealingLeaderOrMaster = Boolean(
+    isHealing78Member &&
+      healingMember &&
+      (healingMember.role === 'Leader' ||
+        isSuperAdmin(healingMember, communityConfig))
+  );
+
+  useEffect(() => {
+    if (!isHealingLeaderOrMaster) {
+      setAllSpaces([]);
+      return undefined;
+    }
+    return subscribeAllSpaces(setAllSpaces);
+  }, [isHealingLeaderOrMaster]);
+
+  const otherManagedSpaces = useMemo(() => {
+    if (!isHealingLeaderOrMaster) return [];
+    const myIds = new Set((mySpaces || []).map((s) => String(s?.id || '')));
+    return (allSpaces || []).filter((s) => s?.id && !myIds.has(String(s.id)));
+  }, [isHealingLeaderOrMaster, allSpaces, mySpaces]);
+
   const canonicalUid = healingMember?.uid || effectiveUid || '';
 
   useEffect(() => {
@@ -542,11 +565,14 @@ export default function App() {
     const ids = new Set();
     if (isHealing78Member) ids.add(HEALING78_SPACE_ID);
     mySpaceIds.forEach((id) => ids.add(id));
+    otherManagedSpaces.forEach((sp) => {
+      if (sp?.id) ids.add(String(sp.id));
+    });
     if (activeTab === 'space' && selectedSpaceId) {
       ids.add(String(selectedSpaceId));
     }
     return Array.from(ids);
-  }, [isHealing78Member, mySpaceIds, activeTab, selectedSpaceId]);
+  }, [isHealing78Member, mySpaceIds, otherManagedSpaces, activeTab, selectedSpaceId]);
   const visibleSpaceIdsKey = visibleSpaceIds.join(',');
 
   useEffect(() => {
@@ -2854,7 +2880,11 @@ export default function App() {
       const resolvedActiveSpace =
         activeSingleSpace && String(activeSingleSpace.id) === String(selectedSpaceId)
           ? activeSingleSpace
-          : mySpaces.find((s) => s && String(s.id) === String(selectedSpaceId)) || null;
+          : mySpaces.find((s) => s && String(s.id) === String(selectedSpaceId)) ||
+            otherManagedSpaces.find(
+              (s) => s && String(s.id) === String(selectedSpaceId)
+            ) ||
+            null;
 
       if (loadingActiveSpace && !resolvedActiveSpace) {
         return (
@@ -2892,7 +2922,9 @@ export default function App() {
       }
 
       const canEnterSpace =
-        resolvedActiveSpace && isSpaceMember(canonicalUid, resolvedActiveSpace);
+        resolvedActiveSpace &&
+        (isHealingLeaderOrMaster ||
+          isSpaceMember(canonicalUid, resolvedActiveSpace));
       if (
         !canEnterSpace &&
         resolvedActiveSpace &&
@@ -3020,6 +3052,7 @@ export default function App() {
           onChangeSpaceSubTab={handleSpaceTabChange}
           canonicalUid={canonicalUid}
           globalUser={actorProfile}
+          isHealingLeaderOrMaster={isHealingLeaderOrMaster}
           spaceMeetings={activeSpaceMeetings}
           spacePosts={spaceScopedPosts}
           spaceDirectAlbums={spaceScopedDirectAlbums}
@@ -3171,7 +3204,8 @@ export default function App() {
           canonicalUid,
           activeSinglePrivateMeeting,
           activePrivateSpace,
-          activeInviteToken
+          activeInviteToken,
+          isHealingLeaderOrMaster
         )
       ) {
         return (
@@ -4212,6 +4246,7 @@ export default function App() {
         activeSpaceSubTab={selectedSpaceSubTab}
         isHealing78Member={isHealing78Member}
         mySpaces={mySpaces}
+        otherManagedSpaces={isHealingLeaderOrMaster ? otherManagedSpaces : []}
         standaloneMeetingCount={myStandaloneMeetings.length}
         onSelectSpaceContext={handleSelectSpaceContext}
         onOpenNewSpaceCreator={() => {

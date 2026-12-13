@@ -61,6 +61,7 @@ export default function AppLayout({
   activeSpaceSubTab = 'home',
   isHealing78Member = false,
   mySpaces = [],
+  otherManagedSpaces = [],
   standaloneMeetingCount = 0,
   onSelectSpaceContext,
   onOpenNewSpaceCreator,
@@ -210,7 +211,8 @@ export default function AppLayout({
   const switcherOptionCount =
     (isHealing78Member ? 1 : 0) +
     (showHubSwitcherItem ? 1 : 0) +
-    mySpaces.length;
+    mySpaces.length +
+    otherManagedSpaces.length;
 
   const switcherLabel =
     scopeContext === 'healing78' && isHealing78Member
@@ -328,6 +330,44 @@ export default function AppLayout({
                 </button>
               );
             })}
+
+            {otherManagedSpaces.length > 0 && (
+              <>
+                <div className="space-switcher-divider-label" role="separator">
+                  관리 공간 ({otherManagedSpaces.length})
+                </div>
+                {otherManagedSpaces.map((space) => {
+                  const isSelected =
+                    scopeContext === 'space' && activeSpace?.id === space.id;
+                  return (
+                    <button
+                      key={`managed:${space.id}`}
+                      type="button"
+                      role="menuitem"
+                      className={`space-switcher-item is-managed ${
+                        isSelected ? 'active' : ''
+                      }`}
+                      onClick={() =>
+                        handleSelectSwitcherItem({ kind: 'space', spaceId: space.id })
+                      }
+                    >
+                      <span
+                        style={{
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap'
+                        }}
+                      >
+                        {space.name || '모임 공간'}
+                      </span>
+                      <span className="space-switcher-managed-tag">
+                        {isSelected ? '✓' : '관리'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </>
+            )}
           </div>
         )}
       </div>

@@ -159,6 +159,7 @@ export default function PrivateSpacePage({
   onChangeSpaceSubTab,
   canonicalUid = '',
   globalUser = null,
+  isHealingLeaderOrMaster = false,
   spaceMeetings = [],
   spacePosts = [],
   spaceDirectAlbums = [],
@@ -253,8 +254,8 @@ export default function PrivateSpacePage({
   const actorUid = canonicalUid || globalUser?.uid || '';
   const isOwner = useMemo(() => isSpaceOwner(actorUid, space), [actorUid, space]);
   const isSpaceAdmin = useMemo(
-    () => canManageSpace(actorUid, space),
-    [actorUid, space]
+    () => canManageSpace(actorUid, space, isHealingLeaderOrMaster),
+    [actorUid, space, isHealingLeaderOrMaster]
   );
 
   const mySpaceProfile = useMemo(() => {

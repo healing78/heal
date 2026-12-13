@@ -8173,4 +8173,27 @@ html[data-theme='large'] .tweet-feed-list .activity-compact-text {
   font-weight: 700;
 }
 
+.space-switcher-divider-label {
+  margin: 4px 4px 2px;
+  padding: 5px 6px 2px;
+  border-top: 1px solid var(--color-divider);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+
+.space-switcher-item.is-managed {
+  color: var(--color-text-muted);
+}
+
+.space-switcher-managed-tag {
+  flex-shrink: 0;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: var(--radius-base);
+  background: var(--color-subtle-bg);
+  color: var(--color-text-muted);
+}
+
 

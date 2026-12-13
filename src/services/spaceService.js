@@ -571,6 +571,47 @@ export const subscribePublicSpaces = (cb) => {
 };
 
 /**
+ * Subscribes to ALL spaces (used exclusively by Healing78 Leader / Master operators).
+ */
+export const subscribeAllSpaces = (cb) => {
+  const emitLocal = () => {
+    const localSpaces = readLocalJson(STORAGE_KEYS.spaces, []);
+    cb(Array.isArray(localSpaces) ? [...localSpaces].sort(sortSpacesDesc) : []);
+  };
+  spaceListeners.add(emitLocal);
+  emitLocal();
+
+  if (!isFirebaseConfigured || !db) {
+    return () => {
+      spaceListeners.delete(emitLocal);
+    };
+  }
+
+  const q = query(collection(db, 'spaces'));
+  const unsub = onSnapshot(
+    q,
+    (snap) => {
+      const serverSpaces = snap.docs
+        .map((d) => {
+          const data = d.data();
+          return { ...data, id: data.id || d.id };
+        })
+        .sort(sortSpacesDesc);
+      cb(serverSpaces);
+    },
+    (err) => {
+      console.warn('Firestore subscribeAllSpaces fallback:', err?.code || err?.message);
+      emitLocal();
+    }
+  );
+
+  return () => {
+    spaceListeners.delete(emitLocal);
+    unsub();
+  };
+};
+
+/**
  * Subscribes to a single space document by ID.
  */
 export const subscribeSingleSpace = (spaceId, cb) => {
