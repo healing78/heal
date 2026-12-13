@@ -1060,41 +1060,56 @@ export default function HomePage({
           </button>
         </div>
 
-        {homeTab === 'messages' && (
-          <div className="home-toolbar-row">
-            <div className="home-feed-filter-bar">
-              {filterChips.map((chip) => (
-                <button
-                  key={chip.key}
-                  type="button"
-                  className={`home-feed-filter-chip ${
-                    activeFilter === chip.key ? 'active' : ''
-                  }`}
-                  onClick={() => setFeedFilter(chip.key)}
+        {homeTab === 'messages' &&
+          ((isHealing78Member
+            ? mySpaces.length > 0
+            : mySpaces.length > 0 || myPrivateMeetings.length > 0) ||
+            onCreateStandaloneMeeting) && (
+            <div className="home-scope-row">
+              {(isHealing78Member
+                ? mySpaces.length > 0
+                : mySpaces.length > 0 || myPrivateMeetings.length > 0) ? (
+                <div
+                  className="home-underline-tabs"
+                  role="tablist"
+                  aria-label="공간 필터"
                 >
-                  {chip.label}
-                </button>
-              ))}
-            </div>
+                  {filterChips.map((chip) => (
+                    <button
+                      key={chip.key}
+                      type="button"
+                      role="tab"
+                      aria-selected={activeFilter === chip.key}
+                      className={`home-underline-tab ${
+                        activeFilter === chip.key ? 'active' : ''
+                      }`}
+                      onClick={() => setFeedFilter(chip.key)}
+                    >
+                      {chip.label}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <span />
+              )}
 
-            {onCreateStandaloneMeeting && (
-              <button
-                type="button"
-                className={`btn btn-sm ${
-                  showCreatorPanel && effectiveCreatorTab === 'meeting'
-                    ? 'btn-primary'
-                    : 'btn-outline'
-                }`}
-                style={{ flexShrink: 0 }}
-                onClick={() => handleToggleCreator('meeting')}
-              >
-                {showCreatorPanel && effectiveCreatorTab === 'meeting'
-                  ? '닫기'
-                  : '+ 번개'}
-              </button>
-            )}
-          </div>
-        )}
+              {onCreateStandaloneMeeting && (
+                <button
+                  type="button"
+                  className={`home-inline-action-btn ${
+                    showCreatorPanel && effectiveCreatorTab === 'meeting'
+                      ? 'active'
+                      : ''
+                  }`}
+                  onClick={() => handleToggleCreator('meeting')}
+                >
+                  {showCreatorPanel && effectiveCreatorTab === 'meeting'
+                    ? '닫기'
+                    : '+ 번개'}
+                </button>
+              )}
+            </div>
+          )}
 
         {inlineToast && (
           <div className="success-banner" role="status" style={{ marginTop: '4px' }}>

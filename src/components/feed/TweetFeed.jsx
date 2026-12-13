@@ -671,14 +671,14 @@ export default function TweetFeed({
     <div className="tweet-feed" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
       {(showCategoryBar || activityItems.length > 0 || mentionItems.length > 0) && (
         <div className="message-category-row">
-          <div className="message-category-bar" role="tablist" aria-label="메세지 분류">
+          <div className="home-underline-tabs message-category-underline" role="tablist" aria-label="메세지 분류">
             {ACTIVITY_CATEGORIES.map((cat) => (
               <button
                 key={cat.key}
                 type="button"
                 role="tab"
                 aria-selected={activeCategory === cat.key}
-                className={`home-feed-filter-chip ${
+                className={`home-underline-tab ${
                   activeCategory === cat.key ? 'active' : ''
                 }`}
                 onClick={() => {

@@ -21,9 +21,9 @@ export const ACTIVITY_CATEGORIES = [
   { key: 'all', label: '전체' },
   { key: 'mentions', label: '@나' },
   { key: 'posts', label: '글' },
-  { key: 'chat', label: '대화·댓글' },
-  { key: 'media', label: '모임·사진' },
-  { key: 'games', label: '게임·소식' }
+  { key: 'chat', label: '대화' },
+  { key: 'media', label: '사진' },
+  { key: 'games', label: '게임' }
 ];
 
 const CHAT_BURST_WINDOW_MS = 15 * 60 * 1000;

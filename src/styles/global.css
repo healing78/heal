@@ -7770,34 +7770,116 @@ button.mention-token.is-clickable:hover {
 /* ==========================================================================
    Clean Divider-List Home Feed Overrides
    ========================================================================== */
-.message-category-row {
+.home-scope-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid var(--color-divider);
+  padding: 0 2px;
 }
 
-.message-category-row .message-category-bar {
-  flex: 1;
+.home-underline-tabs {
+  display: flex;
+  align-items: center;
+  gap: 14px;
   min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
-.feed-search-toggle-btn {
-  flex-shrink: 0;
-  padding: 5px 10px;
-  border: 1px solid var(--color-divider);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface);
+.home-underline-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.home-underline-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 2px 9px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: transparent;
   color: var(--color-text-muted);
-  font-size: 0.78rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.home-underline-tab:hover {
+  color: var(--color-text);
+}
+
+.home-underline-tab.active {
+  color: var(--color-text);
+  font-weight: 800;
+  border-bottom-color: var(--color-primary);
+}
+
+.home-inline-action-btn {
+  flex-shrink: 0;
+  padding: 5px 8px;
+  border: none;
+  border-radius: var(--radius-base);
+  background: transparent;
+  color: var(--color-primary);
+  font-size: 0.8125rem;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
 }
 
-.feed-search-toggle-btn.active {
+.home-inline-action-btn:hover,
+.home-inline-action-btn.active {
   background: var(--color-primary-light);
-  border-color: var(--color-primary-border);
+}
+
+.message-category-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid var(--color-divider);
+  padding: 0 2px;
+}
+
+.message-category-row .message-category-underline {
+  flex: 1;
+  min-width: 0;
+  gap: 12px;
+}
+
+.message-category-row .home-underline-tab {
+  font-size: 0.84rem;
+  padding: 7px 1px 8px;
+}
+
+.feed-search-toggle-btn {
+  flex-shrink: 0;
+  padding: 6px 2px 7px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.feed-search-toggle-btn:hover {
+  color: var(--color-text);
+}
+
+.feed-search-toggle-btn.active {
   color: var(--color-primary);
+  font-weight: 800;
+  border-bottom-color: var(--color-primary);
 }
 
 .feed-search-panel {
