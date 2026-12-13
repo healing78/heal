@@ -35,8 +35,8 @@ export const THEME_OPTIONS = [
   {
     id: 'large',
     shortLabel: '큰글',
-    label: '큰글씨 (고대비)',
-    themeColor: '#0f172a',
+    label: '큰글씨 (네이비)',
+    themeColor: '#1e3a5f',
     showDecorations: false
   }
 ];

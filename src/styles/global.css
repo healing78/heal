@@ -121,40 +121,40 @@
 }
 
 /* ==========================================================================
-   4. Theme: 'large' (High-Contrast Large Text Theme with 3-Step Scale)
+   4. Theme: 'large' (Refined Navy High-Readability Theme with 3-Step Scale)
    ========================================================================== */
 [data-theme='large'] {
-  --color-primary: #0f172a;
-  --color-primary-hover: #020617;
-  --color-primary-light: #e2e8f0;
-  --color-primary-border: #94a3b8;
-  --color-accent: #1e293b;
-  --color-accent-light: #f1f5f9;
+  --color-primary: #1e3a5f;
+  --color-primary-hover: #152b47;
+  --color-primary-light: #edf2f7;
+  --color-primary-border: #c3d0e0;
+  --color-accent: #2c5282;
+  --color-accent-light: #ebf4ff;
   --color-bg: #ffffff;
   --color-surface: #ffffff;
-  --color-subtle-bg: #f8fafc;
-  --color-section-gap: #e2e8f0;
-  --color-divider: #cbd5e1;
-  --color-border: #94a3b8;
-  --color-text: #020617;
-  --color-text-muted: #334155;
+  --color-subtle-bg: #f6f8fb;
+  --color-section-gap: #edf2f7;
+  --color-divider: #e2e8f0;
+  --color-border: #cbd5e1;
+  --color-text: #0f172a;
+  --color-text-muted: #475569;
 
-  --role-leader: #020617;
-  --role-deputy: #1e293b;
+  --role-leader: #1e3a5f;
+  --role-deputy: #2c5282;
   --role-vip: #334155;
-  --role-member: #334155;
+  --role-member: #475569;
   --role-rookie: #0f766e;
   --role-onleave: #c2410c;
-  --role-wanderer: #57534e;
+  --role-wanderer: #64748b;
 
   --radius-base: 8px;
   --radius-pill: 8px;
 
-  /* Admin Edit Section Theme Tokens (large: High-Contrast Slate) */
-  --admin-edit-bg: #e2e8f0;
-  --admin-edit-border: #64748b;
-  --admin-edit-accent: #0f172a;
-  --admin-edit-chip-bg: #cbd5e1;
+  /* Admin Edit Section Theme Tokens (large: Soft Navy Slate) */
+  --admin-edit-bg: #f0f4f8;
+  --admin-edit-border: #bcccdc;
+  --admin-edit-accent: #1e3a5f;
+  --admin-edit-chip-bg: #d9e2ec;
 
   --sidebar-width: 288px;
   --mobile-header-height: 58px;
@@ -174,13 +174,8 @@ html[data-theme='large'][data-large-scale='3'] {
 }
 
 html[data-theme='large'] body {
-  line-height: 1.6;
-}
-
-html[data-theme='large'] .btn,
-html[data-theme='large'] .tab-btn,
-html[data-theme='large'] .nav-btn {
-  font-weight: 700;
+  line-height: 1.65;
+  font-weight: 400;
 }
 
 html[data-theme='large'] .header-summary-title {
@@ -7931,15 +7926,52 @@ button.mention-token.is-clickable:hover {
   border-bottom: 1px solid var(--color-divider);
   border-radius: 0;
   box-shadow: none;
-  padding: 14px 2px;
+  padding: 18px 2px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 11px;
 }
 
 .tweet-feed-list .activity-compact-row {
   flex-direction: row;
-  padding: 12px 2px;
+  padding: 15px 2px;
+  gap: 10px;
+}
+
+.tweet-feed-list .activity-compact-main {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tweet-feed-list .tweet-body,
+.tweet-feed-list .activity-compact-text {
+  line-height: 1.6;
+}
+
+.tweet-feed-list .activity-badge,
+.tweet-feed-list .community-tag,
+.tweet-feed-list .tweet-space-tag {
+  border: none;
+  background: var(--color-subtle-bg);
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+html[data-theme='large'] .tweet-post-card,
+html[data-theme='large'] .tweet-feed-list .tweet-card.activity-card {
+  padding: 22px 4px;
+  gap: 12px;
+}
+
+html[data-theme='large'] .tweet-feed-list .activity-compact-row {
+  padding: 18px 4px;
+}
+
+html[data-theme='large'] .tweet-feed-list .tweet-body,
+html[data-theme='large'] .tweet-feed-list .activity-compact-text {
+  line-height: 1.65;
+  font-weight: 400;
 }
 
 .tweet-feed-list .tweet-card.is-focused-post {
