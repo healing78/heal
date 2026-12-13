@@ -854,6 +854,11 @@ export default function App() {
     }
     const filterParam = params.filter ?? friendsFilter;
 
+    if (nextTab === 'space' && spaceParam && String(spaceParam) !== String(selectedSpaceId || '')) {
+      const cachedSpace = mySpaces.find((s) => s && String(s.id) === String(spaceParam)) || null;
+      setActiveSingleSpace(cachedSpace);
+      setLoadingActiveSpace(!cachedSpace);
+    }
     setActiveTab(nextTab);
     setSelectedMeetingId(meetingParam);
     setSelectedMeetingSubView(subViewParam);
@@ -2808,7 +2813,12 @@ export default function App() {
         );
       }
 
-      if (loadingActiveSpace) {
+      const resolvedActiveSpace =
+        activeSingleSpace && String(activeSingleSpace.id) === String(selectedSpaceId)
+          ? activeSingleSpace
+          : mySpaces.find((s) => s && String(s.id) === String(selectedSpaceId)) || null;
+
+      if (loadingActiveSpace && !resolvedActiveSpace) {
         return (
           <div className="list-container">
             <section
@@ -2830,7 +2840,7 @@ export default function App() {
                     kind: 'space',
                     id: selectedSpaceId,
                     token: activeInviteToken,
-                    title: activeSingleSpace?.name || '모임 공간'
+                    title: resolvedActiveSpace?.name || '모임 공간'
                   }
                 : null
             }
@@ -2844,18 +2854,18 @@ export default function App() {
       }
 
       const canEnterSpace =
-        activeSingleSpace && isSpaceMember(canonicalUid, activeSingleSpace);
+        resolvedActiveSpace && isSpaceMember(canonicalUid, resolvedActiveSpace);
       if (
         !canEnterSpace &&
-        activeSingleSpace &&
+        resolvedActiveSpace &&
         activeInviteToken &&
-        activeSingleSpace.inviteToken === activeInviteToken
+        resolvedActiveSpace.inviteToken === activeInviteToken
       ) {
         return (
           <SpaceInviteJoinPage
             spaceId={selectedSpaceId}
             inviteToken={activeInviteToken}
-            space={activeSingleSpace}
+            space={resolvedActiveSpace}
             loadingSpace={loadingActiveSpace}
             authUid={canonicalUid}
             globalUser={actorProfile}
