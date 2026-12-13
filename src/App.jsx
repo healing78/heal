@@ -432,7 +432,9 @@ export default function App() {
       return {
         ...healingMember,
         displayName:
-          globalUser?.displayName || formatMemberNickname(healingMember),
+          globalUser?.displayName ||
+          String(healingMember.realName || '').trim() ||
+          '회원',
         bankAccount:
           globalUser?.bankAccount || healingMember.bankAccount || ''
       };
