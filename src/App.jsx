@@ -429,12 +429,16 @@ export default function App() {
 
   const actorProfile = useMemo(() => {
     if (isHealing78Member && healingMember) {
+      const shortName = String(healingMember.realName || '').trim();
+      const fullNick = String(formatMemberNickname(healingMember) || '').trim();
+      const rawGlobalName = String(globalUser?.displayName || '').trim();
+      const isStoredFullNick =
+        !rawGlobalName ||
+        rawGlobalName === fullNick ||
+        Boolean(shortName && rawGlobalName.startsWith(`${shortName} `));
       return {
         ...healingMember,
-        displayName:
-          globalUser?.displayName ||
-          String(healingMember.realName || '').trim() ||
-          '회원',
+        displayName: isStoredFullNick ? shortName || '회원' : rawGlobalName,
         bankAccount:
           globalUser?.bankAccount || healingMember.bankAccount || ''
       };
