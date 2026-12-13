@@ -1061,53 +1061,30 @@ export default function HomePage({
         </div>
 
         {homeTab === 'messages' &&
-          ((isHealing78Member
+          (isHealing78Member
             ? mySpaces.length > 0
-            : mySpaces.length > 0 || myPrivateMeetings.length > 0) ||
-            onCreateStandaloneMeeting) && (
+            : mySpaces.length > 0 || myPrivateMeetings.length > 0) && (
             <div className="home-scope-row">
-              {(isHealing78Member
-                ? mySpaces.length > 0
-                : mySpaces.length > 0 || myPrivateMeetings.length > 0) ? (
-                <div
-                  className="home-underline-tabs"
-                  role="tablist"
-                  aria-label="공간 필터"
-                >
-                  {filterChips.map((chip) => (
-                    <button
-                      key={chip.key}
-                      type="button"
-                      role="tab"
-                      aria-selected={activeFilter === chip.key}
-                      className={`home-underline-tab ${
-                        activeFilter === chip.key ? 'active' : ''
-                      }`}
-                      onClick={() => setFeedFilter(chip.key)}
-                    >
-                      {chip.label}
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <span />
-              )}
-
-              {onCreateStandaloneMeeting && (
-                <button
-                  type="button"
-                  className={`home-inline-action-btn ${
-                    showCreatorPanel && effectiveCreatorTab === 'meeting'
-                      ? 'active'
-                      : ''
-                  }`}
-                  onClick={() => handleToggleCreator('meeting')}
-                >
-                  {showCreatorPanel && effectiveCreatorTab === 'meeting'
-                    ? '닫기'
-                    : '+ 번개'}
-                </button>
-              )}
+              <div
+                className="home-underline-tabs"
+                role="tablist"
+                aria-label="공간 필터"
+              >
+                {filterChips.map((chip) => (
+                  <button
+                    key={chip.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeFilter === chip.key}
+                    className={`home-underline-tab ${
+                      activeFilter === chip.key ? 'active' : ''
+                    }`}
+                    onClick={() => setFeedFilter(chip.key)}
+                  >
+                    {chip.label}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
 
