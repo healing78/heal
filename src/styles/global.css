@@ -6261,8 +6261,8 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding-top: 6px;
-  border-top: 1px solid var(--color-divider);
+  padding-top: 2px;
+  border-top: none;
 }
 
 .activity-source-btn {
@@ -7849,7 +7849,7 @@ button.mention-token.is-clickable:hover {
   justify-content: space-between;
   gap: 6px;
   padding: 4px 2px 0;
-  border-bottom: none;
+  border-bottom: 1px solid var(--color-border);
 }
 
 .message-category-row .message-category-underline {
@@ -7864,9 +7864,9 @@ button.mention-token.is-clickable:hover {
   font-size: 0.78rem;
   font-weight: 600;
   padding: 5px 7px 6px;
-  margin-bottom: 0;
+  margin-bottom: -1px;
   border: 1px solid var(--color-divider);
-  border-bottom: none;
+  border-bottom: 1px solid var(--color-border);
   border-radius: 6px 6px 0 0;
   background: var(--color-subtle-bg);
   color: var(--color-text-muted);
@@ -7884,7 +7884,7 @@ button.mention-token.is-clickable:hover {
   color: var(--color-primary);
   font-weight: 800;
   border-color: var(--color-border);
-  border-bottom: none;
+  border-bottom-color: var(--color-surface);
 }
 
 .feed-search-toggle-btn {
