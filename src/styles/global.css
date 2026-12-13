@@ -1794,7 +1794,7 @@ h3 {
 
 [data-theme='rose'] .schedule-bullet-emoji {
   display: inline;
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 
 .schedule-month-list {
@@ -2217,7 +2217,7 @@ h3 {
   justify-content: center;
   height: 34px;
   padding: 0 14px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 700;
   border-radius: 8px;
   border: none;
@@ -2320,7 +2320,7 @@ h3 {
 }
 
 .lounge-metro-label {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   color: var(--color-text-muted);
 }
@@ -2351,7 +2351,7 @@ h3 {
   padding: 10px 14px;
   max-height: 220px;
   overflow-y: auto;
-  font-size: 12.5px;
+  font-size: 0.7813rem;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -2367,7 +2367,7 @@ h3 {
 
 .lounge-chat-accordion-title {
   font-weight: 700;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--color-text-muted);
   display: flex;
   align-items: center;
@@ -2409,7 +2409,7 @@ h3 {
   justify-content: center;
   color: #ffffff;
   font-weight: 700;
-  font-size: 12px;
+  font-size: 0.75rem;
   flex-shrink: 0;
 }
 
@@ -2425,7 +2425,7 @@ h3 {
 }
 
 .lounge-chat-sender-name {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   color: #334155;
   padding-left: 2px;
@@ -2443,7 +2443,7 @@ h3 {
 
 .lounge-chat-bubble {
   padding: 9px 13px;
-  font-size: 14px;
+  font-size: 0.875rem;
   line-height: 1.48;
   word-break: break-word;
   white-space: pre-wrap;
@@ -2472,7 +2472,7 @@ h3 {
 }
 
 .lounge-chat-time {
-  font-size: 10.5px;
+  font-size: 0.6563rem;
   color: #475569;
   white-space: nowrap;
 }
@@ -2496,7 +2496,7 @@ h3 {
   background: #f8fafc;
   padding: 10px 14px;
   border-radius: 20px;
-  font-size: 14.5px;
+  font-size: 0.9063rem;
   outline: none;
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
@@ -2509,7 +2509,7 @@ h3 {
 .lounge-chat-photo-btn {
   background: none;
   border: none;
-  font-size: 20px;
+  font-size: 1.25rem;
   cursor: pointer;
   padding: 6px;
   display: flex;
@@ -2521,7 +2521,7 @@ h3 {
 
 .lounge-chat-input-bar .btn {
   padding: 8px 16px;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 600;
   border-radius: 18px;
   flex-shrink: 0;
@@ -2621,12 +2621,12 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 }
 
 .bung-lounge-section .lounge-summary-title {
-  font-size: 15px;
+  font-size: 0.9375rem;
   line-height: 1.25;
 }
 
 .bung-lounge-section .lounge-summary-meta {
-  font-size: 11px;
+  font-size: 0.6875rem;
   margin-top: 2px;
 }
 
@@ -2644,7 +2644,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 }
 
 .bung-lounge-section .lounge-metro-label {
-  font-size: 11px;
+  font-size: 0.6875rem;
 }
 
 .bung-lounge-section .lounge-body {
@@ -2694,7 +2694,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 .lounge-minimized-badge {
   background: #e11d48;
   color: #ffffff;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 700;
   padding: 2px 7px;
   border-radius: 10px;
@@ -2702,7 +2702,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 }
 
 .lounge-minimized-title {
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 700;
   color: var(--color-text);
   white-space: nowrap;
@@ -2711,7 +2711,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 }
 
 .lounge-minimized-tab-indicator {
-  font-size: 12.5px;
+  font-size: 0.7813rem;
   color: var(--color-primary);
   font-weight: 700;
   white-space: nowrap;
@@ -2722,7 +2722,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
   border: 1px solid var(--color-divider);
   border-radius: 12px;
   padding: 3px 8px;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   color: var(--color-text-muted);
   cursor: pointer;
@@ -2747,7 +2747,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 }
 
 .collapse-arrow {
-  font-size: 9px;
+  font-size: 0.5625rem;
 }
 
 /* Chat container & input bar flush pinning */
@@ -2789,7 +2789,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 
 .bung-lounge-section.is-lounge-chat-mode .lounge-chat-input-bar input {
   padding: 8px 14px;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 /* Content container for non-chat tabs (장소, 정산, 귀가, 앨범) */
@@ -3018,7 +3018,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 }
 
 .lounge-round-place-link {
-  font-size: 13.5px;
+  font-size: 0.8438rem;
   font-weight: 700;
   color: var(--color-primary);
   text-decoration: underline;
@@ -3037,7 +3037,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 }
 
 .lounge-round-place-text {
-  font-size: 13.5px;
+  font-size: 0.8438rem;
   font-weight: 700;
   color: var(--color-text);
   overflow: hidden;
@@ -3056,7 +3056,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
   background: var(--color-subtle-bg);
   padding: 8px 10px;
   border-radius: var(--radius-sm, 6px);
-  font-size: 12.5px;
+  font-size: 0.7813rem;
   color: var(--color-text);
   line-height: 1.4;
   border: 1px solid var(--color-divider);
@@ -3071,7 +3071,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 .lounge-round-map-btn {
   flex-shrink: 0;
   text-decoration: none;
-  font-size: 11.5px;
+  font-size: 0.7188rem;
   font-weight: 600;
   padding: 3px 8px;
   border-radius: 12px;
@@ -3086,7 +3086,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
   gap: 8px;
   padding-bottom: 6px;
   border-bottom: 1px dashed rgba(0, 0, 0, 0.08);
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--color-text-muted);
 }
 
@@ -3115,7 +3115,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 }
 
 .lounge-round-accordion-arrow {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: var(--color-text-muted);
   padding: 4px;
   line-height: 1;
@@ -3150,7 +3150,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 .my-round-badge {
   flex-shrink: 0;
   padding: 5px 12px;
-  font-size: 12.5px;
+  font-size: 0.7813rem;
   font-weight: 700;
   border-radius: 18px;
   border: 1.5px solid var(--color-primary);
@@ -3177,7 +3177,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 }
 
 .my-round-badge-status {
-  font-size: 11px;
+  font-size: 0.6875rem;
   padding: 1px 6px;
   border-radius: 10px;
   background: #ffffff;
@@ -3195,7 +3195,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
   width: 100%;
   min-height: 105px;
   padding: 10px 12px;
-  font-size: 14px;
+  font-size: 0.875rem;
   line-height: 1.5;
   border-radius: var(--radius-base);
   border: 1px solid var(--color-divider);
@@ -3919,7 +3919,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 }
 
 .open-lounge-item-title {
-  font-size: 14.5px;
+  font-size: 0.9063rem;
   font-weight: 600;
   color: var(--color-text-primary, #0f172a);
   word-break: keep-all;
@@ -3935,7 +3935,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 }
 
 .lounge-action-label {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 700;
   color: var(--color-primary);
   white-space: nowrap;
@@ -3961,7 +3961,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 }
 
 .admin-request-body {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--color-text-muted);
   line-height: 1.45;
 }
@@ -4002,28 +4002,28 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
   cursor: pointer;
   text-align: left;
   color: var(--color-text);
-  font-size: 13.5px;
+  font-size: 0.8438rem;
   font-weight: 700;
 }
 
 .admin-edit-accordion-title {
   color: var(--admin-edit-accent);
   font-weight: 700;
-  font-size: 13.5px;
+  font-size: 0.8438rem;
 }
 
 .admin-edit-accordion-meta {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12.5px;
+  font-size: 0.7813rem;
   font-weight: 500;
   color: var(--color-text);
 }
 
 .admin-edit-accordion-arrow {
   color: var(--admin-edit-accent);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 700;
 }
 
@@ -4047,14 +4047,14 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 }
 
 .admin-edit-row-label {
-  font-size: 12.5px;
+  font-size: 0.7813rem;
   font-weight: 700;
   color: var(--admin-edit-accent);
   min-width: 36px;
 }
 
 .admin-edit-row-value {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--color-text);
   flex: 1;
@@ -4073,7 +4073,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 .admin-edit-search-input {
   width: 100%;
   padding: 7px 10px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-base);
   background: var(--color-surface);
@@ -4097,7 +4097,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
   border: none;
   background: transparent;
   cursor: pointer;
-  font-size: 12.5px;
+  font-size: 0.7813rem;
   color: var(--color-text);
   text-align: left;
 }
@@ -4122,7 +4122,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
   border: 1px solid var(--admin-edit-border);
   background: var(--color-surface);
   color: var(--color-text);
-  font-size: 12.5px;
+  font-size: 0.7813rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -4133,7 +4133,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 }
 
 .admin-edit-role-tag {
-  font-size: 10.5px;
+  font-size: 0.6563rem;
   font-weight: 700;
   color: var(--admin-edit-accent);
   background: var(--admin-edit-bg);
@@ -4155,7 +4155,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
   border: 1px solid var(--admin-edit-border, #cbd5e1);
   background: var(--color-surface, #ffffff);
   color: var(--color-text, #1e293b);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -4195,7 +4195,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 .admin-quick-paste-input {
   flex: 1;
   padding: 6px 10px;
-  font-size: 12.5px;
+  font-size: 0.7813rem;
   border: 1px solid var(--admin-edit-border, #cbd5e1);
   border-radius: var(--radius-base, 6px);
   background: var(--color-surface, #ffffff);
@@ -4209,7 +4209,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 
 .admin-quick-paste-btn {
   padding: 6px 12px;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 700;
   border-radius: var(--radius-base, 6px);
   border: 1px solid var(--admin-edit-accent, #334155);
@@ -4295,7 +4295,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 }
 
 .settle-accordion-title {
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 700;
   color: var(--color-text-primary, #0f172a);
   display: flex;
@@ -4323,7 +4323,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
   width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
-  font-size: 13px;
+  font-size: 0.8125rem;
   text-align: left;
 }
 
@@ -4337,7 +4337,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 }
 
 .settle-round-badge {
-  font-size: 10.5px;
+  font-size: 0.6563rem;
   font-weight: 700;
   padding: 1px 6px;
   white-space: nowrap !important;
@@ -4358,7 +4358,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 .settle-place-text {
   font-weight: 600;
   color: var(--color-text, #1e293b);
-  font-size: 12.5px;
+  font-size: 0.7813rem;
   white-space: nowrap !important;
   overflow: hidden !important;
   text-overflow: ellipsis !important;
@@ -4394,7 +4394,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 
 .settle-data-table tr.total-row td {
   color: var(--color-primary);
-  font-size: 13.5px;
+  font-size: 0.8438rem;
 }
 
 /* Name Badge */
@@ -4406,7 +4406,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
   border-radius: var(--radius-pill);
   background: var(--color-subtle-bg);
   border: 1px solid var(--color-border);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--color-text-primary, #0f172a);
   white-space: nowrap;
@@ -4429,7 +4429,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
   width: 100%;
   min-width: 100px;
   padding: 5px 8px;
-  font-size: 12.5px;
+  font-size: 0.7813rem;
   border: 1px solid transparent;
   border-radius: var(--radius-base);
   background: transparent;
@@ -4459,7 +4459,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 .settle-input-tall {
   height: 40px;
   padding: 8px 10px;
-  font-size: 13.5px;
+  font-size: 0.8438rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-base);
   background: var(--color-surface);
@@ -4473,7 +4473,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
   border-radius: var(--radius-base);
   padding: 10px 14px;
   margin-top: 8px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   line-height: 1.5;
 }
 
@@ -4505,7 +4505,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
   gap: 6px;
   flex-shrink: 0;
   min-width: 0;
-  font-size: 14.5px !important;
+  font-size: 0.9063rem !important;
   font-weight: 700 !important;
 }
 
@@ -4527,7 +4527,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
   max-height: 28px !important;
   line-height: 26px !important;
   padding: 0 9px !important;
-  font-size: 11.5px !important;
+  font-size: 0.7188rem !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -4538,7 +4538,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 11.5px;
+  font-size: 0.7188rem;
   white-space: nowrap;
 }
 
@@ -4552,7 +4552,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 }
 
 .settle-title-deposit {
-  font-size: 11.5px;
+  font-size: 0.7188rem;
   color: #0284c7;
   display: inline-flex;
   align-items: center;
@@ -4561,7 +4561,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 }
 
 .settle-title-share {
-  font-size: 12.5px;
+  font-size: 0.7813rem;
   font-weight: 700;
   color: #0f172a;
   white-space: nowrap;
@@ -4626,7 +4626,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 }
 
 .settle-formula-label {
-  font-size: 9.5px;
+  font-size: 0.5938rem;
   font-weight: 700;
   color: #64748b;
   white-space: nowrap;
@@ -4641,7 +4641,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 .settle-formula-card.is-result .settle-formula-label { color: #94a3b8; }
 
 .settle-formula-val {
-  font-size: 11.5px;
+  font-size: 0.7188rem;
   font-weight: 800;
   color: #0f172a;
   white-space: nowrap;
@@ -4651,11 +4651,11 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 
 .settle-formula-card.is-result .settle-formula-val {
   color: #38bdf8;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .settle-formula-op {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 800;
   color: #94a3b8;
   flex-shrink: 0;
@@ -4689,7 +4689,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 }
 
 .settle-attendee-summary-text {
-  font-size: 11.5px;
+  font-size: 0.7188rem;
   color: #475569;
   white-space: nowrap;
   overflow: hidden;
@@ -4737,7 +4737,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
   border: none;
   background: transparent;
   padding: 3px 8px;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   color: #64748b;
   border-radius: 4px;
@@ -4771,7 +4771,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 }
 
 .settle-attendee-count-chip {
-  font-size: 10.5px;
+  font-size: 0.6563rem;
   font-weight: 700;
   padding: 1px 6px;
   border-radius: var(--radius-pill);
@@ -4807,7 +4807,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 }
 
 .settle-person-micro-chip {
-  font-size: 9.5px;
+  font-size: 0.5938rem;
   font-weight: 700;
   height: 18px;
   line-height: 18px;
@@ -4860,7 +4860,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
    Swipe Toggle & Card Transition (Theme Adaptive)
    ========================================================================== */
 .btn-swipe-toggle {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   padding: 4px 10px;
   border-radius: var(--radius-pill, 6px);
@@ -4913,7 +4913,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
   background: transparent;
   padding: 8px 4px;
   border-radius: 7px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--color-text-muted, #64748b);
   cursor: pointer;
@@ -4965,7 +4965,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
   border-radius: var(--radius-base, 6px);
   background: var(--color-surface, #ffffff);
   color: var(--color-text, #0f172a);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 700;
   cursor: pointer;
   transition: background-color 0.14s ease, border-color 0.14s ease;
@@ -4992,13 +4992,13 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 }
 
 .ranking-month-label-wrap strong {
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 800;
   color: var(--color-text, #0f172a);
 }
 
 .ranking-month-count {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 700;
   color: var(--color-text-muted, #64748b);
   padding: 2px 7px;
@@ -5011,7 +5011,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
   border: 1px solid var(--color-primary-border, #cbd5e1);
   background: var(--color-primary-light, #f1f5f9);
   color: var(--color-primary, #0f172a);
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 700;
   padding: 3px 8px;
   border-radius: var(--radius-base, 6px);
@@ -5047,7 +5047,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
   border-radius: 8px;
   border: 1px solid var(--color-border, #cbd5e1);
   background: var(--color-surface, #ffffff);
-  font-size: 13px;
+  font-size: 0.8125rem;
   box-sizing: border-box;
   color: var(--color-text);
   outline: none;
@@ -5062,7 +5062,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
   left: 10px;
   top: 50%;
   transform: translateY(-50%);
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--color-text-muted, #94a3b8);
   pointer-events: none;
 }
@@ -5073,7 +5073,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
   border-radius: 8px;
   border: 1px solid var(--color-border, #cbd5e1);
   background: var(--color-surface, #ffffff);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 500;
   color: var(--color-text);
   box-sizing: border-box;
@@ -5107,7 +5107,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 }
 
 .ranking-my-top-card .my-rank-title {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--color-text-muted, #64748b);
 }
 
@@ -5118,18 +5118,18 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 }
 
 .ranking-my-top-card .my-rank-number {
-  font-size: 20px;
+  font-size: 1.25rem;
   font-weight: 800;
   color: var(--color-primary, #0f172a);
 }
 
 .ranking-my-top-card .my-rank-total {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--color-text-muted, #64748b);
 }
 
 .ranking-my-top-card .my-rank-score {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 700;
   color: var(--color-text, #334155);
 }
@@ -5142,7 +5142,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
   align-items: center;
   justify-content: center;
   border-radius: 6px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 700;
   flex-shrink: 0;
   text-align: center;
@@ -5212,7 +5212,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
   align-items: center;
   gap: 4px;
   padding: 6px 12px;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 700;
   border-radius: var(--radius-base, 6px);
   border: 1px solid var(--color-primary, #0f172a);
@@ -5250,13 +5250,13 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 }
 
 .score-dash-card .dash-label {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: var(--color-text-muted, #64748b);
   margin-bottom: 4px;
 }
 
 .score-dash-card .dash-value {
-  font-size: 18px;
+  font-size: 1.125rem;
   font-weight: 800;
   color: var(--color-primary, #0f172a);
 }
@@ -5271,7 +5271,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 .period-filter-bar {
@@ -5283,7 +5283,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 
 .period-filter-btn {
   padding: 5px 12px;
-  font-size: 12px;
+  font-size: 0.75rem;
   border-radius: 20px;
   border: 1px solid var(--color-border, #e2e8f0);
   background: var(--color-surface, #ffffff);
@@ -5302,7 +5302,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 .infinite-scroll-sentinel {
   padding: 16px;
   text-align: center;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--color-text-muted, #64748b);
 }
 
@@ -5331,7 +5331,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
   border: 1px solid var(--color-border, #cbd5e1);
   background: var(--color-surface, #ffffff);
   color: var(--color-text-muted, #64748b);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease-in-out;
@@ -5379,7 +5379,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 15px;
+  font-size: 0.9375rem;
   color: var(--color-text-primary, #0f172a);
 }
 
@@ -5408,7 +5408,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 .year-pill {
   padding: 3px 10px;
   border-radius: 14px;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   border: 1px solid var(--color-border, #cbd5e1);
   background: var(--color-surface, #ffffff);
@@ -5437,7 +5437,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
   color: var(--color-text-muted, #64748b);
   padding: 4px 10px;
   border-radius: 4px;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.12s ease-in-out;
@@ -5459,7 +5459,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
   width: 100%;
   height: 38px;
   padding: 8px 32px 8px 34px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   border-radius: 8px;
   border: 1px solid var(--color-border, #cbd5e1);
   background: var(--color-surface, #ffffff);
@@ -5477,7 +5477,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
   left: 11px;
   top: 50%;
   transform: translateY(-50%);
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--color-text-muted, #94a3b8);
   pointer-events: none;
 }
@@ -5490,7 +5490,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
   background: none;
   border: none;
   color: var(--color-text-muted, #94a3b8);
-  font-size: 14px;
+  font-size: 0.875rem;
   cursor: pointer;
   padding: 4px;
 }
@@ -5529,7 +5529,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 }
 
 .bung-record-date {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 700;
   color: #475569;
   background: #f1f5f9;
@@ -5539,7 +5539,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 }
 
 .bung-record-title {
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 700;
   color: var(--color-text-primary, #0f172a);
   white-space: nowrap;
@@ -5557,7 +5557,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 .bung-record-count {
   background: #e0e7ff;
   color: #4338ca;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 700;
   padding: 2px 8px;
   border-radius: 12px;
@@ -5566,7 +5566,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 
 .btn-copy-mini {
   padding: 2px 7px;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   border-radius: 4px;
   border: 1px solid var(--color-border, #cbd5e1);
@@ -5585,13 +5585,13 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
   display: flex;
   align-items: baseline;
   gap: 6px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   line-height: 1.5;
   color: var(--color-text, #334155);
 }
 
 .attendees-label {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--color-text-muted, #64748b);
   flex-shrink: 0;
@@ -5605,7 +5605,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 }
 
 .attendee-token {
-  font-size: 12.5px;
+  font-size: 0.7813rem;
   color: var(--color-text, #334155);
   cursor: pointer;
   transition: color 0.12s;
@@ -5629,7 +5629,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 
 .attendee-sep {
   color: #cbd5e1;
-  font-size: 11px;
+  font-size: 0.6875rem;
   margin: 0 1px;
   user-select: none;
 }
@@ -5664,7 +5664,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 13px;
+  font-size: 0.8125rem;
   gap: 8px;
 }
 
@@ -5678,7 +5678,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 
 .settle-row-op {
   font-weight: 700;
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--color-text-muted, #64748b);
   width: 12px;
   text-align: center;
@@ -5687,7 +5687,7 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 
 .settle-row-name {
   font-weight: 600;
-  font-size: 12.5px;
+  font-size: 0.7813rem;
   color: var(--color-text-primary, #1e293b);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -5695,14 +5695,14 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
 }
 
 .settle-formula-row-calc {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--color-text-muted, #64748b);
   text-align: right;
   flex-shrink: 0;
 }
 
 .settle-formula-row-val {
-  font-size: 13px;
+  font-size: 0.8125rem;
   text-align: right;
   min-width: 65px;
   flex-shrink: 0;
@@ -5726,12 +5726,12 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 13.5px;
+  font-size: 0.8438rem;
   color: var(--color-text-primary, #0f172a);
 }
 
 .settle-total-val .settle-total-price {
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 800;
   color: var(--color-primary, #e11d48);
 }
@@ -5744,14 +5744,14 @@ body.lounge-chat-active .list-container.is-lounge-chat-mode {
   border-radius: 6px;
   padding: 8px 11px;
   margin-top: 8px;
-  font-size: 12px;
+  font-size: 0.75rem;
   line-height: 1.5;
   color: #831843;
 }
 
 .lounge-round-notice-title {
   font-weight: 700;
-  font-size: 11.5px;
+  font-size: 0.7188rem;
   color: var(--color-primary, #e11d48);
   margin-bottom: 4px;
   display: flex;
@@ -7472,7 +7472,7 @@ button.mention-token.is-clickable:hover {
   text-align: left;
   cursor: pointer;
   color: var(--color-text, #0f172a);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 .mention-suggest-item:last-child {
@@ -7492,7 +7492,7 @@ button.mention-token.is-clickable:hover {
 }
 
 .mention-suggest-group-pill {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 700;
   padding: 1px 6px;
   border-radius: var(--radius-pill, 6px);
@@ -7502,7 +7502,7 @@ button.mention-token.is-clickable:hover {
 }
 
 .mention-suggest-sub {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--color-text-muted, #64748b);
   white-space: nowrap;
   overflow: hidden;
@@ -7520,7 +7520,7 @@ button.mention-token.is-clickable:hover {
   border-radius: 999px;
   background: var(--color-primary, #1e293b);
   color: #ffffff;
-  font-size: 10.5px;
+  font-size: 0.6563rem;
   font-weight: 800;
   line-height: 1;
 }
@@ -7735,7 +7735,7 @@ button.mention-token.is-clickable:hover {
   border-radius: var(--radius-base, 6px);
   background: transparent;
   color: var(--color-text-muted, #64748b);
-  font-size: 16px;
+  font-size: 1rem;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
