@@ -314,6 +314,9 @@ export default function App() {
   const [homeNoticeExpandNonce, setHomeNoticeExpandNonce] = useState(0);
   const [theme, setTheme] = useState(() => getSavedTheme());
   const [largeScale, setLargeScale] = useState(() => getSavedLargeScale());
+  const [isHubMode, setIsHubMode] = useState(() =>
+    ['my', 'private', 'games'].includes(initialRoute.tab)
+  );
   const [isOnboardingSimulation, setIsOnboardingSimulation] = useState(
     () => initialRoute.debugMode === 'onboarding'
   );
@@ -858,6 +861,23 @@ export default function App() {
       const cachedSpace = mySpaces.find((s) => s && String(s.id) === String(spaceParam)) || null;
       setActiveSingleSpace(cachedSpace);
       setLoadingActiveSpace(!cachedSpace);
+    }
+    if (['my', 'private', 'games'].includes(nextTab)) {
+      setIsHubMode(true);
+    } else if (
+      nextTab === 'space' ||
+      [
+        'meetings',
+        'friends',
+        'members',
+        'ranking',
+        'admin',
+        'master',
+        'nickname',
+        'reports'
+      ].includes(nextTab)
+    ) {
+      setIsHubMode(false);
     }
     setActiveTab(nextTab);
     setSelectedMeetingId(meetingParam);
@@ -2630,17 +2650,22 @@ export default function App() {
   const scopeContext =
     activeTab === 'space'
       ? 'space'
-      : !isHealing78Member || ['my', 'private', 'games'].includes(activeTab)
+      : !isHealing78Member ||
+          isHubMode ||
+          ['my', 'private', 'games'].includes(activeTab)
         ? 'hub'
         : 'healing78';
 
   const handleSelectSpaceContext = (target) => {
     if (!target?.kind) return;
     if (target.kind === 'healing78') {
+      setIsHubMode(false);
       navigateToTab('home');
     } else if (target.kind === 'my') {
+      setIsHubMode(true);
       navigateToTab('my');
     } else if (target.kind === 'space' && target.spaceId) {
+      setIsHubMode(false);
       navigateToTab('space', { spaceId: target.spaceId, spaceSubTab: 'home' });
     }
   };
@@ -3436,10 +3461,10 @@ export default function App() {
 
       return (
         <AlbumsPage
-          isHealing78Member={isHealing78Member}
-          currentUser={isHealing78Member ? healingMember : actorProfile}
+          isHealing78Member={isHubMode ? false : isHealing78Member}
+          currentUser={isHealing78Member && !isHubMode ? healingMember : actorProfile}
           canonicalUid={canonicalUid}
-          healingMeetings={isHealing78Member ? meetings : []}
+          healingMeetings={isHealing78Member && !isHubMode ? meetings : []}
           privateMeetings={allPrivateMeetings}
           spaces={allKnownSpaces}
           posts={posts}
@@ -3506,7 +3531,7 @@ export default function App() {
           onNavigateTab={navigateToTab}
           onOpenMeetingDetail={handleOpenMeetingDetail}
           onShareMeeting={handleShareSpecificMeeting}
-          isHealing78Member={isHealing78Member}
+          isHealing78Member={isHubMode ? false : isHealing78Member}
           globalUser={actorProfile}
           canonicalUid={canonicalUid}
           mySpaces={mySpaces}
@@ -3527,7 +3552,7 @@ export default function App() {
           gameRooms={allGameRooms}
           gameMatches={allGameMatches}
           activityEvents={activityEvents}
-          loginLogs={isHealing78Member ? loginLogs : []}
+          loginLogs={isHealing78Member && !isHubMode ? loginLogs : []}
           mentionItems={mentionsInbox.items}
           unreadMentionCount={mentionsInbox.unreadCount}
           lastMentionSeenAt={effectiveLastMentionSeenAt}
