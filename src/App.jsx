@@ -2917,6 +2917,64 @@ export default function App() {
         (it) => (it.sortMs || 0) > spaceSeenMs
       ).length;
 
+      if (selectedSpaceSubTab === 'home') {
+        return (
+          <HomePage
+            currentUser={actorProfile}
+            members={[]}
+            meetings={[]}
+            communityConfig={{}}
+            isHealing78Member={false}
+            globalUser={actorProfile}
+            canonicalUid={canonicalUid}
+            mySpaces={mySpaces}
+            lockedSpace={resolvedActiveSpace}
+            publicSpaces={publicSpaces}
+            myPrivateMeetings={activeSpaceMeetings}
+            posts={spaceScopedPosts}
+            directAlbums={spaceScopedDirectAlbums}
+            gameRooms={spaceGameRooms}
+            gameMatches={spaceGameMatches}
+            activityEvents={spaceScopedActivityEvents}
+            loginLogs={[]}
+            mentionItems={spaceMentionItems}
+            unreadMentionCount={spaceUnreadMentionCount}
+            lastMentionSeenAt={effectiveLastMentionSeenAt}
+            openMentionsNonce={openMentionsNonce}
+            onMarkMentionsSeen={handleMarkMentionsSeen}
+            onOpenActivityTarget={handleOpenActivityTarget}
+            focusPostIntent={homeFocusPostIntent}
+            onNavigateTab={navigateToTab}
+            onOpenSpace={(spaceId) =>
+              navigateToTab('space', { spaceId, spaceSubTab: 'home' })
+            }
+            onOpenPrivateMeeting={(mtgId, subView) =>
+              navigateToTab('space', {
+                spaceId: resolvedActiveSpace.id,
+                spaceSubTab: 'meetings',
+                id: mtgId,
+                ...(subView ? { subView } : {})
+              })
+            }
+            onCreateSpace={handleCreateSpace}
+            onCreateStandaloneMeeting={handleCreateStandaloneMeeting}
+            onJoinPublicSpace={handleJoinPublicSpace}
+            onRequestJoinSpace={handleRequestJoinSpace}
+            onCancelJoinRequest={handleCancelJoinRequest}
+            onShareUrl={handleShareCustomUrl}
+            onCreatePost={handleCreatePost}
+            onDeletePost={handleDeletePost}
+            onDeleteActivityEvent={handleDeleteActivityEvent}
+            onTogglePostLike={handleTogglePostLike}
+            onTogglePostPin={handleTogglePostPin}
+            onAddPostReply={handleAddPostReply}
+            onDeletePostReply={handleDeletePostReply}
+            onToggleReplyLike={handleToggleReplyLike}
+            onNavigateMyHub={() => navigateToTab('my')}
+          />
+        );
+      }
+
       return (
         <PrivateSpacePage
           space={activeSingleSpace}

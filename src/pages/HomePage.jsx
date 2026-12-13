@@ -36,6 +36,7 @@ export default function HomePage({
   globalUser = null,
   canonicalUid = '',
   mySpaces = [],
+  lockedSpace = null,
   publicSpaces = [],
   myPrivateMeetings = [],
   posts = [],
@@ -153,6 +154,9 @@ export default function HomePage({
     }
   }, [openMentionsNonce]);
 
+  const isLockedSpaceMode = Boolean(lockedSpace?.id);
+  const lockedSpaceId = isLockedSpaceMode ? String(lockedSpace.id) : '';
+
   const validFilters = isHealing78Member
     ? ['ALL', 'healing78', 'mine']
     : ['ALL', 'space', 'standalone'];
@@ -269,6 +273,15 @@ export default function HomePage({
 
   // Community Twitter Timeline props & filtered posts
   const targetSpaces = useMemo(() => {
+    if (isLockedSpaceMode) {
+      if (
+        lockedSpace?.settings?.allowMemberPost !== false ||
+        canManageSpace(actorUid, lockedSpace)
+      ) {
+        return [{ id: lockedSpaceId, label: lockedSpace.name || '모임' }];
+      }
+      return [];
+    }
     const list = [];
     if (isHealing78Member) {
       list.push({ id: HEALING78_SPACE_ID, label: '힐링78' });
@@ -282,7 +295,7 @@ export default function HomePage({
       }
     });
     return list;
-  }, [isHealing78Member, mySpaces, actorUid]);
+  }, [isLockedSpaceMode, lockedSpace, lockedSpaceId, isHealing78Member, mySpaces, actorUid]);
 
   const attachableMeetings = useMemo(() => {
     const list = [];
@@ -313,6 +326,9 @@ export default function HomePage({
   }, [isHealing78Member, visibleHealingMeetings, myPrivateMeetings]);
 
   const adminSpaceIds = useMemo(() => {
+    if (isLockedSpaceMode) {
+      return canManageSpace(actorUid, lockedSpace) ? [lockedSpaceId] : [];
+    }
     const ids = [];
     if (adminUser) {
       ids.push(HEALING78_SPACE_ID);
@@ -323,20 +339,26 @@ export default function HomePage({
       }
     });
     return ids;
-  }, [adminUser, mySpaces, actorUid]);
+  }, [isLockedSpaceMode, lockedSpace, lockedSpaceId, adminUser, mySpaces, actorUid]);
 
   const accessibleSpaceIdsSet = useMemo(() => {
+    if (isLockedSpaceMode) {
+      return new Set([lockedSpaceId]);
+    }
     const set = new Set();
     if (isHealing78Member) set.add(HEALING78_SPACE_ID);
     (mySpaces || []).forEach((sp) => {
       if (sp?.id) set.add(sp.id);
     });
     return set;
-  }, [isHealing78Member, mySpaces]);
+  }, [isLockedSpaceMode, lockedSpaceId, isHealing78Member, mySpaces]);
 
   const filteredPosts = useMemo(() => {
     return (posts || []).filter((p) => {
       if (!p || !accessibleSpaceIdsSet.has(p.spaceId)) return false;
+      if (isLockedSpaceMode) {
+        return String(p.spaceId) === lockedSpaceId;
+      }
       if (isHealing78Member) {
         if (activeFilter === 'healing78') {
           return p.spaceId === HEALING78_SPACE_ID;
@@ -351,7 +373,7 @@ export default function HomePage({
       }
       return true;
     });
-  }, [posts, accessibleSpaceIdsSet, isHealing78Member, activeFilter]);
+  }, [posts, accessibleSpaceIdsSet, isLockedSpaceMode, lockedSpaceId, isHealing78Member, activeFilter]);
 
   const resolveAuthorNameForSpace = (spaceId) => {
     if (spaceId === HEALING78_SPACE_ID && isHealing78Member && currentUser) {
@@ -378,21 +400,28 @@ export default function HomePage({
   const streamActivityItems = useMemo(
     () =>
       buildUnifiedMessageStream({
-        isHealing78Member,
-        currentUser: isHealing78Member ? currentUser : globalUser,
+        isHealing78Member: isLockedSpaceMode ? false : isHealing78Member,
+        currentUser: isLockedSpaceMode
+          ? globalUser || currentUser
+          : isHealing78Member
+            ? currentUser
+            : globalUser,
         canonicalUid: actorUid,
-        members,
-        healingMeetings: meetings,
+        members: isLockedSpaceMode ? [] : members,
+        healingMeetings: isLockedSpaceMode ? [] : meetings,
         privateMeetings: myPrivateMeetings,
-        spaces: mySpaces,
+        spaces: isLockedSpaceMode ? [lockedSpace] : mySpaces,
         directAlbums,
         gameRooms,
         gameMatches,
         activityEvents,
-        communityConfig,
-        filterSpaceId: activeFilter
+        communityConfig: isLockedSpaceMode ? {} : communityConfig,
+        filterSpaceId: isLockedSpaceMode ? lockedSpaceId : activeFilter
       }),
     [
+      isLockedSpaceMode,
+      lockedSpace,
+      lockedSpaceId,
       isHealing78Member,
       currentUser,
       globalUser,
@@ -413,15 +442,25 @@ export default function HomePage({
   const activityLogItems = useMemo(
     () =>
       buildActivityLogItems({
-        isHealing78Member,
-        currentUser: isHealing78Member ? currentUser : globalUser,
+        isHealing78Member: isLockedSpaceMode ? false : isHealing78Member,
+        currentUser: isLockedSpaceMode
+          ? globalUser || currentUser
+          : isHealing78Member
+            ? currentUser
+            : globalUser,
         canonicalUid: actorUid,
-        members,
-        loginLogs,
-        activityEvents,
-        communityConfig
+        members: isLockedSpaceMode ? [] : members,
+        loginLogs: isLockedSpaceMode ? [] : loginLogs,
+        activityEvents: isLockedSpaceMode
+          ? (activityEvents || []).filter(
+              (ev) => ev && String(ev.spaceId) === lockedSpaceId
+            )
+          : activityEvents,
+        communityConfig: isLockedSpaceMode ? {} : communityConfig
       }),
     [
+      isLockedSpaceMode,
+      lockedSpaceId,
       isHealing78Member,
       currentUser,
       globalUser,
@@ -434,6 +473,9 @@ export default function HomePage({
   );
 
   const defaultComposerSpaceId = useMemo(() => {
+    if (isLockedSpaceMode) {
+      return lockedSpaceId;
+    }
     if (isHealing78Member) {
       if (activeFilter === 'mine' && mySpaces.length > 0) {
         return mySpaces[0].id;
@@ -441,7 +483,7 @@ export default function HomePage({
       return HEALING78_SPACE_ID;
     }
     return mySpaces[0]?.id || '';
-  }, [isHealing78Member, activeFilter, mySpaces]);
+  }, [isLockedSpaceMode, lockedSpaceId, isHealing78Member, activeFilter, mySpaces]);
 
   const mentionCandidatesBySpace = useMemo(() => {
     const map = {};
@@ -780,7 +822,8 @@ export default function HomePage({
     }
   };
 
-  const showHealingSummary = isHealing78Member && activeFilter !== 'mine';
+  const showHealingSummary =
+    isHealing78Member && !isLockedSpaceMode && activeFilter !== 'mine';
 
   const effectiveCreatorTab =
     creatorTab === 'space' && onCreateSpace
@@ -1089,6 +1132,7 @@ export default function HomePage({
         </div>
 
         {homeTab === 'messages' &&
+          !isLockedSpaceMode &&
           (isHealing78Member
             ? mySpaces.length > 0
             : mySpaces.length > 0 || myPrivateMeetings.length > 0) && (
@@ -1372,7 +1416,7 @@ export default function HomePage({
             communityConfig={communityConfig}
             focusPostIntent={focusPostIntent}
             showCategoryBar={true}
-            showSpaceBadge={activeFilter === 'ALL'}
+            showSpaceBadge={!isLockedSpaceMode && activeFilter === 'ALL'}
             onToggleLike={onTogglePostLike}
             onTogglePin={onTogglePostPin}
             onDeletePost={onDeletePost}
