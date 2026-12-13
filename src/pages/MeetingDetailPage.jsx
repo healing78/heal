@@ -3600,33 +3600,6 @@ export default function MeetingDetailPage({
                 </span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                {onOpenMeetingGameRoom && (
-                  <button
-                    type="button"
-                    className="btn btn-xs btn-outline"
-                    style={{
-                      padding: '3px 7px',
-                      fontSize: '11px',
-                      borderRadius: 'var(--radius-base)',
-                      fontWeight: 600,
-                      lineHeight: '1.2',
-                      whiteSpace: 'nowrap'
-                    }}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (activeMeetingGameRooms.length > 0) {
-                        onOpenMeetingGameRoom(meeting, activeMeetingGameRooms[0]);
-                      } else {
-                        onOpenMeetingGameRoom(meeting);
-                      }
-                    }}
-                    title="모임 게임방 열기"
-                  >
-                    {activeMeetingGameRooms.length > 0
-                      ? `게임방 (${activeMeetingGameRooms.length})`
-                      : '게임방'}
-                  </button>
-                )}
                 <button
                   type="button"
                   className="btn btn-xs btn-outline lounge-share-btn"
@@ -3700,27 +3673,6 @@ export default function MeetingDetailPage({
                   </div>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  {onOpenMeetingGameRoom && (
-                    <button
-                      type="button"
-                      className="btn btn-xs btn-outline"
-                      style={{
-                        padding: '4px 8px',
-                        fontSize: '11.5px',
-                        borderRadius: 'var(--radius-base)',
-                        fontWeight: 600,
-                        lineHeight: '1.2',
-                        whiteSpace: 'nowrap'
-                      }}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onOpenMeetingGameRoom(meeting);
-                      }}
-                      title="모임 게임방 만들기/열기"
-                    >
-                      게임방
-                    </button>
-                  )}
                   <button
                     type="button"
                     className="btn btn-xs btn-outline lounge-share-btn"
@@ -3763,22 +3715,32 @@ export default function MeetingDetailPage({
                   }}
                   onClick={(e) => e.stopPropagation()}
                 >
-                  {activeMeetingGameRooms.map((room) => (
-                    <button
-                      key={room.id}
-                      type="button"
-                      className="btn btn-xs btn-primary"
-                      style={{
-                        padding: '3px 8px',
-                        fontSize: '11px',
-                        borderRadius: 'var(--radius-pill)',
-                        fontWeight: 600
-                      }}
-                      onClick={() => onOpenMeetingGameRoom(meeting, room)}
-                    >
-                      🎮 {room.title || '게임방 참여'} ({(room.players || []).length}명)
-                    </button>
-                  ))}
+                  {activeMeetingGameRooms.map((room) => {
+                    const playerCount = Array.isArray(room.playerUids)
+                      ? room.playerUids.length
+                      : Array.isArray(room.players)
+                        ? room.players.length
+                        : room.players && typeof room.players === 'object'
+                          ? Object.keys(room.players).length
+                          : 0;
+                    return (
+                      <button
+                        key={room.id}
+                        type="button"
+                        className="btn btn-xs btn-primary"
+                        style={{
+                          padding: '3px 8px',
+                          fontSize: '11px',
+                          borderRadius: 'var(--radius-pill)',
+                          fontWeight: 600
+                        }}
+                        onClick={() => onOpenMeetingGameRoom(meeting, room)}
+                      >
+                        <span className="rose-only" aria-hidden="true">🎮 </span>
+                        {room.title || '게임방 참여'} ({playerCount}명)
+                      </button>
+                    );
+                  })}
                 </div>
               )}
 
