@@ -864,6 +864,13 @@ export default function App() {
       setActiveSingleSpace(cachedSpace);
       setLoadingActiveSpace(!cachedSpace);
     }
+    if (nextTab === 'private' && meetingParam && String(meetingParam) !== String(selectedMeetingId || '')) {
+      const cachedMtg =
+        allPrivateMeetings.find((m) => m && String(m.id) === String(meetingParam)) ||
+        null;
+      setActiveSinglePrivateMeeting(cachedMtg);
+      setLoadingSinglePrivateMeeting(!cachedMtg);
+    }
     if (['my', 'private', 'games'].includes(nextTab)) {
       setIsHubMode(true);
     } else if (
@@ -3106,7 +3113,15 @@ export default function App() {
         );
       }
 
-      if (loadingSinglePrivateMeeting) {
+      const resolvedPrivateMeeting =
+        activeSinglePrivateMeeting &&
+        String(activeSinglePrivateMeeting.id) === String(selectedMeetingId)
+          ? activeSinglePrivateMeeting
+          : allPrivateMeetings.find(
+              (m) => m && String(m.id) === String(selectedMeetingId)
+            ) || null;
+
+      if (loadingSinglePrivateMeeting && !resolvedPrivateMeeting) {
         return (
           <div className="list-container">
             <section
@@ -3119,7 +3134,7 @@ export default function App() {
         );
       }
 
-      if (!activeSinglePrivateMeeting) {
+      if (!resolvedPrivateMeeting) {
         return (
           <div className="list-container">
             <section
