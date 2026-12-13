@@ -1,11 +1,11 @@
 # Mobile Web Design and Sub-Route Sharing Specification
 
 ## Overview
-Heal 플랫폼의 **3종 멀티 테마 시스템(① 오피스 모노 무채색 기본, ② 엑셀 시트 업무용 스텔스 모드, ③ 힐링 로즈 테마)**, **구분선(Divider) 중심 모바일 리스트 및 밀집형 탭바(`.mobile-tabbar.is-dense`) 규격**, **문맥 분리된 하위 주소 라우팅(`/my`, `/s/...`, `/p/...`, `/albums`, `/games/:roomId`)**, 그리고 **Healing78 브랜드 유출을 방지하는 중립 빌드 타임 Open Graph 메타데이터 생성 규격**을 정의합니다.
+Heal 플랫폼의 **4종 멀티 테마 시스템(① 힐링 로즈, ② 오피스 모노 무채색, ③ 엑셀 시트 업무용 스텔스 모드, ④ 큰글씨 네이비 3단계 테마)**, **구분선(Divider) 중심 모바일 리스트 및 밀집형 탭바(`.mobile-tabbar.is-dense`) 규격**, **문맥 분리된 하위 주소 라우팅(`/my`, `/s/...`, `/p/...`, `/albums`, `/games/:roomId`)**, 그리고 **Healing78 브랜드 유출을 방지하는 중립 빌드 타임 Open Graph 메타데이터 생성 규격**을 정의합니다.
 
 ## Business Rules & Logic
 
-### 1. 3-Way Theme System & Office Stealth Mode (`src/core/theme.js`, `src/styles/global.css`)
+### 1. 4-Way Theme System, Office Stealth Mode & Large Text Scale (`src/core/theme.js`, `src/styles/global.css`)
 - **기본 테마 (`mono`: 오피스 모노 — 무채색 화이트):**
   - 최초 접속 시 기본 적용되는 테마로, 순백색(`#FFFFFF`) 배경과 차콜 슬레이트(`#1e293b` ~ `#334155`) 무채색 포인트만 사용하여 회사나 공공장소에서도 부담 없이 열람할 수 있습니다.
   - 상단 원형 꽃/유니콘 로고, 로그인 화면 대형 대표 이미지, 화려한 이모지를 모두 숨기고 깔끔한 텍스트 중심으로 렌더링합니다.
@@ -20,8 +20,17 @@ Heal 플랫폼의 **3종 멀티 테마 시스템(① 오피스 모노 무채색 
 - **한국 문화 사람 이름 빨간색 표기 절대 금지 (No-Red-Name Rule):**
   - 피드 작성자, 답글러, 리포스터, 앨범 업로더, 게임 참가자·우승자 등 모든 사람 이름·닉네임 텍스트는 `rose` 테마를 포함한 전 테마에서 항상 `var(--color-text, #0f172a)`로 렌더링합니다.
   - 게임 팀 모드 배지 역시 빨간색을 제외한 **6색 비적색 팔레트(`blue`, `emerald`, `violet`, `amber`, `slate`, `teal`)**만 사용합니다.
+- **큰글씨 테마 (`large`: 네이비 고가독성 3단계 테마):**
+  - 시인성을 중시하는 회원을 위해 차분한 **딥 네이비(`--color-primary: #1e3a5f`)**, 부드러운 고대비 텍스트(`--color-text: #0f172a`, `--color-text-muted: #475569`), 넉넉한 줄간격(`line-height: 1.65`) 및 카드 여백을 적용하며, 오피스 스텔스 정책(`.rose-only` 비노출)과 사람 이름 빨간색 금지 원칙을 동일하게 준수합니다.
+  - 운영자 편집 영역(`--admin-edit-*`)은 네이비와 조화되는 소프트 네이비 슬레이트(`#f0f4f8` / `#bcccdc` / `#1e3a5f` / `#d9e2ec`)를 사용합니다.
+  - **3단계 루트 스케일링 (`data-large-scale`):** `large` 테마 선택 시에만 PC 사이드바 및 모바일 헤더 하단에 `글씨 크기 [1단계 | 2단계 | 3단계]` 선택 바를 표시하며, `<html>` 루트 `font-size`를 제어합니다.
+    - `1단계`: 크게 (`110%`)
+    - `2단계` (기본값): 더 크게 (`118%`)
+    - `3단계`: 아주 크게 (`126%`)
+  - 다른 테마(`rose`, `mono`, `excel`)로 전환하면 `data-large-scale` 속성을 즉시 제거하여 기본 크기(`100%`)로 복원합니다.
+  - **전 화면 `rem` 폰트 통일 원칙:** 모든 본문/카드/인라인 폰트 크기는 `px` 하드코딩 대신 **`rem` (`16px = 1rem` 기준)**을 사용하여 `큰글` 1·2·3단계에서 모든 탭이 동일한 비율로 확대되도록 유지합니다. 상단 헤더·하단 탭바 고정 UI만 오버플로우 방지를 위해 `px` 상한을 유지합니다.
 - **상단 원터치 테마 전환기 (`.mobile-theme-toggle`, `.theme-switcher-group`):**
-  - 모바일 상단 헤더 우측과 PC 좌측 사이드바 상단에 `[무채색 | 엑셀 | 로즈]` 3단 토글 스위치 제공. 선택된 테마는 `localStorage`(`healing78_ui_theme_v1`)에 영구 저장됩니다.
+  - 모바일 상단 헤더 우측과 PC 좌측 사이드바 상단에 `[로즈 | 무채색 | 엑셀 | 큰글]` 4단 토글 스위치 제공. 선택된 테마는 `localStorage`(`healing78_ui_theme_v2`), 큰글씨 단계는 `localStorage`(`healing78_large_font_scale_v1`)에 영구 저장됩니다.
 
 ### 2. Mobile Divider-List Layout & `.mobile-tabbar.is-dense` Rule
 - **모바일 웹 (`< 768px`):**
