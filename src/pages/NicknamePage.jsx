@@ -162,12 +162,12 @@ export default function NicknamePage({
 
         {/* Validation / Helper Guidance */}
         {rawName && !isNameFormatValid && (
-          <div style={{ fontSize: '12px', color: '#dc2626', marginTop: '4px' }}>
+          <div style={{ fontSize: '0.75rem', color: '#dc2626', marginTop: '4px' }}>
             ⚠️ 이름 규칙: 한글 1자에서 3자까지 입력해야 합니다. (영문, 숫자, 특수문자, 4자 이상 불가)
           </div>
         )}
         {!rawName && (
-          <div style={{ fontSize: '12px', color: '#64748b', marginTop: '4px' }}>
+          <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '4px' }}>
             ℹ️ 이름(한글 1~3자)과 거주 지역을 모두 입력해야 닉네임을 복사할 수 있습니다.
           </div>
         )}
@@ -180,12 +180,12 @@ export default function NicknamePage({
               padding: '10px 14px',
               marginTop: '6px',
               color: '#991b1b',
-              fontSize: '13px',
+              fontSize: '0.8125rem',
               lineHeight: 1.5
             }}
           >
             ⚠️ <strong>[{duplicateMember.realName}]</strong> 님은 이미 힐링78에 등록된 이름입니다.
-            <div style={{ fontSize: '12px', color: '#b91c1c', marginTop: '2px' }}>
+            <div style={{ fontSize: '0.75rem', color: '#b91c1c', marginTop: '2px' }}>
               이름 규칙에 따라 모임 내에서 유일한 이름이어야 하므로, 다른 이름(한글 1~3자)을 입력해 주세요. (중복 방지를 위해 복사가 제한됩니다)
             </div>
           </div>

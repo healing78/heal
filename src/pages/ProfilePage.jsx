@@ -446,7 +446,7 @@ export default function ProfilePage({
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '8px',
-                  fontSize: '14px',
+                  fontSize: '0.875rem',
                   color: 'var(--color-text-primary, #0f172a)'
                 }}
               >
@@ -457,7 +457,7 @@ export default function ProfilePage({
                 <div>
                   <strong>거주 지역:</strong> {currentUser.city || '미등록'}
                   {currentUser.homeCity && currentUser.homeCity !== currentUser.city && (
-                    <span style={{ fontSize: '12px', color: '#0284c7', marginLeft: '6px', fontWeight: 600 }}>
+                    <span style={{ fontSize: '0.75rem', color: '#0284c7', marginLeft: '6px', fontWeight: 600 }}>
                       (벙점수 기준: {currentUser.homeCity})
                     </span>
                   )}
@@ -493,10 +493,10 @@ export default function ProfilePage({
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span style={{ fontWeight: 700, fontSize: '13px', color: '#1e293b' }}>
+                  <span style={{ fontWeight: 700, fontSize: '0.8125rem', color: '#1e293b' }}>
                     📱 연결된 서브폰 (세컨폰/보조계정)
                   </span>
-                  <span style={{ fontSize: '11px', color: '#64748b' }}>
+                  <span style={{ fontSize: '0.6875rem', color: '#64748b' }}>
                     {Array.isArray(currentUser.subUids) ? currentUser.subUids.length : 0}개 등록됨
                   </span>
                 </div>
@@ -518,16 +518,16 @@ export default function ProfilePage({
                         }}
                       >
                         <div>
-                          <div style={{ fontFamily: 'monospace', fontSize: '12px', fontWeight: 600 }}>
+                          <div style={{ fontFamily: 'monospace', fontSize: '0.75rem', fontWeight: 600 }}>
                             {subUid}
                           </div>
                           {Array.isArray(currentUser.aliases) && currentUser.aliases.length > 0 && (
-                            <div style={{ fontSize: '11px', color: '#2563eb', marginTop: '2px' }}>
+                            <div style={{ fontSize: '0.6875rem', color: '#2563eb', marginTop: '2px' }}>
                               보조 닉네임(별칭): {currentUser.aliases.join(', ')}
                             </div>
                           )}
                           {Array.isArray(currentUser.subCities) && currentUser.subCities.length > 0 && (
-                            <div style={{ fontSize: '11px', color: '#059669', marginTop: '1px' }}>
+                            <div style={{ fontSize: '0.6875rem', color: '#059669', marginTop: '1px' }}>
                               보조 거주지: {currentUser.subCities.join(', ')}
                             </div>
                           )}
@@ -536,7 +536,7 @@ export default function ProfilePage({
                           <button
                             type="button"
                             className="btn btn-outline btn-xs"
-                            style={{ color: '#ef4444', borderColor: '#fca5a5', fontSize: '11px', whiteSpace: 'nowrap' }}
+                            style={{ color: '#ef4444', borderColor: '#fca5a5', fontSize: '0.6875rem', whiteSpace: 'nowrap' }}
                             onClick={() =>
                               runArmed(`disconnect-sub:${subUid}`, () =>
                                 onDisconnectSubPhone(currentUser.uid, subUid)
@@ -550,7 +550,7 @@ export default function ProfilePage({
                     ))}
                   </div>
                 ) : (
-                  <p style={{ fontSize: '12px', color: '#94a3b8', margin: '6px 0 0 0' }}>
+                  <p style={{ fontSize: '0.75rem', color: '#94a3b8', margin: '6px 0 0 0' }}>
                     등록된 서브폰이 없습니다. (보조 스마트폰으로 로그인 시 본 계정으로 연결 신청하면 운영진 승인 후 통합됩니다)
                   </p>
                 )}
@@ -597,17 +597,17 @@ export default function ProfilePage({
                     }}
                   />
                   {nameError && (
-                    <div style={{ fontSize: '12px', color: '#dc2626', marginTop: '4px' }}>
+                    <div style={{ fontSize: '0.75rem', color: '#dc2626', marginTop: '4px' }}>
                       ⚠️ {nameError}
                     </div>
                   )}
                   {trimmedName && !isNameFormatValid && !nameError && (
-                    <div style={{ fontSize: '12px', color: '#dc2626', marginTop: '4px' }}>
+                    <div style={{ fontSize: '0.75rem', color: '#dc2626', marginTop: '4px' }}>
                       ⚠️ 이름 규칙: 한글 1자에서 3자까지 입력해야 합니다. (영문, 숫자 불가)
                     </div>
                   )}
                   {duplicateMember && !nameError && (
-                    <div style={{ fontSize: '12px', color: '#dc2626', marginTop: '4px' }}>
+                    <div style={{ fontSize: '0.75rem', color: '#dc2626', marginTop: '4px' }}>
                       ⚠️ 이미 모임에 존재하는 이름입니다. 유일한 이름을 사용해 주세요.
                     </div>
                   )}
@@ -639,7 +639,7 @@ export default function ProfilePage({
                     }}
                   />
                   <div style={{ marginTop: '8px' }}>
-                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '13px', cursor: 'pointer', fontWeight: 600 }}>
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.8125rem', cursor: 'pointer', fontWeight: 600 }}>
                       <input
                         type="checkbox"
                         checked={hasCustomHomeCity}
@@ -653,14 +653,14 @@ export default function ProfilePage({
                       />
                       <span>활동 지역과 벙점수 기준 지역이 다릅니다</span>
                     </label>
-                    <div style={{ fontSize: '11px', color: '#64748b', marginTop: '3px', marginLeft: '22px', lineHeight: 1.4 }}>
+                    <div style={{ fontSize: '0.6875rem', color: '#64748b', marginTop: '3px', marginLeft: '22px', lineHeight: 1.4 }}>
                       체크하지 않으면 닉네임의 거주 지역을 기준으로 벙점수가 자동 계산됩니다. 본가나 실제 거주지가 달라 벙점수 기준 지역을 따로 적용해야 할 때만 체크해 주세요.
                     </div>
                   </div>
 
                   {hasCustomHomeCity && (
                     <div style={{ marginTop: '10px', padding: '10px 12px', background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '8px' }}>
-                      <label htmlFor="prof-homecity" style={{ fontWeight: 700, fontSize: '12px', color: '#1e293b', display: 'block', marginBottom: '4px' }}>
+                      <label htmlFor="prof-homecity" style={{ fontWeight: 700, fontSize: '0.75rem', color: '#1e293b', display: 'block', marginBottom: '4px' }}>
                         🏠 벙점수 기준 지역 (홈시티)
                       </label>
                       <RegionInput
@@ -669,7 +669,7 @@ export default function ProfilePage({
                         value={form.homeCity || form.city}
                         onChange={(val) => setForm((p) => ({ ...p, homeCity: val }))}
                       />
-                      <div style={{ fontSize: '11px', color: '#0284c7', marginTop: '4px' }}>
+                      <div style={{ fontSize: '0.6875rem', color: '#0284c7', marginTop: '4px' }}>
                         ℹ️ 닉네임에는 <strong>{form.city || '활동지역'}</strong>(으)로 표시되지만, 벙 참석 시 <strong>{form.homeCity || form.city}</strong> 거주자 기준으로 벙점수가 계산됩니다.
                       </div>
                     </div>
@@ -775,7 +775,7 @@ export default function ProfilePage({
                   </div>
                   <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', marginTop: '6px' }}>
                     {form.birthdayCalendar === 'lunar' && (
-                      <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '12.5px', cursor: 'pointer' }}>
+                      <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '0.7812rem', cursor: 'pointer' }}>
                         <input
                           type="checkbox"
                           checked={Boolean(form.birthdayIsLeapMonth)}
@@ -789,7 +789,7 @@ export default function ProfilePage({
                         <span>윤달</span>
                       </label>
                     )}
-                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '12.5px', cursor: 'pointer' }}>
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '0.7812rem', cursor: 'pointer' }}>
                       <input
                         type="checkbox"
                         checked={form.birthdayPublic !== false}
@@ -879,7 +879,7 @@ export default function ProfilePage({
                 <button
                   type="button"
                   className="btn btn-outline btn-sm"
-                  style={{ fontSize: '11px', padding: '2px 6px' }}
+                  style={{ fontSize: '0.6875rem', padding: '2px 6px' }}
                   onClick={() => setShowSecretPanel(false)}
                 >
                   닫기
@@ -888,7 +888,7 @@ export default function ProfilePage({
 
               {/* Account UID Display */}
               <div className="form-field" style={{ marginBottom: '12px' }}>
-                <label style={{ fontSize: '12px' }}>내 고유 식별자 (UID)</label>
+                <label style={{ fontSize: '0.75rem' }}>내 고유 식별자 (UID)</label>
                 <div style={{ display: 'flex', gap: '8px' }}>
                   <input
                     type="text"
@@ -897,7 +897,7 @@ export default function ProfilePage({
                     style={{
                       flex: 1,
                       fontFamily: 'monospace',
-                      fontSize: '12px'
+                      fontSize: '0.75rem'
                     }}
                   />
                   <button
@@ -927,8 +927,8 @@ export default function ProfilePage({
                       gap: '8px'
                     }}
                   >
-                    <span style={{ fontSize: '16px' }}>👑</span>
-                    <strong style={{ fontSize: '13px', color: '#047857' }}>
+                    <span style={{ fontSize: '1rem' }}>👑</span>
+                    <strong style={{ fontSize: '0.8125rem', color: '#047857' }}>
                       스텔스 최고관리자 (Super Admin) 권한 확인됨
                     </strong>
                   </div>
@@ -995,14 +995,14 @@ export default function ProfilePage({
                       value={secretPassword}
                       onChange={(e) => setSecretPassword(e.target.value)}
                       required
-                      style={{ flex: 1, fontSize: '12px' }}
+                      style={{ flex: 1, fontSize: '0.75rem' }}
                     />
                     <button type="submit" className="btn btn-primary btn-sm">
                       승격
                     </button>
                   </div>
                   {secretFeedback && (
-                    <div style={{ fontSize: '12px', fontWeight: 600 }}>
+                    <div style={{ fontSize: '0.75rem', fontWeight: 600 }}>
                       {secretFeedback}
                     </div>
                   )}
@@ -1105,7 +1105,7 @@ export default function ProfilePage({
                     border: 'none',
                     cursor: 'pointer',
                     color: 'var(--color-muted)',
-                    fontSize: '14px'
+                    fontSize: '0.875rem'
                   }}
                 >
                   ✕
@@ -1119,7 +1119,7 @@ export default function ProfilePage({
               className="btn btn-outline btn-sm"
               style={{
                 padding: '7px 10px',
-                fontSize: '13px',
+                fontSize: '0.8125rem',
                 height: '38px',
                 background: 'var(--color-surface)',
                 color: 'var(--color-text)'
@@ -1176,7 +1176,7 @@ export default function ProfilePage({
                     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '2px' }}>
                       <strong
                         style={{
-                          fontSize: '14px',
+                          fontSize: '0.875rem',
                           color: 'var(--color-text-primary, #0f172a)',
                           wordBreak: 'keep-all',
                           lineHeight: 1.4
@@ -1185,7 +1185,7 @@ export default function ProfilePage({
                         {lineText}
                       </strong>
                       {sponsoredAmount > 0 && (
-                        <span className="sub-meta" style={{ color: '#2563eb', fontSize: '11.5px' }}>
+                        <span className="sub-meta" style={{ color: '#2563eb', fontSize: '0.7188rem' }}>
                           찬조 {sponsoredAmount.toLocaleString()}원
                         </span>
                       )}

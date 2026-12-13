@@ -545,7 +545,7 @@ export default function MyHubPage({
                                 className="status-pill open"
                                 style={{
                                   marginRight: '6px',
-                                  fontSize: '11px',
+                                  fontSize: '0.6875rem',
                                   padding: '2px 6px',
                                   fontWeight: 700
                                 }}

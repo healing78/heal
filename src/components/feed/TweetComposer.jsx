@@ -445,7 +445,7 @@ export default function TweetComposer({
           <label
             htmlFor="tweet-composer-space"
             style={{
-              fontSize: '12px',
+              fontSize: '0.75rem',
               fontWeight: 600,
               color: 'var(--color-text-muted, #64748b)',
               whiteSpace: 'nowrap'
@@ -466,7 +466,7 @@ export default function TweetComposer({
               border: '1px solid var(--color-border, #cbd5e1)',
               background: 'var(--color-bg, #ffffff)',
               color: 'var(--color-text, #0f172a)',
-              fontSize: '13px',
+              fontSize: '0.8125rem',
               fontWeight: 600
             }}
           >
@@ -505,7 +505,7 @@ export default function TweetComposer({
           border: '1px solid var(--color-divider, #e2e8f0)',
           background: 'var(--color-subtle-bg, #f8fafc)',
           color: 'var(--color-text, #0f172a)',
-          fontSize: '14px',
+          fontSize: '0.875rem',
           lineHeight: 1.5,
           fontFamily: 'inherit',
           outline: 'none'
@@ -532,7 +532,7 @@ export default function TweetComposer({
                 background: 'var(--color-primary-light, #f1f5f9)',
                 border: '1px solid var(--color-primary-border, #cbd5e1)',
                 color: 'var(--color-primary, #1e293b)',
-                fontSize: '12px',
+                fontSize: '0.75rem',
                 fontWeight: 600
               }}
             >
@@ -586,7 +586,7 @@ export default function TweetComposer({
                   border: 'none',
                   background: 'rgba(15, 23, 42, 0.72)',
                   color: '#ffffff',
-                  fontSize: '12px',
+                  fontSize: '0.75rem',
                   fontWeight: 700,
                   cursor: 'pointer',
                   display: 'inline-flex',
@@ -624,7 +624,7 @@ export default function TweetComposer({
               border: '1px solid var(--color-border, #cbd5e1)',
               background: 'var(--color-bg, #ffffff)',
               color: 'var(--color-text, #0f172a)',
-              fontSize: '13px'
+              fontSize: '0.8125rem'
             }}
           >
             <option value="">모임 선택</option>
@@ -660,10 +660,10 @@ export default function TweetComposer({
               minWidth: 0
             }}
           >
-            <span style={{ fontSize: '14px' }}>📅</span>
+            <span style={{ fontSize: '0.875rem' }}>📅</span>
             <strong
               style={{
-                fontSize: '13px',
+                fontSize: '0.8125rem',
                 color: 'var(--color-text, #0f172a)',
                 whiteSpace: 'nowrap',
                 overflow: 'hidden',
@@ -687,7 +687,7 @@ export default function TweetComposer({
               background: 'transparent',
               color: 'var(--color-text-muted, #64748b)',
               cursor: 'pointer',
-              fontSize: '13px',
+              fontSize: '0.8125rem',
               padding: '2px 4px'
             }}
           >
@@ -736,7 +736,7 @@ export default function TweetComposer({
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginLeft: 'auto' }}>
           <span
             style={{
-              fontSize: '12px',
+              fontSize: '0.75rem',
               fontWeight: 600,
               color:
                 content.length > 450

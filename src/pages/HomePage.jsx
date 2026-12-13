@@ -1178,7 +1178,7 @@ export default function HomePage({
                         border: '1px solid var(--color-border, #cbd5e1)'
                       }}
                     >
-                      <div style={{ fontWeight: 600, fontSize: '13px' }}>
+                      <div style={{ fontWeight: 600, fontSize: '0.8125rem' }}>
                         {editingNoticeId === 'new' ? '새 공지사항 등록' : '공지사항 수정'}
                       </div>
                       <div className="form-field">
@@ -1253,7 +1253,7 @@ export default function HomePage({
                           >
                             <strong
                               style={{
-                                fontSize: '14px',
+                                fontSize: '0.875rem',
                                 color: 'var(--color-text, #0f172a)'
                               }}
                             >
@@ -1268,13 +1268,13 @@ export default function HomePage({
                               }}
                             >
                               {n.date && (
-                                <span className="muted-text" style={{ fontSize: '11px' }}>
+                                <span className="muted-text" style={{ fontSize: '0.6875rem' }}>
                                   {n.date}
                                 </span>
                               )}
                               <span
                                 style={{
-                                  fontSize: '11px',
+                                  fontSize: '0.6875rem',
                                   color: 'var(--color-text-muted, #64748b)'
                                 }}
                               >
@@ -1292,7 +1292,7 @@ export default function HomePage({
                                 borderRadius: 'var(--radius-base, 6px)',
                                 border: '1px solid var(--color-divider, #e2e8f0)',
                                 lineHeight: 1.6,
-                                fontSize: '13.5px',
+                                fontSize: '0.8438rem',
                                 whiteSpace: 'pre-line',
                                 color: 'var(--color-text, #0f172a)'
                               }}
@@ -1314,7 +1314,7 @@ export default function HomePage({
                                   <button
                                     type="button"
                                     className="btn btn-outline btn-sm"
-                                    style={{ fontSize: '11px', padding: '2px 8px' }}
+                                    style={{ fontSize: '0.6875rem', padding: '2px 8px' }}
                                     onClick={() => handleStartEditNotice(n)}
                                   >
                                     수정
@@ -1323,7 +1323,7 @@ export default function HomePage({
                                     type="button"
                                     className="btn btn-outline btn-sm"
                                     style={{
-                                      fontSize: '11px',
+                                      fontSize: '0.6875rem',
                                       padding: '2px 8px',
                                       color: isArmed(`delete-notice:${n.id}`)
                                         ? 'var(--color-primary, #1e293b)'

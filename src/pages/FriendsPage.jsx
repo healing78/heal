@@ -303,13 +303,13 @@ export default function FriendsPage({
             marginBottom: '10px'
           }}
         >
-          <div style={{ fontSize: '13px', color: 'var(--color-text-secondary, #475569)' }}>
+          <div style={{ fontSize: '0.8125rem', color: 'var(--color-text-secondary, #475569)' }}>
             🏷️ <strong>신입 회원이신가요?</strong> 오픈채팅방 규격 닉네임을 만들어보세요.
           </div>
           <button
             type="button"
             className="btn btn-outline btn-sm"
-            style={{ fontSize: '12px', whiteSpace: 'nowrap', padding: '4px 10px' }}
+            style={{ fontSize: '0.75rem', whiteSpace: 'nowrap', padding: '4px 10px' }}
             onClick={() => onNavigateTab('nickname')}
           >
             닉네임 생성기 →
@@ -327,7 +327,7 @@ export default function FriendsPage({
               <button
                 type="button"
                 className={`btn btn-xs ${showAddForm ? 'btn-outline' : 'btn-primary'}`}
-                style={{ fontSize: '12px', padding: '4px 10px' }}
+                style={{ fontSize: '0.75rem', padding: '4px 10px' }}
                 onClick={() => {
                   setShowAddForm((prev) => !prev);
                   setAddStatus('');
@@ -356,11 +356,11 @@ export default function FriendsPage({
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <strong style={{ fontSize: '13px', color: 'var(--admin-edit-accent, #334155)' }}>
+              <strong style={{ fontSize: '0.8125rem', color: 'var(--admin-edit-accent, #334155)' }}>
                 신규 친구 등록
               </strong>
               {addStatus && (
-                <span style={{ fontSize: '12px', fontWeight: 600, color: addStatus.startsWith('❌') ? '#b91c1c' : '#15803d' }}>
+                <span style={{ fontSize: '0.75rem', fontWeight: 600, color: addStatus.startsWith('❌') ? '#b91c1c' : '#15803d' }}>
                   {addStatus}
                 </span>
               )}
@@ -375,7 +375,7 @@ export default function FriendsPage({
                 style={{
                   flex: 1,
                   padding: '6px 10px',
-                  fontSize: '12.5px',
+                  fontSize: '0.7812rem',
                   borderRadius: '6px',
                   border: '1px solid var(--color-border, #cbd5e1)',
                   background: '#ffffff'
@@ -393,7 +393,7 @@ export default function FriendsPage({
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '8px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '11px', color: '#64748b', marginBottom: '2px' }}>
+                <label style={{ display: 'block', fontSize: '0.6875rem', color: '#64748b', marginBottom: '2px' }}>
                   활동명
                 </label>
                 <input
@@ -403,17 +403,17 @@ export default function FriendsPage({
                   value={addForm.realName}
                   onChange={(e) => setAddForm((p) => ({ ...p, realName: e.target.value }))}
                   placeholder="한글 1~3자"
-                  style={{ width: '100%', padding: '7px 8px', fontSize: '13px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box', background: '#ffffff' }}
+                  style={{ width: '100%', padding: '7px 8px', fontSize: '0.8125rem', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box', background: '#ffffff' }}
                 />
                 {duplicateMember && (
-                  <div style={{ fontSize: '11px', color: '#b91c1c', marginTop: '2px', fontWeight: 600 }}>
+                  <div style={{ fontSize: '0.6875rem', color: '#b91c1c', marginTop: '2px', fontWeight: 600 }}>
                     중복 이름: {duplicateMember.realName}
                   </div>
                 )}
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '11px', color: '#64748b', marginBottom: '2px' }}>
+                <label style={{ display: 'block', fontSize: '0.6875rem', color: '#64748b', marginBottom: '2px' }}>
                   거주지 {addRegionPreview && (
                     <span style={{ color: addRegionPreview.recognized ? '#0369a1' : '#b45309', fontWeight: 600 }}>
                       ({addRegionPreview.recognized ? addRegionPreview.name : '미인식'})
@@ -429,13 +429,13 @@ export default function FriendsPage({
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '11px', color: '#64748b', marginBottom: '2px' }}>
+                <label style={{ display: 'block', fontSize: '0.6875rem', color: '#64748b', marginBottom: '2px' }}>
                   결혼
                 </label>
                 <select
                   value={addForm.maritalStatus}
                   onChange={(e) => setAddForm((p) => ({ ...p, maritalStatus: e.target.value }))}
-                  style={{ width: '100%', padding: '7px 8px', fontSize: '13px', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#ffffff' }}
+                  style={{ width: '100%', padding: '7px 8px', fontSize: '0.8125rem', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#ffffff' }}
                 >
                   <option value="single">미혼</option>
                   <option value="married">기혼</option>
@@ -444,13 +444,13 @@ export default function FriendsPage({
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '11px', color: '#64748b', marginBottom: '2px' }}>
+                <label style={{ display: 'block', fontSize: '0.6875rem', color: '#64748b', marginBottom: '2px' }}>
                   성별
                 </label>
                 <select
                   value={addForm.gender}
                   onChange={(e) => setAddForm((p) => ({ ...p, gender: e.target.value }))}
-                  style={{ width: '100%', padding: '7px 8px', fontSize: '13px', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#ffffff' }}
+                  style={{ width: '100%', padding: '7px 8px', fontSize: '0.8125rem', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#ffffff' }}
                 >
                   <option value="여">여</option>
                   <option value="남">남</option>
@@ -458,25 +458,25 @@ export default function FriendsPage({
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '11px', color: '#64748b', marginBottom: '2px' }}>
+                <label style={{ display: 'block', fontSize: '0.6875rem', color: '#64748b', marginBottom: '2px' }}>
                   가입일
                 </label>
                 <input
                   type="date"
                   value={addForm.joinedAt || todayStr}
                   onChange={(e) => setAddForm((p) => ({ ...p, joinedAt: e.target.value }))}
-                  style={{ width: '100%', padding: '6px 8px', fontSize: '13px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box', background: '#ffffff' }}
+                  style={{ width: '100%', padding: '6px 8px', fontSize: '0.8125rem', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box', background: '#ffffff' }}
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '11px', color: '#64748b', marginBottom: '2px' }}>
+                <label style={{ display: 'block', fontSize: '0.6875rem', color: '#64748b', marginBottom: '2px' }}>
                   등급
                 </label>
                 <select
                   value={addForm.role}
                   onChange={(e) => setAddForm((p) => ({ ...p, role: e.target.value }))}
-                  style={{ width: '100%', padding: '7px 8px', fontSize: '13px', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#ffffff' }}
+                  style={{ width: '100%', padding: '7px 8px', fontSize: '0.8125rem', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#ffffff' }}
                 >
                   <option value="Rookie">신입</option>
                   <option value="Member">일반회원</option>
@@ -517,7 +517,7 @@ export default function FriendsPage({
                 className={`btn btn-sm ${isSelected ? 'btn-primary' : 'btn-outline'}`}
                 style={{
                   padding: '5px 12px',
-                  fontSize: '12px',
+                  fontSize: '0.75rem',
                   borderRadius: '16px',
                   whiteSpace: 'nowrap'
                 }}
@@ -548,7 +548,7 @@ export default function FriendsPage({
                 width: '100%',
                 padding: '9px 12px',
                 paddingRight: searchQuery ? '32px' : '12px',
-                fontSize: '14px',
+                fontSize: '0.875rem',
                 borderRadius: '8px',
                 border: '1px solid var(--color-border, #cbd5e1)',
                 background: 'var(--color-bg-primary, #ffffff)',
@@ -567,7 +567,7 @@ export default function FriendsPage({
                   transform: 'translateY(-50%)',
                   background: 'none',
                   border: 'none',
-                  fontSize: '14px',
+                  fontSize: '0.875rem',
                   color: '#94a3b8',
                   cursor: 'pointer'
                 }}
@@ -581,7 +581,7 @@ export default function FriendsPage({
             onChange={(e) => setSortBy(e.target.value)}
             style={{
               padding: '9px 10px',
-              fontSize: '13px',
+              fontSize: '0.8125rem',
               borderRadius: '8px',
               border: '1px solid var(--color-border, #cbd5e1)',
               background: 'var(--color-bg-primary, #ffffff)',
@@ -645,7 +645,7 @@ export default function FriendsPage({
                         alignItems: 'center',
                         justifyContent: 'center',
                         fontWeight: 700,
-                        fontSize: '16px',
+                        fontSize: '1rem',
                         flexShrink: 0
                       }}
                     >
@@ -657,7 +657,7 @@ export default function FriendsPage({
                         <span
                           style={{
                             fontWeight: 700,
-                            fontSize: '15px',
+                            fontSize: '0.9375rem',
                             color: 'var(--color-text-primary, #0f172a)'
                           }}
                         >
@@ -665,7 +665,7 @@ export default function FriendsPage({
                         </span>
                         <span
                           style={{
-                            fontSize: '11px',
+                            fontSize: '0.6875rem',
                             padding: '2px 6px',
                             borderRadius: '4px',
                             fontWeight: 600,
@@ -678,7 +678,7 @@ export default function FriendsPage({
                         {isCurrentUser && (
                           <span
                             style={{
-                              fontSize: '10px',
+                              fontSize: '0.625rem',
                               padding: '1px 5px',
                               borderRadius: '4px',
                               background: '#3b82f6',
@@ -693,7 +693,7 @@ export default function FriendsPage({
 
                       <div
                         style={{
-                          fontSize: '12px',
+                          fontSize: '0.75rem',
                           color: 'var(--color-text-secondary, #64748b)',
                           marginTop: '2px',
                           display: 'flex',
@@ -710,14 +710,14 @@ export default function FriendsPage({
                   <div style={{ textAlign: 'right', flexShrink: 0 }}>
                     <div
                       style={{
-                        fontSize: '14px',
+                        fontSize: '0.875rem',
                         fontWeight: 700,
                         color: 'var(--color-text-primary, #0f172a)'
                       }}
                     >
                       {member.totalScore || 0}점
                     </div>
-                    <div style={{ fontSize: '11px', color: '#94a3b8' }}>
+                    <div style={{ fontSize: '0.6875rem', color: '#94a3b8' }}>
                       참석 {member.attendanceCount || 0}회
                     </div>
                   </div>

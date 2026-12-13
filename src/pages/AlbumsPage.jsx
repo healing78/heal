@@ -762,7 +762,7 @@ export default function AlbumsPage({
                   border: '1px solid var(--color-border, #cbd5e1)',
                   background: 'var(--color-surface, #ffffff)',
                   color: 'var(--color-text, #0f172a)',
-                  fontSize: '13px',
+                  fontSize: '0.8125rem',
                   fontWeight: 600
                 }}
               >
@@ -791,7 +791,7 @@ export default function AlbumsPage({
                   border: '1px solid var(--color-border, #cbd5e1)',
                   background: 'var(--color-surface, #ffffff)',
                   color: 'var(--color-text, #0f172a)',
-                  fontSize: '13px'
+                  fontSize: '0.8125rem'
                 }}
               />
               <input
@@ -906,7 +906,7 @@ export default function AlbumsPage({
                   </button>
                   <strong
                     style={{
-                      fontSize: '14.5px',
+                      fontSize: '0.9062rem',
                       color: 'var(--color-text, #0f172a)'
                     }}
                   >
@@ -988,7 +988,7 @@ export default function AlbumsPage({
                         alignItems: 'center',
                         justifyContent: 'center',
                         color: '#ffffff',
-                        fontSize: '13.5px',
+                        fontSize: '0.8438rem',
                         fontWeight: 700,
                         textAlign: 'center',
                         padding: '0 12px'
@@ -1041,7 +1041,7 @@ export default function AlbumsPage({
                     <div style={{ minWidth: 0, flex: 1 }}>
                       <div
                         style={{
-                          fontSize: '14px',
+                          fontSize: '0.875rem',
                           fontWeight: 700,
                           color: 'var(--color-text, #0f172a)',
                           whiteSpace: 'nowrap',
@@ -1066,7 +1066,7 @@ export default function AlbumsPage({
                         {!lockedSpaceId && group.spaceName && (
                           <span
                             style={{
-                              fontSize: '11px',
+                              fontSize: '0.6875rem',
                               fontWeight: 600,
                               padding: '1px 6px',
                               borderRadius: 'var(--radius-pill, 6px)',
@@ -1083,7 +1083,7 @@ export default function AlbumsPage({
 
                     <span
                       style={{
-                        fontSize: '12px',
+                        fontSize: '0.75rem',
                         fontWeight: 700,
                         padding: '3px 8px',
                         borderRadius: 'var(--radius-pill, 6px)',
@@ -1127,19 +1127,19 @@ export default function AlbumsPage({
                   color: 'var(--color-text, #0f172a)',
                   padding: '3px 9px',
                   borderRadius: 'var(--radius-base, 6px)',
-                  fontSize: '13px',
+                  fontSize: '0.8125rem',
                   fontWeight: 700
                 }}
               >
                 {activeLightboxItem.uploaderName || '회원'}
               </span>
               {activeLightboxItem.createdAt && (
-                <span style={{ fontSize: '12px', opacity: 0.85 }}>
+                <span style={{ fontSize: '0.75rem', opacity: 0.85 }}>
                   {formatCompactDateTime(activeLightboxItem.createdAt)}
                 </span>
               )}
               {lightboxItems.length > 1 && (
-                <span style={{ fontSize: '12px', opacity: 0.85 }}>
+                <span style={{ fontSize: '0.75rem', opacity: 0.85 }}>
                   ({currentLightboxIndex + 1}/{lightboxItems.length})
                 </span>
               )}
@@ -1184,7 +1184,7 @@ export default function AlbumsPage({
                   border: '1px solid rgba(255, 255, 255, 0.35)',
                   background: 'rgba(15, 23, 42, 0.65)',
                   color: '#ffffff',
-                  fontSize: '20px',
+                  fontSize: '1.25rem',
                   cursor: 'pointer'
                 }}
               >
@@ -1239,7 +1239,7 @@ export default function AlbumsPage({
                   border: '1px solid rgba(255, 255, 255, 0.35)',
                   background: 'rgba(15, 23, 42, 0.65)',
                   color: '#ffffff',
-                  fontSize: '20px',
+                  fontSize: '1.25rem',
                   cursor: 'pointer'
                 }}
               >
@@ -1284,7 +1284,7 @@ export default function AlbumsPage({
                 </span>
               )}
               {lightboxError && (
-                <span role="alert" style={{ fontSize: '12px', color: '#fde68a' }}>
+                <span role="alert" style={{ fontSize: '0.75rem', color: '#fde68a' }}>
                   {lightboxError}
                 </span>
               )}

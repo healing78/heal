@@ -438,7 +438,7 @@ export default function MemberProfilePage({
           type="button"
           className="btn btn-outline btn-sm"
           onClick={onBack}
-          style={{ fontSize: '13px', padding: '5px 10px' }}
+          style={{ fontSize: '0.8125rem', padding: '5px 10px' }}
         >
           ← 목록
         </button>
@@ -465,7 +465,7 @@ export default function MemberProfilePage({
             type="button"
             className="btn btn-outline btn-sm"
             onClick={handleCopyLink}
-            style={{ fontSize: '12px', padding: '5px 10px' }}
+            style={{ fontSize: '0.75rem', padding: '5px 10px' }}
           >
             {copiedLink ? '✅ 복사됨!' : '🔗 링크 공유'}
           </button>
@@ -509,7 +509,7 @@ export default function MemberProfilePage({
               alignItems: 'center',
               justifyContent: 'center',
               fontWeight: 800,
-              fontSize: '24px',
+              fontSize: '1.5rem',
               flexShrink: 0
             }}
           >
@@ -520,7 +520,7 @@ export default function MemberProfilePage({
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
               <h2
                 style={{
-                  fontSize: '18px',
+                  fontSize: '1.125rem',
                   fontWeight: 800,
                   margin: 0,
                   color: 'var(--color-text-primary, #0f172a)'
@@ -530,7 +530,7 @@ export default function MemberProfilePage({
               </h2>
               <span
                 style={{
-                  fontSize: '11px',
+                  fontSize: '0.6875rem',
                   padding: '2px 8px',
                   borderRadius: '12px',
                   fontWeight: 700,
@@ -544,7 +544,7 @@ export default function MemberProfilePage({
 
             <div
               style={{
-                fontSize: '13px',
+                fontSize: '0.8125rem',
                 color: 'var(--color-text-secondary, #64748b)',
                 marginTop: '4px',
                 display: 'flex',
@@ -555,7 +555,7 @@ export default function MemberProfilePage({
               <span>
                 지역: <strong>{member.city || '미설정'}</strong>
                 {member.homeCity && member.homeCity !== member.city && (
-                  <span style={{ fontSize: '11px', color: '#0284c7', marginLeft: '4px', fontWeight: 600 }}>
+                  <span style={{ fontSize: '0.6875rem', color: '#0284c7', marginLeft: '4px', fontWeight: 600 }}>
                     (벙점수 기준: {member.homeCity})
                   </span>
                 )}
@@ -573,7 +573,7 @@ export default function MemberProfilePage({
             <button
               type="button"
               className="btn btn-outline btn-sm"
-              style={{ fontSize: '12px', width: '100%' }}
+              style={{ fontSize: '0.75rem', width: '100%' }}
               onClick={() => setIsEditing((prev) => !prev)}
             >
               {isEditing ? '▲ 편집창 닫기' : '✏️ 회원 정보 편집 / 분류 (운영진)'}
@@ -597,13 +597,13 @@ export default function MemberProfilePage({
             gap: '12px'
           }}
         >
-          <div style={{ fontWeight: 700, fontSize: '13px', color: 'var(--admin-edit-accent, #1e293b)' }}>
+          <div style={{ fontWeight: 700, fontSize: '0.8125rem', color: 'var(--admin-edit-accent, #1e293b)' }}>
             ✏️ 회원 정보 직접 수정 & 등급 분류
           </div>
 
           {/* Quick Paste (Smart Input) Box - Option A */}
           <div className="admin-quick-paste-box">
-            <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--admin-edit-accent, #334155)' }}>
+            <label style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--admin-edit-accent, #334155)' }}>
               ⚡ 카톡 가입글 스마트 붙여넣기 (한 줄로 일괄 분석 및 즉시 저장)
             </label>
             <div className="admin-quick-paste-row">
@@ -632,17 +632,17 @@ export default function MemberProfilePage({
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
             <div>
-              <label style={{ fontSize: '11px', color: '#64748b' }}>실명 / 닉네임</label>
+              <label style={{ fontSize: '0.6875rem', color: '#64748b' }}>실명 / 닉네임</label>
               <input
                 type="text"
                 value={editForm.realName}
                 onChange={(e) => setEditForm((p) => ({ ...p, realName: e.target.value }))}
-                style={{ width: '100%', padding: '6px', fontSize: '13px', borderRadius: '4px', border: '1px solid #cbd5e1' }}
+                style={{ width: '100%', padding: '6px', fontSize: '0.8125rem', borderRadius: '4px', border: '1px solid #cbd5e1' }}
               />
             </div>
 
             <div>
-              <label style={{ fontSize: '11px', color: '#64748b' }}>거주 지역</label>
+              <label style={{ fontSize: '0.6875rem', color: '#64748b' }}>거주 지역</label>
               <RegionInput
                 value={editForm.city}
                 onChange={(val) =>
@@ -654,7 +654,7 @@ export default function MemberProfilePage({
                 }
               />
               <div style={{ marginTop: '6px' }}>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '12px', cursor: 'pointer', fontWeight: 600 }}>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '0.75rem', cursor: 'pointer', fontWeight: 600 }}>
                   <input
                     type="checkbox"
                     checked={hasCustomHomeCity}
@@ -672,14 +672,14 @@ export default function MemberProfilePage({
 
               {hasCustomHomeCity && (
                 <div style={{ marginTop: '8px', padding: '8px 10px', background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '6px' }}>
-                  <label style={{ fontSize: '11px', color: '#1e293b', fontWeight: 700, display: 'block', marginBottom: '4px' }}>
+                  <label style={{ fontSize: '0.6875rem', color: '#1e293b', fontWeight: 700, display: 'block', marginBottom: '4px' }}>
                     🏠 벙점수 기준 지역 (홈시티)
                   </label>
                   <RegionInput
                     value={editForm.homeCity || editForm.city}
                     onChange={(val) => setEditForm((p) => ({ ...p, homeCity: val }))}
                   />
-                  <div style={{ fontSize: '11px', color: '#0284c7', marginTop: '3px' }}>
+                  <div style={{ fontSize: '0.6875rem', color: '#0284c7', marginTop: '3px' }}>
                     ℹ️ 닉네임: <strong>{editForm.city || '미입력'}</strong> / 벙점수 판정 기준: <strong>{editForm.homeCity || editForm.city}</strong>
                   </div>
                 </div>
@@ -689,8 +689,8 @@ export default function MemberProfilePage({
             {/* Role Chip Group (Full width row) */}
             <div style={{ gridColumn: '1 / -1' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2px' }}>
-                <label style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>
-                  회원 등급(Role) <span style={{ fontSize: '10px', color: '#94a3b8' }}>(탭 즉시 자동 저장)</span>
+                <label style={{ fontSize: '0.6875rem', color: '#64748b', fontWeight: 600 }}>
+                  회원 등급(Role) <span style={{ fontSize: '0.625rem', color: '#94a3b8' }}>(탭 즉시 자동 저장)</span>
                 </label>
               </div>
               <div className="admin-chip-group">
@@ -709,8 +709,8 @@ export default function MemberProfilePage({
 
             {/* Gender Chip Group */}
             <div>
-              <label style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>
-                성별 <span style={{ fontSize: '10px', color: '#94a3b8' }}>(탭 즉시 자동 저장)</span>
+              <label style={{ fontSize: '0.6875rem', color: '#64748b', fontWeight: 600 }}>
+                성별 <span style={{ fontSize: '0.625rem', color: '#94a3b8' }}>(탭 즉시 자동 저장)</span>
               </label>
               <div className="admin-chip-group">
                 <button
@@ -732,8 +732,8 @@ export default function MemberProfilePage({
 
             {/* Marital Status Chip Group */}
             <div>
-              <label style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>
-                결혼 여부 <span style={{ fontSize: '10px', color: '#94a3b8' }}>(탭 즉시 자동 저장)</span>
+              <label style={{ fontSize: '0.6875rem', color: '#64748b', fontWeight: 600 }}>
+                결혼 여부 <span style={{ fontSize: '0.625rem', color: '#94a3b8' }}>(탭 즉시 자동 저장)</span>
               </label>
               <div className="admin-chip-group">
                 <button
@@ -762,25 +762,25 @@ export default function MemberProfilePage({
 
             {/* JoinedAt with auto-badge calculation */}
             <div>
-              <label style={{ fontSize: '11px', color: '#64748b' }}>가입일 (YYYY-MM-DD)</label>
+              <label style={{ fontSize: '0.6875rem', color: '#64748b' }}>가입일 (YYYY-MM-DD)</label>
               <input
                 type="date"
                 value={editForm.joinedAt}
                 onChange={(e) => handleJoinedAtChange(e.target.value)}
-                style={{ width: '100%', padding: '6px', fontSize: '13px', borderRadius: '4px', border: '1px solid #cbd5e1' }}
+                style={{ width: '100%', padding: '6px', fontSize: '0.8125rem', borderRadius: '4px', border: '1px solid #cbd5e1' }}
               />
             </div>
 
             {/* Entry Badge */}
             <div>
-              <label style={{ fontSize: '11px', color: '#64748b' }}>가입 뱃지 (MMDD, 자동 연동)</label>
+              <label style={{ fontSize: '0.6875rem', color: '#64748b' }}>가입 뱃지 (MMDD, 자동 연동)</label>
               <input
                 type="text"
                 maxLength={4}
                 value={editForm.entryBadge}
                 onChange={(e) => setEditForm((p) => ({ ...p, entryBadge: e.target.value }))}
                 placeholder="예: 0814"
-                style={{ width: '100%', padding: '6px', fontSize: '13px', borderRadius: '4px', border: '1px solid #cbd5e1' }}
+                style={{ width: '100%', padding: '6px', fontSize: '0.8125rem', borderRadius: '4px', border: '1px solid #cbd5e1' }}
               />
             </div>
           </div>
@@ -791,7 +791,7 @@ export default function MemberProfilePage({
                 type="button"
                 className="btn btn-outline btn-sm"
                 onClick={() => setShowReassignBox((prev) => !prev)}
-                style={{ fontSize: '11px', color: '#475569' }}
+                style={{ fontSize: '0.6875rem', color: '#475569' }}
               >
                 🔄 카카오 UID 인계 / 연결
               </button>
@@ -800,7 +800,7 @@ export default function MemberProfilePage({
                   type="button"
                   className="btn btn-outline btn-sm"
                   style={{
-                    fontSize: '11px',
+                    fontSize: '0.6875rem',
                     color: isArmed(`delete-member:${member.uid}`) ? '#ffffff' : '#b91c1c',
                     background: isArmed(`delete-member:${member.uid}`) ? '#dc2626' : 'transparent',
                     borderColor: '#fca5a5'
@@ -839,7 +839,7 @@ export default function MemberProfilePage({
                 borderRadius: '6px'
               }}
             >
-              <div style={{ fontSize: '12px', fontWeight: 600, color: '#9d174d', marginBottom: '4px' }}>
+              <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#9d174d', marginBottom: '4px' }}>
                 카카오 계정 재가입 등으로 UID가 변경된 경우 새 UID를 입력하여 모든 점수와 이력을 이전합니다.
               </div>
               <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
@@ -848,12 +848,12 @@ export default function MemberProfilePage({
                   placeholder="새 카카오 UID (예: kakao:12345678)"
                   value={newKakaoUidInput}
                   onChange={(e) => setNewKakaoUidInput(e.target.value)}
-                  style={{ flex: 1, padding: '5px', fontSize: '12px', borderRadius: '4px', border: '1px solid #cbd5e1' }}
+                  style={{ flex: 1, padding: '5px', fontSize: '0.75rem', borderRadius: '4px', border: '1px solid #cbd5e1' }}
                 />
                 <button
                   type="button"
                   className="btn btn-outline btn-sm"
-                  style={{ fontSize: '11px', color: '#e11d48' }}
+                  style={{ fontSize: '0.6875rem', color: '#e11d48' }}
                   onClick={() =>
                     runArmed(`reassign:${member.uid}`, () => handleExecuteReassign())
                   }
@@ -876,29 +876,29 @@ export default function MemberProfilePage({
         }}
       >
         <div style={{ background: 'var(--color-bg-primary, #ffffff)', border: '1px solid var(--color-border, #e2e8f0)', borderRadius: '8px', padding: '10px 8px', textAlign: 'center' }}>
-          <div style={{ fontSize: '11px', color: '#64748b' }}>총 벙점수</div>
-          <div style={{ fontSize: '17px', fontWeight: 800, color: '#0f172a', marginTop: '2px' }}>
+          <div style={{ fontSize: '0.6875rem', color: '#64748b' }}>총 벙점수</div>
+          <div style={{ fontSize: '1.0625rem', fontWeight: 800, color: '#0f172a', marginTop: '2px' }}>
             {member.totalScore || 0}
           </div>
         </div>
 
         <div style={{ background: 'var(--color-bg-primary, #ffffff)', border: '1px solid var(--color-border, #e2e8f0)', borderRadius: '8px', padding: '10px 8px', textAlign: 'center' }}>
-          <div style={{ fontSize: '11px', color: '#64748b' }}>참석 횟수</div>
-          <div style={{ fontSize: '17px', fontWeight: 800, color: '#0f172a', marginTop: '2px' }}>
+          <div style={{ fontSize: '0.6875rem', color: '#64748b' }}>참석 횟수</div>
+          <div style={{ fontSize: '1.0625rem', fontWeight: 800, color: '#0f172a', marginTop: '2px' }}>
             {member.attendanceCount || 0}회
           </div>
         </div>
 
         <div style={{ background: 'var(--color-bg-primary, #ffffff)', border: '1px solid var(--color-border, #e2e8f0)', borderRadius: '8px', padding: '10px 8px', textAlign: 'center' }}>
-          <div style={{ fontSize: '11px', color: '#64748b' }}>원정 보너스</div>
-          <div style={{ fontSize: '17px', fontWeight: 800, color: '#0f172a', marginTop: '2px' }}>
+          <div style={{ fontSize: '0.6875rem', color: '#64748b' }}>원정 보너스</div>
+          <div style={{ fontSize: '1.0625rem', fontWeight: 800, color: '#0f172a', marginTop: '2px' }}>
             +{member.expeditionScore || 0}
           </div>
         </div>
 
         <div style={{ background: 'var(--color-bg-primary, #ffffff)', border: '1px solid var(--color-border, #e2e8f0)', borderRadius: '8px', padding: '10px 8px', textAlign: 'center' }}>
-          <div style={{ fontSize: '11px', color: '#64748b' }}>주최 횟수</div>
-          <div style={{ fontSize: '17px', fontWeight: 800, color: '#0f172a', marginTop: '2px' }}>
+          <div style={{ fontSize: '0.6875rem', color: '#64748b' }}>주최 횟수</div>
+          <div style={{ fontSize: '1.0625rem', fontWeight: 800, color: '#0f172a', marginTop: '2px' }}>
             {member.hostCount || 0}회
           </div>
         </div>
@@ -930,12 +930,12 @@ export default function MemberProfilePage({
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span style={{ fontSize: '22px' }}>🤝</span>
+            <span style={{ fontSize: '1.375rem' }}>🤝</span>
             <div>
-              <div style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a' }}>
+              <div style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#0f172a' }}>
                 나와 함께한 벙: <span style={{ color: '#4f46e5', fontWeight: 800 }}>{coAttendanceCount}회</span>
               </div>
-              <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
+              <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '2px' }}>
                 {coAttendanceCount > 0
                   ? filterSharedOnly
                     ? '현재 나와 함께 참석한 벙만 필터링되어 있습니다 (클릭 시 전체 보기)'
@@ -948,7 +948,7 @@ export default function MemberProfilePage({
           {coAttendanceCount > 0 && (
             <span
               style={{
-                fontSize: '11px',
+                fontSize: '0.6875rem',
                 padding: '4px 10px',
                 borderRadius: '12px',
                 background: filterSharedOnly ? '#4f46e5' : '#e0e7ff',
@@ -984,12 +984,12 @@ export default function MemberProfilePage({
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ fontSize: '14px' }}>🏆</span>
-              <strong style={{ fontSize: '13px', color: '#0f172a' }}>
+              <span style={{ fontSize: '0.875rem' }}>🏆</span>
+              <strong style={{ fontSize: '0.8125rem', color: '#0f172a' }}>
                 가장 자주 만난 단짝 TOP {topBuddies.length}
               </strong>
             </div>
-            <span style={{ fontSize: '11px', color: '#94a3b8' }}>함께한 벙 횟수</span>
+            <span style={{ fontSize: '0.6875rem', color: '#94a3b8' }}>함께한 벙 횟수</span>
           </div>
 
           <div
@@ -1019,10 +1019,10 @@ export default function MemberProfilePage({
                   }}
                   title={`${buddy.realName} 프로필 보기`}
                 >
-                  <div style={{ fontSize: '12px', marginBottom: '2px' }}>{medals[bIdx]}</div>
+                  <div style={{ fontSize: '0.75rem', marginBottom: '2px' }}>{medals[bIdx]}</div>
                   <div
                     style={{
-                      fontSize: '12px',
+                      fontSize: '0.75rem',
                       fontWeight: 700,
                       color: 'var(--color-text-primary, #0f172a)',
                       whiteSpace: 'nowrap'
@@ -1032,7 +1032,7 @@ export default function MemberProfilePage({
                   </div>
                   <div
                     style={{
-                      fontSize: '11px',
+                      fontSize: '0.6875rem',
                       color: '#4f46e5',
                       fontWeight: 800,
                       marginTop: '2px'
@@ -1057,7 +1057,7 @@ export default function MemberProfilePage({
         </div>
 
         {displayedMeetings.length === 0 ? (
-          <div style={{ padding: '24px', textAlign: 'center', color: '#94a3b8', fontSize: '13px' }}>
+          <div style={{ padding: '24px', textAlign: 'center', color: '#94a3b8', fontSize: '0.8125rem' }}>
             {filterSharedOnly ? '함께 참석한 모임이 없습니다.' : '참석한 모임 기록이 아직 없습니다.'}
           </div>
         ) : (
@@ -1078,10 +1078,10 @@ export default function MemberProfilePage({
                 }}
               >
                 <div>
-                  <div style={{ fontWeight: 600, fontSize: '14px', color: 'var(--color-text-primary, #0f172a)' }}>
+                  <div style={{ fontWeight: 600, fontSize: '0.875rem', color: 'var(--color-text-primary, #0f172a)' }}>
                     {mtg.title}
                   </div>
-                  <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
+                  <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '2px' }}>
                     {mtg.dateOnly || mtg.date} • {mtg.location}
                   </div>
                 </div>
@@ -1096,7 +1096,7 @@ export default function MemberProfilePage({
 
       {/* Mobile Swipe Hint */}
       {isSwipeEnabled && (
-        <div style={{ textAlign: 'center', marginTop: '16px', color: '#94a3b8', fontSize: '12px' }}>
+        <div style={{ textAlign: 'center', marginTop: '16px', color: '#94a3b8', fontSize: '0.75rem' }}>
           좌우로 스와이프하여 이전/다음 친구로 이동할 수 있습니다.
         </div>
       )}

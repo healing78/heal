@@ -560,7 +560,7 @@ export default function RankingPage({
             <div className="score-dash-card primary">
               <span className="dash-label">누적 벙점수</span>
               <span className="dash-value">
-                {myTotalScore}점 {myTierBadge && <span style={{ fontSize: '16px' }}>{myTierBadge}</span>}
+                {myTotalScore}점 {myTierBadge && <span style={{ fontSize: '1rem' }}>{myTierBadge}</span>}
               </span>
             </div>
             <div className="score-dash-card">
@@ -571,13 +571,13 @@ export default function RankingPage({
             </div>
             <div className="score-dash-card">
               <span className="dash-label">점수 구성</span>
-              <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-text)' }}>
+              <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--color-text)' }}>
                 기본 {currentUser.baseScore || 0} · 원정 {currentUser.expeditionScore || 0} · 이벤트 {currentUser.eventScore || 0}
               </span>
             </div>
             <div className="score-dash-card">
               <span className="dash-label">활동 횟수</span>
-              <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-text)' }}>
+              <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--color-text)' }}>
                 참석 {currentUser.attendanceCount || fullScoreHistory.length}회 · 벙주 {currentUser.hostCount || 0}회
               </span>
             </div>
@@ -590,7 +590,7 @@ export default function RankingPage({
                 다음 등급 <strong>{milestone.nextBadge} {milestone.nextLabel}</strong>까지{' '}
                 <strong style={{ color: 'var(--color-primary)' }}>{milestone.pointsLeft}점</strong> 남았습니다!
               </div>
-              <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
+              <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>
                 목표 {milestone.targetScore}점
               </span>
             </div>

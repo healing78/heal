@@ -529,7 +529,7 @@ export default function MeetingsPage({
                 padding: '40px 16px',
                 textAlign: 'center',
                 color: 'var(--text-muted, #64748b)',
-                fontSize: '14px'
+                fontSize: '0.875rem'
               }}
             >
               모임 상세 화면을 불러오는 중...
@@ -854,7 +854,7 @@ export default function MeetingsPage({
               {/* Row 6: Advance Deposit Input (선입금 입력) */}
               <div className="calendar-field-row">
                 <div className="calendar-icon-col" aria-hidden="true">
-                  <span style={{ fontSize: '15px' }}>💰</span>
+                  <span style={{ fontSize: '0.9375rem' }}>💰</span>
                 </div>
                 <div className="calendar-body-col has-divider">
                   <input
@@ -1221,7 +1221,7 @@ export default function MeetingsPage({
                                     className="status-pill open"
                                     style={{
                                       marginRight: '6px',
-                                      fontSize: '11px',
+                                      fontSize: '0.6875rem',
                                       padding: '2px 6px',
                                       fontWeight: 700
                                     }}

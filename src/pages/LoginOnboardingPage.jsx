@@ -271,17 +271,17 @@ export default function LoginOnboardingPage({
               }}
             >
               <div>
-                <div style={{ fontWeight: 700, color: '#1e40af', fontSize: '13px' }}>
+                <div style={{ fontWeight: 700, color: '#1e40af', fontSize: '0.8125rem' }}>
                   🧪 온보딩 시뮬레이터 모드 ({pendingKakaoUser?.uid})
                 </div>
-                <div style={{ fontSize: '11px', color: '#2563eb', marginTop: '2px' }}>
+                <div style={{ fontSize: '0.6875rem', color: '#2563eb', marginTop: '2px' }}>
                   중복 이름 경고, 서브폰 연동 신청, 과거 이력 승계 UI를 실시간으로 테스트할 수 있습니다.
                 </div>
               </div>
               <button
                 type="button"
                 className="btn btn-outline btn-xs"
-                style={{ fontSize: '11px', padding: '3px 8px', color: '#1e40af', borderColor: '#93c5fd' }}
+                style={{ fontSize: '0.6875rem', padding: '3px 8px', color: '#1e40af', borderColor: '#93c5fd' }}
                 onClick={handleExitSimulation}
               >
                 시뮬레이션 종료
@@ -299,7 +299,7 @@ export default function LoginOnboardingPage({
             </span>
             <h2>프로필 등록</h2>
           </div>
-          <p style={{ fontSize: '13px', color: '#64748b', marginTop: '4px', marginBottom: '14px' }}>
+          <p style={{ fontSize: '0.8125rem', color: '#64748b', marginTop: '4px', marginBottom: '14px' }}>
             힐링78 활동을 위한 기본 프로필을 작성해 주세요. (가입 후 내 정보에서 언제든 수정 가능합니다)
           </p>
 
@@ -316,7 +316,7 @@ export default function LoginOnboardingPage({
                         background: 'none',
                         border: 'none',
                         color: 'var(--color-primary, #e11d48)',
-                        fontSize: '12px',
+                        fontSize: '0.75rem',
                         cursor: 'pointer',
                         padding: 0,
                         textDecoration: 'underline'
@@ -342,7 +342,7 @@ export default function LoginOnboardingPage({
 
                 {/* Name format validation */}
                 {rawName && !isNameFormatValid && (
-                  <div style={{ fontSize: '12px', color: '#dc2626', marginTop: '4px' }}>
+                  <div style={{ fontSize: '0.75rem', color: '#dc2626', marginTop: '4px' }}>
                     ⚠️ 이름 규칙: 한글 1자에서 3자까지의 유일한 이름이어야 합니다. (영문, 숫자, 특수문자 불가)
                   </div>
                 )}
@@ -358,16 +358,16 @@ export default function LoginOnboardingPage({
                       marginTop: '8px'
                     }}
                   >
-                    <div style={{ fontWeight: 700, color: '#166534', fontSize: '13px' }}>
+                    <div style={{ fontWeight: 700, color: '#166534', fontSize: '0.8125rem' }}>
                       💡 혹시 이전에 활동하셨던 <strong>[{formatMemberNickname(matchedHistorical)}]</strong> 님이신가요?
                     </div>
-                    <div style={{ fontSize: '12px', color: '#15803d', marginTop: '4px', lineHeight: 1.5 }}>
+                    <div style={{ fontSize: '0.75rem', color: '#15803d', marginTop: '4px', lineHeight: 1.5 }}>
                       과거 벙 활동 기록(누적 <strong>{matchedHistorical.totalScore}점</strong>, 참석 {matchedHistorical.attendanceCount}회, 최초가입 {matchedHistorical.joinedAt || '2024년'})이 확인되었습니다. 본인의 기록이 맞다면 현재 카카오 계정으로 연결 신청을 진행해 주세요.
                     </div>
                     <button
                       type="button"
                       className="btn btn-primary btn-sm"
-                      style={{ marginTop: '8px', fontSize: '12px', padding: '6px 12px' }}
+                      style={{ marginTop: '8px', fontSize: '0.75rem', padding: '6px 12px' }}
                       onClick={() => handleApplyLinkAccount(matchedHistorical)}
                     >
                       ⚡ 네, 기존 활동 이력 연결 신청하기
@@ -386,17 +386,17 @@ export default function LoginOnboardingPage({
                       marginTop: '8px'
                     }}
                   >
-                    <div style={{ fontWeight: 700, color: '#1e40af', fontSize: '13px' }}>
+                    <div style={{ fontWeight: 700, color: '#1e40af', fontSize: '0.8125rem' }}>
                       💡 혹시 <strong>[{duplicateMember.realName}]</strong> 님이신가요? (기기변경 또는 서브폰)
                     </div>
-                    <div style={{ fontSize: '12px', color: '#1d4ed8', marginTop: '4px', lineHeight: 1.5 }}>
+                    <div style={{ fontSize: '0.75rem', color: '#1d4ed8', marginTop: '4px', lineHeight: 1.5 }}>
                       동일한 회원의 카카오톡 계정 또는 스마트폰이 달라진 경우, 본인의 상황에 맞게 선택해 주세요:
                     </div>
                     <div style={{ display: 'flex', gap: '8px', marginTop: '10px', flexWrap: 'wrap' }}>
                       <button
                         type="button"
                         className="btn btn-primary btn-sm"
-                        style={{ fontSize: '12px', padding: '6px 12px' }}
+                        style={{ fontSize: '0.75rem', padding: '6px 12px' }}
                         onClick={() => handleApplyLinkAccount(duplicateMember)}
                       >
                         🔄 기기변경 (새 폰으로 기존 계정 완전 승계)
@@ -404,7 +404,7 @@ export default function LoginOnboardingPage({
                       <button
                         type="button"
                         className="btn btn-primary btn-sm"
-                        style={{ fontSize: '12px', padding: '6px 12px', background: '#2563eb', borderColor: '#1d4ed8' }}
+                        style={{ fontSize: '0.75rem', padding: '6px 12px', background: '#2563eb', borderColor: '#1d4ed8' }}
                         onClick={() => handleApplySubPhoneLink(duplicateMember)}
                       >
                         📱 서브폰 등록 (기존 폰과 함께 복수 기기 사용)
@@ -429,12 +429,12 @@ export default function LoginOnboardingPage({
                       flexWrap: 'wrap'
                     }}
                   >
-                    <div style={{ fontSize: '13px', color: onboardingForm.linkRequestType === 'subPhone' ? '#1e40af' : '#166534' }}>
+                    <div style={{ fontSize: '0.8125rem', color: onboardingForm.linkRequestType === 'subPhone' ? '#1e40af' : '#166534' }}>
                       {onboardingForm.linkRequestType === 'subPhone' ? (
                         <>
                           📱 <strong>[{onboardingForm.linkRequestRealName}]</strong> 님의 서브폰(보조계정)으로 연결 신청됨
                           {onboardingForm.linkRequestSubName ? ` (보조 닉네임: ${onboardingForm.linkRequestSubName})` : ''}
-                          <span style={{ fontSize: '12px', display: 'block', color: '#3b82f6', marginTop: '2px' }}>
+                          <span style={{ fontSize: '0.75rem', display: 'block', color: '#3b82f6', marginTop: '2px' }}>
                             (운영진 승인 후 본계정으로 자동 통합 연동됩니다)
                           </span>
                         </>
@@ -447,7 +447,7 @@ export default function LoginOnboardingPage({
                     <button
                       type="button"
                       className="btn btn-outline btn-xs"
-                      style={{ fontSize: '11px', padding: '3px 8px' }}
+                      style={{ fontSize: '0.6875rem', padding: '3px 8px' }}
                       onClick={handleCancelLinkAccount}
                     >
                       신청 취소
@@ -465,12 +465,12 @@ export default function LoginOnboardingPage({
                       padding: '10px 14px',
                       marginTop: '8px',
                       color: '#991b1b',
-                      fontSize: '13px',
+                      fontSize: '0.8125rem',
                       lineHeight: 1.5
                     }}
                   >
                     ⚠️ <strong>[{duplicateMember.realName}]</strong> 님은 이미 힐링78에 등록된 이름입니다.
-                    <div style={{ fontSize: '12px', color: '#b91c1c', marginTop: '2px' }}>
+                    <div style={{ fontSize: '0.75rem', color: '#b91c1c', marginTop: '2px' }}>
                       이름 규칙에 따라 모임 내에서 유일한 이름이어야 하므로, 다른 이름(한글 1~3자)을 입력해 주세요. (중복된 이름으로는 가입할 수 없습니다)
                     </div>
                   </div>
@@ -486,7 +486,7 @@ export default function LoginOnboardingPage({
                         background: 'none',
                         border: 'none',
                         color: '#64748b',
-                        fontSize: '11px',
+                        fontSize: '0.6875rem',
                         cursor: 'pointer',
                         padding: 0,
                         textDecoration: 'underline'
@@ -500,12 +500,12 @@ export default function LoginOnboardingPage({
                     {showManualHistoricalPicker && (
                       <div style={{ marginTop: '6px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                         <div>
-                          <label style={{ fontSize: '11px', color: '#475569', fontWeight: 600 }}>
+                          <label style={{ fontSize: '0.6875rem', color: '#475569', fontWeight: 600 }}>
                             과거 활동 이력 연결 (과거 닉네임에서 승계):
                           </label>
                           <select
                             className="switcher-select"
-                            style={{ width: '100%', fontSize: '12px', padding: '7px 10px', marginTop: '3px' }}
+                            style={{ width: '100%', fontSize: '0.75rem', padding: '7px 10px', marginTop: '3px' }}
                             onChange={(e) => {
                               const found = members.find((m) => m.uid === e.target.value);
                               if (found) handleApplyLinkAccount(found);
@@ -522,12 +522,12 @@ export default function LoginOnboardingPage({
                         </div>
 
                         <div>
-                          <label style={{ fontSize: '11px', color: '#1e40af', fontWeight: 600 }}>
+                          <label style={{ fontSize: '0.6875rem', color: '#1e40af', fontWeight: 600 }}>
                             📱 현재 활동 중인 본계정에 서브폰(세컨폰)으로 연결:
                           </label>
                           <select
                             className="switcher-select"
-                            style={{ width: '100%', fontSize: '12px', padding: '7px 10px', marginTop: '3px' }}
+                            style={{ width: '100%', fontSize: '0.75rem', padding: '7px 10px', marginTop: '3px' }}
                             onChange={(e) => {
                               const found = members.find((m) => m.uid === e.target.value);
                               if (found) handleApplySubPhoneLink(found, rawName);
@@ -657,7 +657,7 @@ export default function LoginOnboardingPage({
             </div>
 
             {!isFormValid && (
-              <div style={{ fontSize: '12px', color: '#94a3b8', textAlign: 'center' }}>
+              <div style={{ fontSize: '0.75rem', color: '#94a3b8', textAlign: 'center' }}>
                 * 한글 1~3자의 유일한 이름과 필수 정보(거주지역, 결혼여부, 성별)를 모두 올바르게 입력해야 입장할 수 있습니다.
               </div>
             )}
@@ -680,7 +680,7 @@ export default function LoginOnboardingPage({
         </div>
         <div className="login-hero-text">
           <h2>Healing78 로그인</h2>
-          <p style={{ fontSize: '13px', color: '#64748b', marginTop: '6px' }}>
+          <p style={{ fontSize: '0.8125rem', color: '#64748b', marginTop: '6px' }}>
             카카오 계정으로 간편하게 시작하세요.<br />
             기존 회원은 즉시 로그인되며, 신규 회원은 프로필 등록으로 바로 연결됩니다.
           </p>
@@ -692,7 +692,7 @@ export default function LoginOnboardingPage({
             className="btn btn-kakao"
             disabled={kakaoLoading}
             onClick={handleKakaoLoginClick}
-            style={{ width: '100%', padding: '12px', fontSize: '15px' }}
+            style={{ width: '100%', padding: '12px', fontSize: '0.9375rem' }}
           >
             {kakaoLoading ? '카카오 인증 연결 중...' : '🟡 카카오 로그인'}
           </button>
@@ -716,7 +716,7 @@ export default function LoginOnboardingPage({
                 background: 'none',
                 border: 'none',
                 color: '#64748b',
-                fontSize: '11px',
+                fontSize: '0.6875rem',
                 cursor: 'pointer',
                 padding: '4px',
                 textDecoration: 'underline'

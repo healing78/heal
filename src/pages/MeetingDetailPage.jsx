@@ -2454,7 +2454,7 @@ export default function MeetingDetailPage({
                   className="status-pill open"
                   style={{
                     marginRight: '6px',
-                    fontSize: '12px',
+                    fontSize: '0.75rem',
                     padding: '2px 8px',
                     fontWeight: 700,
                     verticalAlign: 'middle'
@@ -2604,11 +2604,11 @@ export default function MeetingDetailPage({
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
-                  <strong style={{ fontSize: '13px', color: 'var(--color-text, #0f172a)' }}>
+                  <strong style={{ fontSize: '0.8125rem', color: 'var(--color-text, #0f172a)' }}>
                     {isSecretHealingMeeting ? '🔒 비밀벙 초대' : '초대 링크'}
                   </strong>
                   {inviteTokenNotice && (
-                    <span style={{ fontSize: '11.5px', color: 'var(--color-text-muted, #64748b)' }}>
+                    <span style={{ fontSize: '0.7188rem', color: 'var(--color-text-muted, #64748b)' }}>
                       {inviteTokenNotice}
                     </span>
                   )}
@@ -2661,7 +2661,7 @@ export default function MeetingDetailPage({
                     gap: '8px'
                   }}
                 >
-                  <strong style={{ fontSize: '12.5px', color: 'var(--color-text, #0f172a)' }}>
+                  <strong style={{ fontSize: '0.7812rem', color: 'var(--color-text, #0f172a)' }}>
                     초대된 회원 ({secretAllowedUids.length}명)
                   </strong>
                   <button
@@ -2710,7 +2710,7 @@ export default function MeetingDetailPage({
                         <div
                           style={{
                             padding: '8px',
-                            fontSize: '12px',
+                            fontSize: '0.75rem',
                             color: 'var(--color-text-muted, #64748b)'
                           }}
                         >
@@ -2937,7 +2937,7 @@ export default function MeetingDetailPage({
 
                   {/* Smart Region Detection / Fallback Dropdown (점수 반영 힐링78 모임 전용) */}
                   {requiresScoreRegion && infoForm.placeDetail.trim() && (
-                    <div style={{ marginTop: '4px', fontSize: '11px' }}>
+                    <div style={{ marginTop: '4px', fontSize: '0.6875rem' }}>
                       {editRegionDetected.recognized ? (
                         <span style={{ color: '#059669', fontWeight: 600 }}>
                           ✓ {editRegionDetected.group.name} (권역 자동 감지)
@@ -2949,7 +2949,7 @@ export default function MeetingDetailPage({
                           </span>
                           <select
                             style={{
-                              fontSize: '11px',
+                              fontSize: '0.6875rem',
                               padding: '2px 8px',
                               borderRadius: '6px',
                               border: '1px solid #cbd5e1',
@@ -2981,7 +2981,7 @@ export default function MeetingDetailPage({
               {/* Row 6: Advance Deposit Input (선입금 입력) */}
               <div className="calendar-field-row">
                 <div className="calendar-icon-col" aria-hidden="true">
-                  <span style={{ fontSize: '15px' }}>💰</span>
+                  <span style={{ fontSize: '0.9375rem' }}>💰</span>
                 </div>
                 <div className="calendar-body-col has-divider">
                   <input
@@ -3291,7 +3291,7 @@ export default function MeetingDetailPage({
                         background: '#fff1f2',
                         border: '1px solid #fecdd3',
                         borderRadius: '6px',
-                        fontSize: '12px',
+                        fontSize: '0.75rem',
                         color: '#be123c',
                         marginBottom: '10px',
                         display: 'flex',
@@ -3313,7 +3313,7 @@ export default function MeetingDetailPage({
                           border: 'none',
                           borderRadius: '4px',
                           padding: '4px 10px',
-                          fontSize: '11px',
+                          fontSize: '0.6875rem',
                           fontWeight: 600,
                           cursor: 'pointer'
                         }}
@@ -3541,8 +3541,8 @@ export default function MeetingDetailPage({
               </button>
             </div>
             <div className="card-box" style={{ textAlign: 'center', padding: '40px 20px' }}>
-              <h3 style={{ margin: 0, fontSize: '17px' }}>벙대기실 입장 불가</h3>
-              <p className="muted-text" style={{ marginTop: '10px', fontSize: '14px' }}>
+              <h3 style={{ margin: 0, fontSize: '1.0625rem' }}>벙대기실 입장 불가</h3>
+              <p className="muted-text" style={{ marginTop: '10px', fontSize: '0.875rem' }}>
                 {!canAccessLounge
                   ? isHealing78Scope
                     ? '모임 참석 신청자 또는 운영진만 벙대기실에 입장할 수 있습니다.'
@@ -3588,7 +3588,7 @@ export default function MeetingDetailPage({
                       className="status-pill open"
                       style={{
                         marginRight: '6px',
-                        fontSize: '11px',
+                        fontSize: '0.6875rem',
                         padding: '1px 5px',
                         fontWeight: 700
                       }}
@@ -3605,7 +3605,7 @@ export default function MeetingDetailPage({
                   className="btn btn-xs btn-outline lounge-share-btn"
                   style={{
                     padding: '3px 7px',
-                    fontSize: '11px',
+                    fontSize: '0.6875rem',
                     borderRadius: 'var(--radius-base)',
                     fontWeight: 600,
                     lineHeight: '1.2',
@@ -3649,7 +3649,7 @@ export default function MeetingDetailPage({
                         className="status-pill open"
                         style={{
                           marginRight: '6px',
-                          fontSize: '12px',
+                          fontSize: '0.75rem',
                           padding: '2px 6px',
                           fontWeight: 700
                         }}
@@ -3678,7 +3678,7 @@ export default function MeetingDetailPage({
                     className="btn btn-xs btn-outline lounge-share-btn"
                     style={{
                       padding: '4px 8px',
-                      fontSize: '11.5px',
+                      fontSize: '0.7188rem',
                       borderRadius: 'var(--radius-base)',
                       fontWeight: 600,
                       lineHeight: '1.2',
@@ -3730,7 +3730,7 @@ export default function MeetingDetailPage({
                         className="btn btn-xs btn-primary"
                         style={{
                           padding: '3px 8px',
-                          fontSize: '11px',
+                          fontSize: '0.6875rem',
                           borderRadius: 'var(--radius-pill)',
                           fontWeight: 600
                         }}
@@ -3979,7 +3979,7 @@ export default function MeetingDetailPage({
                             className={`btn btn-xs ${isEditingChatUsers ? 'btn-primary' : 'btn-outline'}`}
                             style={{
                               padding: '4px 10px',
-                              fontSize: '12px',
+                              fontSize: '0.75rem',
                               borderRadius: 'var(--radius-base)',
                               fontWeight: 600,
                               lineHeight: '1.2'
@@ -3993,7 +3993,7 @@ export default function MeetingDetailPage({
                           type="button"
                           className="btn-link"
                           style={{
-                            fontSize: '12px',
+                            fontSize: '0.75rem',
                             padding: '4px 6px',
                             minHeight: '28px',
                             display: 'inline-flex',
@@ -4011,7 +4011,7 @@ export default function MeetingDetailPage({
                     </div>
                     <div className="lounge-chat-accordion-list">
                       {enteredAttendeeUids.length === 0 ? (
-                        <span style={{ fontSize: '12px', color: '#94a3b8' }}>
+                        <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
                           아직 대기실에 입장한 참석자가 없습니다.
                         </span>
                       ) : (
@@ -4034,7 +4034,7 @@ export default function MeetingDetailPage({
                                   : undefined
                               }
                               style={{
-                                fontSize: '11.5px',
+                                fontSize: '0.7188rem',
                                 padding: '3px 8px',
                                 cursor: isEditingChatUsers ? 'pointer' : 'default',
                                 border: isEditingChatUsers ? '1px dashed var(--admin-edit-accent, #334155)' : undefined
@@ -4071,7 +4071,7 @@ export default function MeetingDetailPage({
                         className="btn btn-xs btn-outline"
                         style={{
                           padding: '3px 8px',
-                          fontSize: '11px',
+                          fontSize: '0.6875rem',
                           borderRadius: 'var(--radius-base)',
                           fontWeight: 600,
                           lineHeight: '1.2',
@@ -4085,7 +4085,7 @@ export default function MeetingDetailPage({
                     </div>
                     <div className="lounge-chat-accordion-list">
                       {notEnteredAttendeeUids.length === 0 ? (
-                        <span style={{ fontSize: '12px', color: '#10b981' }}>
+                        <span style={{ fontSize: '0.75rem', color: '#10b981' }}>
                           참석자 전원이 대기실에 입장했습니다! 🎉
                         </span>
                       ) : (
@@ -4107,7 +4107,7 @@ export default function MeetingDetailPage({
                                   : undefined
                               }
                               style={{
-                                fontSize: '11.5px',
+                                fontSize: '0.7188rem',
                                 padding: '3px 8px',
                                 opacity: isEditingChatUsers ? 0.95 : 0.65,
                                 cursor: isEditingChatUsers ? 'pointer' : 'default',
@@ -4133,7 +4133,7 @@ export default function MeetingDetailPage({
                         margin: 'auto',
                         textAlign: 'center',
                         color: '#64748b',
-                        fontSize: '13px'
+                        fontSize: '0.8125rem'
                       }}
                     >
                       👋 벙대기실 대화방에 오신 것을 환영합니다!<br />
@@ -4373,7 +4373,7 @@ export default function MeetingDetailPage({
                                 }`}
                                 style={{
                                   padding: '4px 8px',
-                                  fontSize: '11.5px',
+                                  fontSize: '0.7188rem',
                                   borderRadius: 'var(--radius-base)',
                                   fontWeight: 600
                                 }}
@@ -4440,7 +4440,7 @@ export default function MeetingDetailPage({
                                   <button
                                     type="button"
                                     className="btn btn-xs btn-outline"
-                                    style={{ fontSize: '11px', padding: '0 6px' }}
+                                    style={{ fontSize: '0.6875rem', padding: '0 6px' }}
                                     onClick={() =>
                                       setShowRawPlaceIndices((prev) => ({
                                         ...prev,
@@ -4476,7 +4476,7 @@ export default function MeetingDetailPage({
                                   borderRadius: '6px',
                                   padding: '10px 12px',
                                   marginTop: '8px',
-                                  fontSize: '12px'
+                                  fontSize: '0.75rem'
                                 }}
                               >
                                 <div
@@ -4487,13 +4487,13 @@ export default function MeetingDetailPage({
                                     marginBottom: '6px'
                                   }}
                                 >
-                                  <strong style={{ fontSize: '11.5px', color: '#475569' }}>
+                                  <strong style={{ fontSize: '0.7188rem', color: '#475569' }}>
                                     📄 장소 입력 원문 전체
                                   </strong>
                                   <button
                                     type="button"
                                     className="btn btn-xs btn-outline"
-                                    style={{ fontSize: '11px', padding: '2px 6px' }}
+                                    style={{ fontSize: '0.6875rem', padding: '2px 6px' }}
                                     onClick={async () => {
                                       try {
                                         await navigator.clipboard.writeText(r.placeName || r.mapUrl || '');
@@ -4514,7 +4514,7 @@ export default function MeetingDetailPage({
                                     color: '#334155',
                                     lineHeight: '1.5',
                                     fontFamily: 'monospace',
-                                    fontSize: '11.5px'
+                                    fontSize: '0.7188rem'
                                   }}
                                 >
                                   {r.placeName || r.mapUrl || '등록된 장소 원문이 없습니다.'}
@@ -4531,7 +4531,7 @@ export default function MeetingDetailPage({
                               {r.isGoldenBell && (
                                 <span
                                   className="expedition-pill"
-                                  style={{ fontSize: '11px', padding: '1px 6px' }}
+                                  style={{ fontSize: '0.6875rem', padding: '1px 6px' }}
                                 >
                                   골든벨 (
                                   {(() => {
@@ -4674,7 +4674,7 @@ export default function MeetingDetailPage({
 
                                     {/* Smart Region Detection / Fallback Dropdown for 1차 장소 */}
                                     {requiresScoreRegion && idx === 0 && (r.placeName || '').trim() && (
-                                      <div style={{ marginTop: '4px', fontSize: '11px' }}>
+                                      <div style={{ marginTop: '4px', fontSize: '0.6875rem' }}>
                                         {detectRegionFromText(r.placeName).recognized ? (
                                           <span style={{ color: '#059669', fontWeight: 600 }}>
                                             ✓ {detectRegionFromText(r.placeName).group.name} (권역 자동 감지)
@@ -4686,7 +4686,7 @@ export default function MeetingDetailPage({
                                             </span>
                                             <select
                                               style={{
-                                                fontSize: '11px',
+                                                fontSize: '0.6875rem',
                                                 padding: '2px 8px',
                                                 borderRadius: '6px',
                                                 border: '1px solid #cbd5e1',
@@ -4856,7 +4856,7 @@ export default function MeetingDetailPage({
                       <span className="settle-chevron">
                         {isMyCostAccordionOpen ? '▼' : '▶'}
                       </span>
-                      <strong style={{ fontSize: '15px' }}>나의 회비</strong>
+                      <strong style={{ fontSize: '0.9375rem' }}>나의 회비</strong>
                     </div>
 
                     <div
@@ -4878,7 +4878,7 @@ export default function MeetingDetailPage({
                                   type="button"
                                   className="btn btn-xs btn-outline"
                                   disabled={isMeetingSettled}
-                                  style={{ marginLeft: '4px', padding: '0 6px', height: '26px', fontSize: '11px', opacity: isMeetingSettled ? 0.6 : 1 }}
+                                  style={{ marginLeft: '4px', padding: '0 6px', height: '26px', fontSize: '0.6875rem', opacity: isMeetingSettled ? 0.6 : 1 }}
                                   onClick={() => handleToggleDepositPaid(currentUser.uid)}
                                 >
                                   {isMeetingSettled ? '마감됨' : '선입금완료'}
@@ -4902,7 +4902,7 @@ export default function MeetingDetailPage({
                                 ? 'btn-outline'
                                 : 'btn-primary'
                             }`}
-                            style={{ height: '28px', minHeight: '28px', padding: '0 8px', fontSize: '11.5px', fontWeight: 600, opacity: isMeetingSettled ? 0.8 : 1 }}
+                            style={{ height: '28px', minHeight: '28px', padding: '0 8px', fontSize: '0.7188rem', fontWeight: 600, opacity: isMeetingSettled ? 0.8 : 1 }}
                             onClick={() => handleTogglePaid(currentUser.uid)}
                           >
                             {isMeetingSettled
@@ -4941,7 +4941,7 @@ export default function MeetingDetailPage({
                                       <span
                                         className="platform-badge"
                                         style={{
-                                          fontSize: '10px',
+                                          fontSize: '0.625rem',
                                           padding: '1px 6px',
                                           background: '#e0f2fe',
                                           color: '#0369a1',
@@ -4952,7 +4952,7 @@ export default function MeetingDetailPage({
                                       >
                                         선입금
                                       </span>
-                                      <span style={{ fontWeight: 600, color: '#0369a1', fontSize: '12.5px' }}>모임 선입금</span>
+                                      <span style={{ fontWeight: 600, color: '#0369a1', fontSize: '0.7812rem' }}>모임 선입금</span>
                                     </div>
                                   </td>
                                   <td style={{ color: '#0284c7', fontWeight: 700, textAlign: 'right' }}>
@@ -4967,7 +4967,7 @@ export default function MeetingDetailPage({
                                       <button
                                         type="button"
                                         className="btn btn-xs btn-outline"
-                                        style={{ padding: '2px 8px', fontSize: '11px', height: '24px' }}
+                                        style={{ padding: '2px 8px', fontSize: '0.6875rem', height: '24px' }}
                                         onClick={() => handleToggleDepositPaid(currentUser.uid)}
                                       >
                                         입금완료
@@ -5000,7 +5000,7 @@ export default function MeetingDetailPage({
                                       {(rb.share ?? rb.perPerson ?? 0).toLocaleString()}원
                                     </td>
                                     <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
-                                      <span className="deposit-tag confirmed" style={{ fontSize: '10.5px' }}>참석</span>
+                                      <span className="deposit-tag confirmed" style={{ fontSize: '0.6562rem' }}>참석</span>
                                     </td>
                                   </tr>
                                 );
@@ -5046,7 +5046,7 @@ export default function MeetingDetailPage({
                                     {(mySettlementRow.netToPay || 0) >= 0 ? '최종 보낼 회비' : '총무에게 환급받을 금액'}
                                   </strong>
                                 </td>
-                                <td style={{ color: '#0f172a', fontSize: '14px', fontWeight: 800, textAlign: 'right' }}>
+                                <td style={{ color: '#0f172a', fontSize: '0.875rem', fontWeight: 800, textAlign: 'right' }}>
                                   {Math.abs(mySettlementRow.netToPay || 0).toLocaleString()}원
                                 </td>
                                 <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
@@ -5058,7 +5058,7 @@ export default function MeetingDetailPage({
                                     <button
                                       type="button"
                                       className="btn btn-xs btn-primary"
-                                      style={{ padding: '2px 10px', fontSize: '11px', height: '24px', whiteSpace: 'nowrap' }}
+                                      style={{ padding: '2px 10px', fontSize: '0.6875rem', height: '24px', whiteSpace: 'nowrap' }}
                                       onClick={() => handleTogglePaid(currentUser.uid)}
                                     >
                                       입금 완료
@@ -5091,7 +5091,7 @@ export default function MeetingDetailPage({
                       <span className="settle-chevron">
                         {isSettleOverviewAccordionOpen ? '▼' : '▶'}
                       </span>
-                      <strong style={{ fontSize: '15px' }}>정산 내역</strong>
+                      <strong style={{ fontSize: '0.9375rem' }}>정산 내역</strong>
                     </div>
 
                     <div className="settle-accordion-header-right">
@@ -5116,7 +5116,7 @@ export default function MeetingDetailPage({
                         </div>
                       ) : !isSettleOverviewAccordionOpen && !treasurerMember?.bankAccount ? (
                         <div className="settle-bank-wrap">
-                          <span className="settle-bank-val" style={{ color: '#94a3b8', fontSize: '11.5px' }}>
+                          <span className="settle-bank-val" style={{ color: '#94a3b8', fontSize: '0.7188rem' }}>
                             총무 계좌 미등록
                           </span>
                         </div>
@@ -5160,12 +5160,12 @@ export default function MeetingDetailPage({
                         }}
                       >
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: 1 }}>
-                          <span style={{ fontSize: '15px' }}>🏦</span>
+                          <span style={{ fontSize: '0.9375rem' }}>🏦</span>
                           <div style={{ minWidth: 0 }}>
-                            <div style={{ fontSize: '11px', color: 'var(--color-text-muted, #64748b)', fontWeight: 600 }}>
+                            <div style={{ fontSize: '0.6875rem', color: 'var(--color-text-muted, #64748b)', fontWeight: 600 }}>
                               총무 입금 계좌 {treasurerMember ? `(${shortMemberName(treasurerMember)})` : ''}
                             </div>
-                            <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--color-text-primary, #0f172a)', wordBreak: 'break-all' }}>
+                            <div style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--color-text-primary, #0f172a)', wordBreak: 'break-all' }}>
                               {treasurerMember?.bankAccount || '등록된 계좌가 없습니다.'}
                             </div>
                           </div>
@@ -5203,11 +5203,11 @@ export default function MeetingDetailPage({
                         return (
                           <div className="settle-vertical-formula-card">
                             <div className="settle-formula-header">
-                              <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--color-text-primary, #0f172a)', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                              <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--color-text-primary, #0f172a)', display: 'flex', alignItems: 'center', gap: '5px' }}>
                                 <span>🧾</span>
                                 <span>1/N 정산 산출식</span>
                               </span>
-                              <span style={{ fontSize: '11.5px', color: 'var(--color-text-muted, #64748b)' }}>
+                              <span style={{ fontSize: '0.7188rem', color: 'var(--color-text-muted, #64748b)' }}>
                                 {settlement.roundSummaries.length > 0 ? `${settlement.roundSummaries.length}개 차수 합산` : '차수 정보 없음'}
                               </span>
                             </div>
@@ -5226,7 +5226,7 @@ export default function MeetingDetailPage({
                                   <div key={r.id || idx} className="settle-formula-row">
                                     <div className="settle-formula-row-left">
                                       <span className="settle-row-op">{isFirst ? ' ' : '+'}</span>
-                                      <span className="platform-badge" style={{ fontSize: '11px', padding: '1px 6px' }}>
+                                      <span className="platform-badge" style={{ fontSize: '0.6875rem', padding: '1px 6px' }}>
                                         {r.label || `${idx + 1}차`}
                                       </span>
                                       <span className="settle-row-name" title={cleanPlaceName}>
@@ -5236,7 +5236,7 @@ export default function MeetingDetailPage({
 
                                     <div className="settle-formula-row-calc">
                                       {r.isGoldenBell ? (
-                                        <span className="expedition-pill" style={{ fontSize: '11px', padding: '1px 6px' }}>
+                                        <span className="expedition-pill" style={{ fontSize: '0.6875rem', padding: '1px 6px' }}>
                                           🔔 골든벨
                                         </span>
                                       ) : count > 0 ? (
@@ -5260,7 +5260,7 @@ export default function MeetingDetailPage({
                                 <div className="settle-formula-row">
                                   <div className="settle-formula-row-left">
                                     <span className="settle-row-op">+</span>
-                                    <span className="status-pill open" style={{ fontSize: '11px', padding: '1px 6px' }}>
+                                    <span className="status-pill open" style={{ fontSize: '0.6875rem', padding: '1px 6px' }}>
                                       사전지출
                                     </span>
                                     <span className="settle-row-name">공통 경비</span>
@@ -5283,7 +5283,7 @@ export default function MeetingDetailPage({
                                 <div className="settle-formula-row is-deduction">
                                   <div className="settle-formula-row-left">
                                     <span className="settle-row-op" style={{ color: '#16a34a' }}>-</span>
-                                    <span className="status-pill" style={{ background: '#dcfce7', color: '#15803d', borderColor: '#bbf7d0', fontSize: '11px', padding: '1px 6px' }}>
+                                    <span className="status-pill" style={{ background: '#dcfce7', color: '#15803d', borderColor: '#bbf7d0', fontSize: '0.6875rem', padding: '1px 6px' }}>
                                       찬조금
                                     </span>
                                     <span className="settle-row-name">찬조 차감</span>
@@ -5304,7 +5304,7 @@ export default function MeetingDetailPage({
                                 <div className="settle-formula-row is-deduction">
                                   <div className="settle-formula-row-left">
                                     <span className="settle-row-op" style={{ color: '#0284c7' }}>-</span>
-                                    <span className="status-pill" style={{ background: '#e0f2fe', color: '#0369a1', borderColor: '#bae6fd', fontSize: '11px', padding: '1px 6px' }}>
+                                    <span className="status-pill" style={{ background: '#e0f2fe', color: '#0369a1', borderColor: '#bae6fd', fontSize: '0.6875rem', padding: '1px 6px' }}>
                                       선입금
                                     </span>
                                     <span className="settle-row-name">선입금 차감</span>
@@ -5325,9 +5325,9 @@ export default function MeetingDetailPage({
 
                               <div className="settle-formula-total-row">
                                 <div className="settle-total-label">
-                                  <span className="settle-row-op" style={{ fontSize: '16px', color: 'var(--color-primary, #e11d48)' }}>=</span>
+                                  <span className="settle-row-op" style={{ fontSize: '1rem', color: 'var(--color-primary, #e11d48)' }}>=</span>
                                   <strong>1/N 정산액</strong>
-                                  <span style={{ fontSize: '11px', color: 'var(--color-text-muted, #64748b)', fontWeight: 500 }}>
+                                  <span style={{ fontSize: '0.6875rem', color: 'var(--color-text-muted, #64748b)', fontWeight: 500 }}>
                                     (전차수 참석 기준)
                                   </span>
                                 </div>
@@ -5344,7 +5344,7 @@ export default function MeetingDetailPage({
 
                       {/* 테이블 정렬 툴바 */}
                       <div className="settle-table-toolbar">
-                        <span style={{ fontSize: '12px', fontWeight: 700, color: '#334155' }}>
+                        <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#334155' }}>
                           모임 정산 상세 (차수 · 지출 · 찬조)
                         </span>
                         <div className="settle-sort-pill-group">
@@ -5434,10 +5434,10 @@ export default function MeetingDetailPage({
                                             placeholder="비고"
                                             defaultValue={meeting.settlementNotes?.[noteKey] || ''}
                                             onBlur={(e) => handleUpdateSettlementNote(noteKey, e.target.value)}
-                                            style={{ width: '100%', fontSize: '10.5px', height: '24px', padding: '1px 4px', textAlign: 'center' }}
+                                            style={{ width: '100%', fontSize: '0.6562rem', height: '24px', padding: '1px 4px', textAlign: 'center' }}
                                           />
                                         ) : (
-                                          <span className="sub-meta" style={{ fontSize: '10.5px' }}>
+                                          <span className="sub-meta" style={{ fontSize: '0.6562rem' }}>
                                             {meeting.settlementNotes?.[noteKey] || '-'}
                                           </span>
                                         )}
@@ -5472,13 +5472,13 @@ export default function MeetingDetailPage({
                                           {isPopoverOpen && attendees.length > 0 && (
                                             <div className="settle-attendee-popover">
                                               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                                                <strong style={{ fontSize: '12px', color: '#1e293b' }}>
+                                                <strong style={{ fontSize: '0.75rem', color: '#1e293b' }}>
                                                   {roundNum}차 참석자 명단 ({attendees.length}명)
                                                 </strong>
                                                 <button
                                                   type="button"
                                                   className="btn btn-xs btn-outline"
-                                                  style={{ height: '20px', padding: '0 6px', fontSize: '10px' }}
+                                                  style={{ height: '20px', padding: '0 6px', fontSize: '0.625rem' }}
                                                   onClick={(e) => {
                                                     e.stopPropagation();
                                                     setOpenAttendeePopoverRound(null);
@@ -5492,7 +5492,7 @@ export default function MeetingDetailPage({
                                                   <span
                                                     key={att.uid}
                                                     className="settle-name-badge"
-                                                    style={{ fontSize: '11px', padding: '2px 8px' }}
+                                                    style={{ fontSize: '0.6875rem', padding: '2px 8px' }}
                                                   >
                                                     {shortMemberName(att)}
                                                   </span>
@@ -5520,7 +5520,7 @@ export default function MeetingDetailPage({
                                         <span
                                           className="platform-badge"
                                           style={{
-                                            fontSize: '10px',
+                                            fontSize: '0.625rem',
                                             padding: '1px 6px',
                                             background: '#f3e8ff',
                                             color: '#7e22ce',
@@ -5539,7 +5539,7 @@ export default function MeetingDetailPage({
                                             style={{
                                               padding: isArmed(`del-pre-exp:${pe.id}`) ? '0 6px' : '0 4px',
                                               height: '18px',
-                                              fontSize: '10px',
+                                              fontSize: '0.625rem',
                                               color: '#dc2626',
                                               background: isArmed(`del-pre-exp:${pe.id}`) ? '#fee2e2' : 'transparent',
                                               border: isArmed(`del-pre-exp:${pe.id}`) ? '1px solid #fca5a5' : 'none',
@@ -5565,10 +5565,10 @@ export default function MeetingDetailPage({
                                           placeholder="비고 입력"
                                           defaultValue={meeting.settlementNotes?.[noteKey] || pe.memo || ''}
                                           onBlur={(e) => handleUpdateSettlementNote(noteKey, e.target.value)}
-                                          style={{ width: '100%', fontSize: '11px', height: '26px' }}
+                                          style={{ width: '100%', fontSize: '0.6875rem', height: '26px' }}
                                         />
                                       ) : (
-                                        <span className="sub-meta" style={{ fontSize: '11px' }}>
+                                        <span className="sub-meta" style={{ fontSize: '0.6875rem' }}>
                                           {meeting.settlementNotes?.[noteKey] || pe.memo || '-'}
                                         </span>
                                       )}
@@ -5577,11 +5577,11 @@ export default function MeetingDetailPage({
                                   <tr className="settle-row-sub" style={{ background: '#faf5ff' }}>
                                     <td colSpan={3}>
                                       <div className="settle-attendee-list-inline">
-                                        <span className="sub-meta" style={{ fontSize: '11px' }}>결제자(대납):</span>
+                                        <span className="sub-meta" style={{ fontSize: '0.6875rem' }}>결제자(대납):</span>
                                         <span
                                           className="settle-name-badge"
                                           style={{
-                                            fontSize: '10.5px',
+                                            fontSize: '0.6562rem',
                                             padding: '1px 6px',
                                             background: '#ede9fe',
                                             borderColor: '#c4b5fd',
@@ -5590,7 +5590,7 @@ export default function MeetingDetailPage({
                                         >
                                           {payerMember ? shortMemberName(payerMember) : '결제자'}
                                         </span>
-                                        {pe.memo && <span className="sub-meta" style={{ fontSize: '11px' }}>({pe.memo})</span>}
+                                        {pe.memo && <span className="sub-meta" style={{ fontSize: '0.6875rem' }}>({pe.memo})</span>}
                                       </div>
                                     </td>
                                   </tr>
@@ -5612,7 +5612,7 @@ export default function MeetingDetailPage({
                                         <span
                                           className="platform-badge"
                                           style={{
-                                            fontSize: '10px',
+                                            fontSize: '0.625rem',
                                             padding: '1px 6px',
                                             background: '#dcfce7',
                                             color: '#15803d',
@@ -5631,7 +5631,7 @@ export default function MeetingDetailPage({
                                             style={{
                                               padding: '0 4px',
                                               height: '18px',
-                                              fontSize: '10px',
+                                              fontSize: '0.625rem',
                                               color: '#dc2626',
                                               background: 'transparent',
                                               border: 'none',
@@ -5656,10 +5656,10 @@ export default function MeetingDetailPage({
                                           placeholder="비고 입력"
                                           defaultValue={meeting.settlementNotes?.[noteKey] || sp.memo || ''}
                                           onBlur={(e) => handleUpdateSettlementNote(noteKey, e.target.value)}
-                                          style={{ width: '100%', fontSize: '11px', height: '26px' }}
+                                          style={{ width: '100%', fontSize: '0.6875rem', height: '26px' }}
                                         />
                                       ) : (
-                                        <span className="sub-meta" style={{ fontSize: '11px' }}>
+                                        <span className="sub-meta" style={{ fontSize: '0.6875rem' }}>
                                           {meeting.settlementNotes?.[noteKey] || sp.memo || '-'}
                                         </span>
                                       )}
@@ -5668,8 +5668,8 @@ export default function MeetingDetailPage({
                                   <tr className="settle-row-sub" style={{ background: '#f0fdf4' }}>
                                     <td colSpan={3}>
                                       <div className="settle-attendee-list-inline">
-                                        <span className="sub-meta" style={{ fontSize: '11px' }}>찬조 메모:</span>
-                                        <span style={{ fontSize: '11.5px', color: '#15803d', fontWeight: 600 }}>
+                                        <span className="sub-meta" style={{ fontSize: '0.6875rem' }}>찬조 메모:</span>
+                                        <span style={{ fontSize: '0.7188rem', color: '#15803d', fontWeight: 600 }}>
                                           {sp.memo || '모임 찬조'}
                                         </span>
                                       </div>
@@ -5687,7 +5687,7 @@ export default function MeetingDetailPage({
                                     <span
                                       className="platform-badge"
                                       style={{
-                                        fontSize: '10px',
+                                        fontSize: '0.625rem',
                                         padding: '1px 6px',
                                         background: '#e0f2fe',
                                         color: '#0369a1',
@@ -5712,10 +5712,10 @@ export default function MeetingDetailPage({
                                       placeholder="비고 입력"
                                       defaultValue={meeting.settlementNotes?.['deposit'] || ''}
                                       onBlur={(e) => handleUpdateSettlementNote('deposit', e.target.value)}
-                                      style={{ width: '100%', fontSize: '11px', height: '26px' }}
+                                      style={{ width: '100%', fontSize: '0.6875rem', height: '26px' }}
                                     />
                                   ) : (
-                                    <span className="sub-meta" style={{ fontSize: '11px' }}>
+                                    <span className="sub-meta" style={{ fontSize: '0.6875rem' }}>
                                       {meeting.settlementNotes?.['deposit'] || '-'}
                                     </span>
                                   )}
@@ -5728,7 +5728,7 @@ export default function MeetingDetailPage({
                               <td>
                                 <strong style={{ color: '#0f172a' }}>최종 정산 합계</strong>
                               </td>
-                              <td style={{ textAlign: 'right', fontSize: '14px', fontWeight: 800, color: '#0f172a' }}>
+                              <td style={{ textAlign: 'right', fontSize: '0.875rem', fontWeight: 800, color: '#0f172a' }}>
                                 {settlement.totalSharedCost.toLocaleString()}원
                               </td>
                               <td style={{ textAlign: 'center' }}>
@@ -5739,10 +5739,10 @@ export default function MeetingDetailPage({
                                     placeholder="총합 비고"
                                     defaultValue={meeting.settlementNotes?.['total'] || ''}
                                     onBlur={(e) => handleUpdateSettlementNote('total', e.target.value)}
-                                    style={{ width: '100%', fontSize: '11px', height: '26px' }}
+                                    style={{ width: '100%', fontSize: '0.6875rem', height: '26px' }}
                                   />
                                 ) : (
-                                  <span className="sub-meta" style={{ fontSize: '11px' }}>
+                                  <span className="sub-meta" style={{ fontSize: '0.6875rem' }}>
                                     {meeting.settlementNotes?.['total'] || '-'}
                                   </span>
                                 )}
@@ -5807,7 +5807,7 @@ export default function MeetingDetailPage({
                                       })()
                                     : '찬조자 검색 선택'}
                                 </span>
-                                <span style={{ fontSize: '10px' }}>▼</span>
+                                <span style={{ fontSize: '0.625rem' }}>▼</span>
                               </button>
 
                               {isInlineSponsorSearchOpen && (
@@ -5899,7 +5899,7 @@ export default function MeetingDetailPage({
                             <div
                               role="alert"
                               style={{
-                                fontSize: '12px',
+                                fontSize: '0.75rem',
                                 color: '#dc2626',
                                 fontWeight: 600,
                                 marginTop: '4px'
@@ -5916,13 +5916,13 @@ export default function MeetingDetailPage({
                         <div className="settle-inline-form stack-gap" style={{ padding: '10px', background: '#faf5ff', borderColor: '#e9d5ff' }}>
                           {/* 퀵 태그 버튼 */}
                           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                            <span style={{ fontSize: '11px', fontWeight: 600, color: '#6b21a8' }}>빠른 선택:</span>
+                            <span style={{ fontSize: '0.6875rem', fontWeight: 600, color: '#6b21a8' }}>빠른 선택:</span>
                             {['장소 대관비', '예약금', '물품 구매', '간식·음료', '기타 사전지출'].map((tag) => (
                               <button
                                 key={tag}
                                 type="button"
                                 className="btn btn-xs btn-outline"
-                                style={{ fontSize: '10.5px', padding: '1px 6px', height: '22px' }}
+                                style={{ fontSize: '0.6562rem', padding: '1px 6px', height: '22px' }}
                                 onClick={() => {
                                   setPreExpenseTitle(tag);
                                   if (preExpenseError) setPreExpenseError('');
@@ -5962,7 +5962,7 @@ export default function MeetingDetailPage({
                                       })()
                                     : '결제자 검색 선택'}
                                 </span>
-                                <span style={{ fontSize: '10px' }}>▼</span>
+                                <span style={{ fontSize: '0.625rem' }}>▼</span>
                               </button>
 
                               {isPreExpensePayerSearchOpen && (
@@ -6054,7 +6054,7 @@ export default function MeetingDetailPage({
                             <div
                               role="alert"
                               style={{
-                                fontSize: '12px',
+                                fontSize: '0.75rem',
                                 color: '#dc2626',
                                 fontWeight: 600,
                                 marginTop: '4px'
@@ -6081,7 +6081,7 @@ export default function MeetingDetailPage({
                       <span className="settle-chevron">
                         {isPersonalListAccordionOpen ? '▼' : '▶'}
                       </span>
-                      <strong style={{ fontSize: '15px' }}>개인별 내역</strong>
+                      <strong style={{ fontSize: '0.9375rem' }}>개인별 내역</strong>
                       <span className="sub-meta">({settlement.participantRows.length}명)</span>
                     </div>
 
@@ -6100,7 +6100,7 @@ export default function MeetingDetailPage({
                           type="text"
                           className="admin-edit-search-input"
                           placeholder="참석자 검색 (이름, 닉네임)"
-                          style={{ flex: 1, minWidth: '140px', height: '32px', fontSize: '12px' }}
+                          style={{ flex: 1, minWidth: '140px', height: '32px', fontSize: '0.75rem' }}
                           value={personalSearchQuery}
                           onChange={(e) => setPersonalSearchQuery(e.target.value)}
                         />
@@ -6233,10 +6233,10 @@ export default function MeetingDetailPage({
                                 }}
                               >
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap', flex: 1, minWidth: 0 }}>
-                                  <span className="settle-chevron" style={{ fontSize: '10px', color: '#64748b', flexShrink: 0 }}>
+                                  <span className="settle-chevron" style={{ fontSize: '0.625rem', color: '#64748b', flexShrink: 0 }}>
                                     {isPersonOpen ? '▼' : '▶'}
                                   </span>
-                                  <strong style={{ fontSize: '13.5px', color: 'var(--color-text, #1e293b)', whiteSpace: 'nowrap', flexShrink: 0 }}>
+                                  <strong style={{ fontSize: '0.8438rem', color: 'var(--color-text, #1e293b)', whiteSpace: 'nowrap', flexShrink: 0 }}>
                                     {shortMemberName(m)}
                                   </strong>
 
@@ -6275,7 +6275,7 @@ export default function MeetingDetailPage({
                                 </div>
 
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
-                                  <strong style={{ fontSize: '13.5px', color: row.netToPay < 0 ? '#0284c7' : '#0f172a' }}>
+                                  <strong style={{ fontSize: '0.8438rem', color: row.netToPay < 0 ? '#0284c7' : '#0f172a' }}>
                                     {row.netToPay < 0 ? `환급 ` : ''}{Math.abs(row.netToPay).toLocaleString()}원
                                   </strong>
                                 </div>
@@ -6302,7 +6302,7 @@ export default function MeetingDetailPage({
                                                 <span
                                                   className="platform-badge"
                                                   style={{
-                                                    fontSize: '10px',
+                                                    fontSize: '0.625rem',
                                                     padding: '1px 6px',
                                                     background: '#e0f2fe',
                                                     color: '#0369a1',
@@ -6313,7 +6313,7 @@ export default function MeetingDetailPage({
                                                 >
                                                   선입금
                                                 </span>
-                                                <span style={{ fontWeight: 600, color: '#0369a1', fontSize: '12.5px' }}>
+                                                <span style={{ fontWeight: 600, color: '#0369a1', fontSize: '0.7812rem' }}>
                                                   모임 선입금
                                                 </span>
                                               </div>
@@ -6331,7 +6331,7 @@ export default function MeetingDetailPage({
                                                     className={`btn btn-xs ${
                                                       row.depositConfirmed ? 'btn-outline' : 'btn-primary'
                                                     }`}
-                                                    style={{ padding: '2px 8px', fontSize: '11px', height: '24px' }}
+                                                    style={{ padding: '2px 8px', fontSize: '0.6875rem', height: '24px' }}
                                                     onClick={() => handleToggleDepositConfirm(row.uid)}
                                                   >
                                                     {row.depositConfirmed ? '선입금 해제' : '선입금 컨펌'}
@@ -6371,7 +6371,7 @@ export default function MeetingDetailPage({
                                                 {(rb.share ?? rb.perPerson ?? 0).toLocaleString()}원
                                               </td>
                                               <td style={{ textAlign: 'center' }}>
-                                                <span className="deposit-tag confirmed" style={{ fontSize: '10.5px' }}>참석</span>
+                                                <span className="deposit-tag confirmed" style={{ fontSize: '0.6562rem' }}>참석</span>
                                               </td>
                                             </tr>
                                           );
@@ -6381,7 +6381,7 @@ export default function MeetingDetailPage({
                                         {(row.sponsorDiscount || 0) > 0 && (
                                           <tr style={{ background: '#f0fdf4' }}>
                                             <td>
-                                              <span style={{ color: '#16a34a', fontWeight: 600, fontSize: '12.5px' }}>
+                                              <span style={{ color: '#16a34a', fontWeight: 600, fontSize: '0.7812rem' }}>
                                                 찬조/골든벨 할인
                                               </span>
                                             </td>
@@ -6402,7 +6402,7 @@ export default function MeetingDetailPage({
                                                 style={{
                                                   color: (row.manualAdjustment || 0) > 0 ? '#ef4444' : '#16a34a',
                                                   fontWeight: 600,
-                                                  fontSize: '12.5px'
+                                                  fontSize: '0.7812rem'
                                                 }}
                                               >
                                                 수동 조정
@@ -6427,11 +6427,11 @@ export default function MeetingDetailPage({
                                         {/* 총합계 라인: 금액과 컨펌 */}
                                         <tr style={{ background: '#f1f5f9', fontWeight: 700 }}>
                                           <td>
-                                            <strong style={{ color: '#0f172a', fontSize: '12.5px' }}>
+                                            <strong style={{ color: '#0f172a', fontSize: '0.7812rem' }}>
                                               {(row.netToPay || 0) >= 0 ? '최종 보낼 회비' : '총무에게 환급받을 금액'}
                                             </strong>
                                           </td>
-                                          <td style={{ color: '#0f172a', fontSize: '13px', fontWeight: 800, textAlign: 'right' }}>
+                                          <td style={{ color: '#0f172a', fontSize: '0.8125rem', fontWeight: 800, textAlign: 'right' }}>
                                             {Math.abs(row.netToPay || 0).toLocaleString()}원
                                           </td>
                                           <td style={{ textAlign: 'center' }}>
@@ -6441,7 +6441,7 @@ export default function MeetingDetailPage({
                                                 className={`btn btn-xs ${
                                                   row.confirmed ? 'btn-outline' : 'btn-primary'
                                                 }`}
-                                                style={{ padding: '2px 8px', fontSize: '11px', height: '24px' }}
+                                                style={{ padding: '2px 8px', fontSize: '0.6875rem', height: '24px' }}
                                                 onClick={() => handleToggleConfirmPayment(row.uid)}
                                               >
                                                 {row.confirmed ? '컨펌 해제' : '컨펌'}
@@ -6495,18 +6495,18 @@ export default function MeetingDetailPage({
                                               background: '#ffffff',
                                               border: '1px solid #e2e8f0',
                                               borderRadius: '6px',
-                                              fontSize: '12px'
+                                              fontSize: '0.75rem'
                                             }}
                                           >
                                             <div>
                                               <strong>산출식:</strong> 현재 {curNet.toLocaleString()}원 - 조정{' '}
                                               {adjValue ? `${adjValue.toLocaleString()}원` : '0원'} = 적용{' '}
-                                              <strong style={{ color: '#0284c7', fontSize: '13.5px' }}>
+                                              <strong style={{ color: '#0284c7', fontSize: '0.8438rem' }}>
                                                 {targetApplied.toLocaleString()}원
                                               </strong>
                                             </div>
                                             {applySameAmountToAll && sameAmountNames.length > 1 && (
-                                              <div style={{ marginTop: '4px', fontSize: '11px', color: '#475569' }}>
+                                              <div style={{ marginTop: '4px', fontSize: '0.6875rem', color: '#475569' }}>
                                                 └ <strong>동일 금액 적용 대상 ({sameAmountNames.length}명):</strong>{' '}
                                                 {sameAmountNames.join(', ')}
                                               </div>
@@ -6519,7 +6519,7 @@ export default function MeetingDetailPage({
                                               display: 'flex',
                                               alignItems: 'center',
                                               gap: '6px',
-                                              fontSize: '12px',
+                                              fontSize: '0.75rem',
                                               cursor: 'pointer',
                                               fontWeight: 600,
                                               color: '#334155'
@@ -6560,7 +6560,7 @@ export default function MeetingDetailPage({
                                             <div
                                               role="alert"
                                               style={{
-                                                fontSize: '12px',
+                                                fontSize: '0.75rem',
                                                 color: '#dc2626',
                                                 fontWeight: 600
                                               }}
@@ -6572,7 +6572,7 @@ export default function MeetingDetailPage({
                                             <div
                                               role="status"
                                               style={{
-                                                fontSize: '11.5px',
+                                                fontSize: '0.7188rem',
                                                 color: '#0369a1',
                                                 fontWeight: 600
                                               }}
@@ -6653,7 +6653,7 @@ export default function MeetingDetailPage({
                                 background: 'rgba(16, 185, 129, 0.12)',
                                 color: '#065f46',
                                 borderColor: '#a7f3d0',
-                                fontSize: '11.5px',
+                                fontSize: '0.7188rem',
                                 padding: '3px 8px',
                                 fontWeight: 600,
                                 display: 'inline-flex',
@@ -6664,7 +6664,7 @@ export default function MeetingDetailPage({
                               <span>📍 권역:</span>
                               <strong>{activeRegionGroup.name}</strong>
                               {regionDetection.recognized && regionDetection.matchedKeyword && (
-                                <span style={{ opacity: 0.8, fontSize: '11px', fontWeight: 500 }}>
+                                <span style={{ opacity: 0.8, fontSize: '0.6875rem', fontWeight: 500 }}>
                                   ({regionDetection.matchedKeyword} 감지)
                                 </span>
                               )}
@@ -6676,7 +6676,7 @@ export default function MeetingDetailPage({
                                 background: 'rgba(239, 68, 68, 0.12)',
                                 color: '#991b1b',
                                 borderColor: '#fecaca',
-                                fontSize: '11.5px',
+                                fontSize: '0.7188rem',
                                 padding: '3px 8px',
                                 fontWeight: 700
                               }}
@@ -6739,7 +6739,7 @@ export default function MeetingDetailPage({
                             className="status-pill settled"
                             style={{
                               padding: '8px 14px',
-                              fontSize: '13px',
+                              fontSize: '0.8125rem',
                               fontWeight: 700
                             }}
                           >
@@ -6750,7 +6750,7 @@ export default function MeetingDetailPage({
                               type="button"
                               className="btn btn-outline btn-sm"
                               style={{
-                                fontSize: '12px',
+                                fontSize: '0.75rem',
                                 padding: '6px 10px',
                                 borderColor: '#cbd5e1',
                                 background: '#ffffff',
@@ -6799,7 +6799,7 @@ export default function MeetingDetailPage({
                       }}
                     >
                       <div>
-                        <strong style={{ fontSize: '13.5px', color: '#1e293b' }}>
+                        <strong style={{ fontSize: '0.8438rem', color: '#1e293b' }}>
                           📍 마감 모임 권역 사후 교정 및 재정산 (운영진 전용)
                         </strong>
                         <div className="sub-meta" style={{ marginTop: '2px' }}>
@@ -6823,7 +6823,7 @@ export default function MeetingDetailPage({
                     <p
                       className="sub-meta"
                       style={{
-                        fontSize: '12px',
+                        fontSize: '0.75rem',
                         color: '#475569',
                         marginBottom: '10px',
                         lineHeight: 1.5
@@ -6849,7 +6849,7 @@ export default function MeetingDetailPage({
                               isSelected ? 'btn-primary' : 'btn-outline'
                             }`}
                             style={{
-                              fontSize: '12px',
+                              fontSize: '0.75rem',
                               padding: '6px 4px',
                               fontWeight: isSelected ? 700 : 500
                             }}
@@ -6868,7 +6868,7 @@ export default function MeetingDetailPage({
                           color: '#166534',
                           border: '1px solid #bbf7d0',
                           borderRadius: '6px',
-                          fontSize: '12px',
+                          fontSize: '0.75rem',
                           marginBottom: '10px',
                           fontWeight: 600
                         }}
@@ -6903,7 +6903,7 @@ export default function MeetingDetailPage({
                     }}
                   >
                     <div className="meeting-top" style={{ marginBottom: '8px' }}>
-                      <strong style={{ fontSize: '13.5px', color: '#b45309' }}>
+                      <strong style={{ fontSize: '0.8438rem', color: '#b45309' }}>
                         📍 권역 설정 (최종 마감 필수)
                       </strong>
                       <span className="sub-meta">원정 점수 산정을 위해 모임 권역을 선택해 주세요.</span>
@@ -6927,7 +6927,7 @@ export default function MeetingDetailPage({
                               isSelected ? 'btn-primary' : 'btn-outline'
                             }`}
                             style={{
-                              fontSize: '12px',
+                              fontSize: '0.75rem',
                               padding: '6px 4px',
                               fontWeight: isSelected ? 700 : 500
                             }}
@@ -6954,8 +6954,8 @@ export default function MeetingDetailPage({
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px' }}>
-                      <span style={{ fontSize: '16px' }}>🎉</span>
-                      <strong style={{ fontSize: '13px', color: '#92400e' }}>
+                      <span style={{ fontSize: '1rem' }}>🎉</span>
+                      <strong style={{ fontSize: '0.8125rem', color: '#92400e' }}>
                         {isMeetingSettled
                           ? `축하합니다! 승급 & 뱃지 획득 완료 (${closingCelebrations.length}명)`
                           : `축하합니다! 마감 시 승급 & 뱃지 획득 예정 (${closingCelebrations.length}명)`}
@@ -6975,7 +6975,7 @@ export default function MeetingDetailPage({
                             border: '1px solid #fef08a'
                           }}
                         >
-                          <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#1e293b' }}>
+                          <span style={{ fontSize: '0.7812rem', fontWeight: 700, color: '#1e293b' }}>
                             {c.formattedNickname || c.name}
                           </span>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -6983,7 +6983,7 @@ export default function MeetingDetailPage({
                               <span
                                 className="platform-badge"
                                 style={{
-                                  fontSize: '10.5px',
+                                  fontSize: '0.6562rem',
                                   padding: '1px 6px',
                                   background: '#dcfce7',
                                   color: '#15803d',
@@ -6998,7 +6998,7 @@ export default function MeetingDetailPage({
                               <span
                                 className="platform-badge"
                                 style={{
-                                  fontSize: '10.5px',
+                                  fontSize: '0.6562rem',
                                   padding: '1px 6px',
                                   background: '#fef3c7',
                                   color: '#b45309',
@@ -7024,7 +7024,7 @@ export default function MeetingDetailPage({
                       background: '#fef3c7',
                       border: '1px solid #fde68a',
                       borderRadius: '8px',
-                      fontSize: '12px',
+                      fontSize: '0.75rem',
                       fontWeight: 600,
                       color: '#92400e',
                       marginBottom: '8px',
@@ -7044,7 +7044,7 @@ export default function MeetingDetailPage({
                       style={{
                         background: 'none',
                         border: 'none',
-                        fontSize: '14px',
+                        fontSize: '0.875rem',
                         color: '#92400e',
                         cursor: 'pointer',
                         padding: '0 4px',
@@ -7115,7 +7115,7 @@ export default function MeetingDetailPage({
                         >
                           <strong
                             style={{
-                              fontSize: '13.5px',
+                              fontSize: '0.8438rem',
                               color: 'var(--color-text, #1e293b)',
                               whiteSpace: 'nowrap',
                               overflow: 'hidden',
@@ -7130,7 +7130,7 @@ export default function MeetingDetailPage({
                             <span
                               className="platform-badge"
                               style={{
-                                fontSize: '10px',
+                                fontSize: '0.625rem',
                                 padding: '1px 5px',
                                 background: '#dbeafe',
                                 color: '#1d4ed8',
@@ -7146,7 +7146,7 @@ export default function MeetingDetailPage({
                             <span
                               className="platform-badge"
                               style={{
-                                fontSize: '10px',
+                                fontSize: '0.625rem',
                                 padding: '1px 5px',
                                 background: '#fef3c7',
                                 color: '#b45309',
@@ -7163,7 +7163,7 @@ export default function MeetingDetailPage({
                               type="button"
                               className="expedition-pill"
                               style={{
-                                fontSize: '10.5px',
+                                fontSize: '0.6562rem',
                                 padding: '2px 6px',
                                 borderRadius: '4px',
                                 lineHeight: 1.4,
@@ -7188,7 +7188,7 @@ export default function MeetingDetailPage({
                             <span
                               className="platform-badge"
                               style={{
-                                fontSize: '10px',
+                                fontSize: '0.625rem',
                                 padding: '1px 5px',
                                 background: '#dcfce7',
                                 color: '#15803d',
@@ -7203,7 +7203,7 @@ export default function MeetingDetailPage({
                             <span
                               className="platform-badge"
                               style={{
-                                fontSize: '10px',
+                                fontSize: '0.625rem',
                                 padding: '1px 5px',
                                 background: '#fef3c7',
                                 color: '#b45309',
@@ -7225,7 +7225,7 @@ export default function MeetingDetailPage({
                               justifyContent: 'center',
                               width: '80px',
                               fontVariantNumeric: 'tabular-nums',
-                              fontSize: '13px',
+                              fontSize: '0.8125rem',
                               fontWeight: 600,
                               color: '#334155',
                               flexShrink: 0,
@@ -7240,7 +7240,7 @@ export default function MeetingDetailPage({
                               style={{
                                 margin: '0 3px',
                                 color: '#94a3b8',
-                                fontSize: '11px'
+                                fontSize: '0.6875rem'
                               }}
                             >
                               →
@@ -7267,7 +7267,7 @@ export default function MeetingDetailPage({
                             flexShrink: 0,
                             minWidth: '60px',
                             textAlign: 'center',
-                            fontSize: '11.5px',
+                            fontSize: '0.7188rem',
                             padding: '3px 8px'
                           }}
                         >

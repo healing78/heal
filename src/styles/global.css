@@ -196,6 +196,33 @@ html[data-theme='large'] .mobile-tabbar.is-dense .tab-label {
   font-size: 12px;
 }
 
+/* Unified Large-Theme Typography Hierarchy & Overflow Safety */
+html[data-theme='large'] .section-title-row h2,
+html[data-theme='large'] .list-section > h2 {
+  font-size: 1.2rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+html[data-theme='large'] .sub-meta {
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+html[data-theme='large'] .meetings-subtab-bar {
+  gap: 6px;
+  padding-right: 6px;
+}
+
+html[data-theme='large'] .meetings-subtab-btn {
+  padding: 6px 10px;
+}
+
+html[data-theme='large'] .list-item-row {
+  padding-top: 15px;
+  padding-bottom: 15px;
+}
+
 * {
   box-sizing: border-box;
   margin: 0;

@@ -404,7 +404,7 @@ export default function AdminPage({
                   color: '#fff',
                   borderRadius: '10px',
                   padding: '1px 6px',
-                  fontSize: '11px',
+                  fontSize: '0.6875rem',
                   fontWeight: 700
                 }}
                 title={`가입 대기(미등록) ${unregisteredCount}명`}
@@ -472,7 +472,7 @@ export default function AdminPage({
             >
               <strong
                 style={{
-                  fontSize: '14px',
+                  fontSize: '0.875rem',
                   color: 'var(--color-text-primary, #0f172a)'
                 }}
               >
@@ -482,7 +482,7 @@ export default function AdminPage({
             </div>
             <p
               style={{
-                fontSize: '12px',
+                fontSize: '0.75rem',
                 color: 'var(--color-text-secondary, #64748b)',
                 margin: 0,
                 lineHeight: 1.5
@@ -507,7 +507,7 @@ export default function AdminPage({
                   border: '1px solid var(--color-border, #e2e8f0)',
                   borderRadius: '6px',
                   padding: '6px 12px',
-                  fontSize: '12px',
+                  fontSize: '0.75rem',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px'
@@ -522,7 +522,7 @@ export default function AdminPage({
                   border: '1px solid var(--color-border, #e2e8f0)',
                   borderRadius: '6px',
                   padding: '6px 12px',
-                  fontSize: '12px',
+                  fontSize: '0.75rem',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px'
@@ -548,7 +548,7 @@ export default function AdminPage({
               <button
                 type="button"
                 className={`btn btn-sm ${newcomerFilter === 'ALL' ? 'btn-primary' : 'btn-outline'}`}
-                style={{ fontSize: '12px', padding: '4px 10px', borderRadius: '16px' }}
+                style={{ fontSize: '0.75rem', padding: '4px 10px', borderRadius: '16px' }}
                 onClick={() => setNewcomerFilter('ALL')}
               >
                 전체 ({processedLoginLogs.length})
@@ -556,7 +556,7 @@ export default function AdminPage({
               <button
                 type="button"
                 className={`btn btn-sm ${newcomerFilter === 'UNREGISTERED' ? 'btn-primary' : 'btn-outline'}`}
-                style={{ fontSize: '12px', padding: '4px 10px', borderRadius: '16px' }}
+                style={{ fontSize: '0.75rem', padding: '4px 10px', borderRadius: '16px' }}
                 onClick={() => setNewcomerFilter('UNREGISTERED')}
               >
                 미가입 ({unregisteredCount})
@@ -564,7 +564,7 @@ export default function AdminPage({
               <button
                 type="button"
                 className={`btn btn-sm ${newcomerFilter === 'REGISTERED' ? 'btn-primary' : 'btn-outline'}`}
-                style={{ fontSize: '12px', padding: '4px 10px', borderRadius: '16px' }}
+                style={{ fontSize: '0.75rem', padding: '4px 10px', borderRadius: '16px' }}
                 onClick={() => setNewcomerFilter('REGISTERED')}
               >
                 가입완료 ({registeredCount})
@@ -580,7 +580,7 @@ export default function AdminPage({
                 style={{
                   width: '100%',
                   padding: '7px 10px',
-                  fontSize: '13px',
+                  fontSize: '0.8125rem',
                   borderRadius: '6px',
                   border: '1px solid var(--color-border, #cbd5e1)',
                   boxSizing: 'border-box'
@@ -597,7 +597,7 @@ export default function AdminPage({
                     transform: 'translateY(-50%)',
                     background: 'none',
                     border: 'none',
-                    fontSize: '12px',
+                    fontSize: '0.75rem',
                     color: '#94a3b8',
                     cursor: 'pointer'
                   }}
@@ -662,7 +662,7 @@ export default function AdminPage({
                               background: '#ecfdf5',
                               color: '#059669',
                               border: '1px solid #a7f3d0',
-                              fontSize: '11px',
+                              fontSize: '0.6875rem',
                               fontWeight: 700,
                               padding: '2px 8px',
                               borderRadius: '4px'
@@ -676,7 +676,7 @@ export default function AdminPage({
                               background: '#fffbeb',
                               color: '#d97706',
                               border: '1px solid #fde68a',
-                              fontSize: '11px',
+                              fontSize: '0.6875rem',
                               fontWeight: 700,
                               padding: '2px 8px',
                               borderRadius: '4px'
@@ -689,7 +689,7 @@ export default function AdminPage({
                         {roleMeta && (
                           <span
                             style={{
-                              fontSize: '11px',
+                              fontSize: '0.6875rem',
                               fontWeight: 600,
                               background: roleMeta.badgeColor,
                               color: '#ffffff',
@@ -702,7 +702,7 @@ export default function AdminPage({
                         )}
                       </div>
 
-                      <div style={{ fontSize: '12px', fontWeight: 600, color: '#3b82f6' }}>
+                      <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#3b82f6' }}>
                         접속 <strong>{log.loginCount || 1}</strong>회
                       </div>
                     </div>
@@ -719,13 +719,13 @@ export default function AdminPage({
                     >
                       <div
                         style={{
-                          fontSize: '14px',
+                          fontSize: '0.875rem',
                           display: 'flex',
                           alignItems: 'center',
                           gap: '6px'
                         }}
                       >
-                        <span style={{ color: '#64748b', fontSize: '13px' }}>이름:</span>
+                        <span style={{ color: '#64748b', fontSize: '0.8125rem' }}>이름:</span>
                         {isRegistered ? (
                           <strong style={{ color: 'var(--color-text-primary, #0f172a)' }}>
                             {log.displayName}
@@ -736,7 +736,7 @@ export default function AdminPage({
                             style={{
                               color: '#94a3b8',
                               fontStyle: 'italic',
-                              fontSize: '13px'
+                              fontSize: '0.8125rem'
                             }}
                           >
                             (미가입 회원 - 이름 제외)
@@ -744,7 +744,7 @@ export default function AdminPage({
                         )}
                       </div>
 
-                      <div style={{ fontSize: '12px', color: '#64748b' }}>
+                      <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
                         <span>최근 접속: </span>
                         <strong style={{ color: '#334155' }}>
                           {formatLogDate(log.lastLoginAt || log.firstLoginAt)}
@@ -763,7 +763,7 @@ export default function AdminPage({
                         alignItems: 'center',
                         justifyContent: 'space-between',
                         gap: '8px',
-                        fontSize: '12px'
+                        fontSize: '0.75rem'
                       }}
                     >
                       <div
@@ -794,7 +794,7 @@ export default function AdminPage({
                         onClick={() => handleCopyUid(log.uid)}
                         className="btn btn-outline btn-sm"
                         style={{
-                          fontSize: '11px',
+                          fontSize: '0.6875rem',
                           padding: '2px 8px',
                           flexShrink: 0,
                           background: isCopied ? '#10b981' : '#ffffff',
@@ -871,15 +871,15 @@ export default function AdminPage({
                             minWidth: '200px'
                           }}
                         >
-                          <span className="muted-text" style={{ fontSize: '13px', whiteSpace: 'nowrap' }}>
+                          <span className="muted-text" style={{ fontSize: '0.8125rem', whiteSpace: 'nowrap' }}>
                             {m.date ? String(m.date).slice(5, 16) : '일시 미정'}
                           </span>
-                          <strong style={{ fontSize: '15px' }}>{m.title}</strong>
+                          <strong style={{ fontSize: '0.9375rem' }}>{m.title}</strong>
                           <span
                             className={`status-pill ${
                               m.status === 'settled' ? 'settled' : 'open'
                             }`}
-                            style={{ fontSize: '11px', padding: '2px 6px' }}
+                            style={{ fontSize: '0.6875rem', padding: '2px 6px' }}
                           >
                             {m.status === 'settled' ? '정산완료' : '진행중'}
                           </span>
@@ -898,7 +898,7 @@ export default function AdminPage({
                             className={`btn btn-sm ${isExpanded ? 'btn-primary' : 'btn-outline'}`}
                             style={{
                               padding: '3px 9px',
-                              fontSize: '12px',
+                              fontSize: '0.75rem',
                               borderRadius: '14px',
                               whiteSpace: 'nowrap'
                             }}
@@ -919,7 +919,7 @@ export default function AdminPage({
                           >
                             <span
                               className="sub-meta"
-                              style={{ fontSize: '12px', cursor: 'pointer' }}
+                              style={{ fontSize: '0.75rem', cursor: 'pointer' }}
                               onClick={() => onOpenMeetingDetail && onOpenMeetingDetail(m.id)}
                             >
                               상세 →
@@ -952,18 +952,18 @@ export default function AdminPage({
                             <span className="sub-meta" style={{ fontWeight: 600 }}>
                               참석 신청자 명단 ({validApplicants.length}명)
                               {orphanCount > 0 && (
-                                <span style={{ color: '#ef4444', marginLeft: '6px', fontSize: '11px' }}>
+                                <span style={{ color: '#ef4444', marginLeft: '6px', fontSize: '0.6875rem' }}>
                                   (미확인 계정 {orphanCount}건 감지됨)
                                 </span>
                               )}
                             </span>
-                            <span className="muted-text" style={{ fontSize: '11px' }}>
+                            <span className="muted-text" style={{ fontSize: '0.6875rem' }}>
                               장소: {m.location}
                             </span>
                           </div>
 
                           {validApplicants.length === 0 ? (
-                            <p className="muted-text" style={{ margin: 0, fontSize: '12px' }}>
+                            <p className="muted-text" style={{ margin: 0, fontSize: '0.75rem' }}>
                               참석 신청자가 없습니다.
                             </p>
                           ) : (
@@ -985,12 +985,12 @@ export default function AdminPage({
                                       {formatMemberNickname(mem)}
                                     </span>
                                     {isHost && (
-                                      <span className="platform-badge" style={{ fontSize: '10px' }}>
+                                      <span className="platform-badge" style={{ fontSize: '0.625rem' }}>
                                         벙주
                                       </span>
                                     )}
                                     {!isHost && isTreasurer && (
-                                      <span className="location-pill" style={{ fontSize: '10px' }}>
+                                      <span className="location-pill" style={{ fontSize: '0.625rem' }}>
                                         총무
                                       </span>
                                     )}
@@ -1046,16 +1046,16 @@ export default function AdminPage({
                     >
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                         <div>
-                          <span style={{ fontSize: '14px', fontWeight: 700 }}>
+                          <span style={{ fontSize: '0.875rem', fontWeight: 700 }}>
                             신규 신청자: {formatMemberNickname(applicant)}
                           </span>
-                          <span style={{ fontSize: '11px', color: '#64748b', marginLeft: '6px' }}>
+                          <span style={{ fontSize: '0.6875rem', color: '#64748b', marginLeft: '6px' }}>
                             ({applicant.uid})
                           </span>
                           {(applicant.isSimulation || (applicant.uid && applicant.uid.startsWith('kakao:sim-'))) && (
                             <span
                               className="platform-badge"
-                              style={{ background: '#10b981', color: '#fff', fontSize: '10px', marginLeft: '6px' }}
+                              style={{ background: '#10b981', color: '#fff', fontSize: '0.625rem', marginLeft: '6px' }}
                             >
                               🧪 시뮬레이션
                             </span>
@@ -1078,7 +1078,7 @@ export default function AdminPage({
                           border: '1px solid #e2e8f0',
                           borderRadius: '6px',
                           padding: '8px 10px',
-                          fontSize: '12px',
+                          fontSize: '0.75rem',
                           lineHeight: 1.6
                         }}
                       >
@@ -1171,16 +1171,16 @@ export default function AdminPage({
                     >
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                         <div>
-                          <span style={{ fontSize: '14px', fontWeight: 700 }}>
+                          <span style={{ fontSize: '0.875rem', fontWeight: 700 }}>
                             신청자: {formatMemberNickname(applicant)}
                           </span>
-                          <span style={{ fontSize: '11px', color: '#64748b', marginLeft: '6px' }}>
+                          <span style={{ fontSize: '0.6875rem', color: '#64748b', marginLeft: '6px' }}>
                             ({applicant.uid})
                           </span>
                           {(applicant.isSimulation || (applicant.uid && applicant.uid.startsWith('kakao:sim-'))) && (
                             <span
                               className="platform-badge"
-                              style={{ background: '#10b981', color: '#fff', fontSize: '10px', marginLeft: '6px' }}
+                              style={{ background: '#10b981', color: '#fff', fontSize: '0.625rem', marginLeft: '6px' }}
                             >
                               🧪 시뮬레이션
                             </span>
@@ -1204,7 +1204,7 @@ export default function AdminPage({
                             border: '1px solid #e2e8f0',
                             borderRadius: '6px',
                             padding: '8px 10px',
-                            fontSize: '12px',
+                            fontSize: '0.75rem',
                             lineHeight: 1.6
                           }}
                         >
@@ -1226,7 +1226,7 @@ export default function AdminPage({
                                 <div>
                                   <strong>보조 닉네임 (별칭):</strong>{' '}
                                   <span style={{ fontWeight: 700, color: '#2563eb' }}>{applicant.linkRequestSubName}</span>
-                                  <span style={{ fontSize: '11px', color: '#64748b', marginLeft: '6px' }}>
+                                  <span style={{ fontSize: '0.6875rem', color: '#64748b', marginLeft: '6px' }}>
                                     (벙 기록 파서 및 출석부에서 본계정으로 자동 통합)
                                   </span>
                                 </div>
@@ -1234,7 +1234,7 @@ export default function AdminPage({
                               {applicant.city && applicant.city !== target.city ? (
                                 <div>
                                   <strong>서브 거주지:</strong> {applicant.city}
-                                  <span style={{ fontSize: '11px', color: '#64748b', marginLeft: '6px' }}>
+                                  <span style={{ fontSize: '0.6875rem', color: '#64748b', marginLeft: '6px' }}>
                                     (본계정 기본 거주지: {target.city})
                                   </span>
                                 </div>
@@ -1261,7 +1261,7 @@ export default function AdminPage({
                           )}
                         </div>
                       ) : (
-                        <div style={{ fontSize: '12px', color: '#64748b' }}>
+                        <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
                           신청 닉네임: <strong>{applicant.linkRequestRealName || '미지정'}</strong> (일치하는 원본을 찾을 수 없습니다)
                         </div>
                       )}
@@ -1350,7 +1350,7 @@ export default function AdminPage({
                     <div className="admin-request-header">
                       <div>
                         <span className="platform-badge" style={{ marginRight: '6px' }}>#{m.id}</span>
-                        <strong style={{ fontSize: '15px' }}>{m.title}</strong>
+                        <strong style={{ fontSize: '0.9375rem' }}>{m.title}</strong>
                       </div>
                       <span className="lounge-waiting-badge">승인 대기 중</span>
                     </div>
@@ -1409,7 +1409,7 @@ export default function AdminPage({
           {approvedLoungeMeetings.length > 0 && (
             <div style={{ marginTop: '30px' }}>
               <div className="section-title-row">
-                <h3 style={{ margin: 0, fontSize: '15px' }}>
+                <h3 style={{ margin: 0, fontSize: '0.9375rem' }}>
                   사전 승인 완료된 벙대기실 ({approvedLoungeMeetings.length})
                 </h3>
               </div>
@@ -1533,7 +1533,7 @@ export default function AdminPage({
               borderTop: '1px solid #e2e8f0'
             }}
           >
-            <h4 style={{ margin: '0 0 6px 0', fontSize: '14px', color: '#0f172a' }}>
+            <h4 style={{ margin: '0 0 6px 0', fontSize: '0.875rem', color: '#0f172a' }}>
               🔄 회원 1인 벙점수 원천 재계산 (개별 복원)
             </h4>
             <p className="sub-meta" style={{ marginBottom: '12px', lineHeight: 1.5 }}>
@@ -1561,7 +1561,7 @@ export default function AdminPage({
                   color: '#166534',
                   border: '1px solid #bbf7d0',
                   borderRadius: '6px',
-                  fontSize: '12px',
+                  fontSize: '0.75rem',
                   marginBottom: '10px',
                   fontWeight: 600
                 }}
@@ -1813,7 +1813,7 @@ export default function AdminPage({
                   background: 'var(--color-subtle-bg, #f8fafc)',
                   border: '1px solid var(--color-border, #cbd5e1)',
                   borderRadius: 'var(--radius-base, 6px)',
-                  fontSize: '12.5px'
+                  fontSize: '0.7812rem'
                 }}
               >
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', fontWeight: 700 }}>

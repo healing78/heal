@@ -932,7 +932,7 @@ export default function PrivateSpacePage({
 
           <div className="calendar-field-row">
             <div className="calendar-icon-col" aria-hidden="true">
-              <span style={{ fontSize: '15px' }}>💰</span>
+              <span style={{ fontSize: '0.9375rem' }}>💰</span>
             </div>
             <div className="calendar-body-col has-divider">
               <input
@@ -1025,7 +1025,7 @@ export default function PrivateSpacePage({
                 padding: '40px 16px',
                 textAlign: 'center',
                 color: 'var(--color-text-muted, #64748b)',
-                fontSize: '14px'
+                fontSize: '0.875rem'
               }}
             >
               모임 상세 화면을 불러오는 중...
@@ -1304,7 +1304,7 @@ export default function PrivateSpacePage({
                                   className="status-pill open"
                                   style={{
                                     marginRight: '6px',
-                                    fontSize: '11px',
+                                    fontSize: '0.6875rem',
                                     padding: '2px 6px',
                                     fontWeight: 700
                                   }}
@@ -1539,7 +1539,7 @@ export default function PrivateSpacePage({
                           borderRadius: '50%',
                           backgroundColor: getAvatarBg(member.uid),
                           color: 'var(--color-text, #0f172a)',
-                          fontSize: '13px',
+                          fontSize: '0.8125rem',
                           fontWeight: 800,
                           display: 'inline-flex',
                           alignItems: 'center',
@@ -2337,7 +2337,7 @@ export default function PrivateSpacePage({
                     {m.status === 'settled' && (
                       <span
                         className="status-pill settled"
-                        style={{ fontSize: '11px', padding: '2px 6px' }}
+                        style={{ fontSize: '0.6875rem', padding: '2px 6px' }}
                       >
                         마감
                       </span>
@@ -2394,7 +2394,7 @@ export default function PrivateSpacePage({
                 </div>
                 <strong
                   style={{
-                    fontSize: '14px',
+                    fontSize: '0.875rem',
                     color: 'var(--color-text, #0f172a)',
                     wordBreak: 'keep-all',
                     lineHeight: 1.4,

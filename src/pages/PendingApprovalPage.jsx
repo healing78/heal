@@ -51,15 +51,15 @@ export default function PendingApprovalPage({
           marginBottom: '16px'
         }}
       >
-        <div style={{ fontSize: '48px', marginBottom: '12px' }}>
+        <div style={{ fontSize: '3rem', marginBottom: '12px' }}>
           {isRejected ? '❌' : '⏳'}
         </div>
 
-        <h2 style={{ fontSize: '20px', fontWeight: 800, color: 'var(--color-text-primary, #0f172a)', margin: '0 0 8px 0' }}>
+        <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--color-text-primary, #0f172a)', margin: '0 0 8px 0' }}>
           {isRejected ? '가입 승인이 반려되었습니다' : '가입 승인 대기 중입니다'}
         </h2>
 
-        <p style={{ fontSize: '14px', lineHeight: 1.6, color: 'var(--color-text-secondary, #475569)', margin: 0 }}>
+        <p style={{ fontSize: '0.875rem', lineHeight: 1.6, color: 'var(--color-text-secondary, #475569)', margin: 0 }}>
           {isRejected
             ? (currentUser?.rejectionReason || '운영진 검토 결과 가입이 반려되었습니다. 문의사항이 있으시면 아래 운영진 1:1 오픈채팅으로 연락 부탁드립니다.')
             : '힐링78 커뮤니티는 쾌적하고 안전한 모임 운영을 위해 운영진의 확인 후 가입이 최종 승인됩니다. 승인이 완료되면 별도의 새로고침 없이 즉시 모든 기능이 활성화됩니다.'}
@@ -78,12 +78,12 @@ export default function PendingApprovalPage({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
-          <strong style={{ fontSize: '15px', color: 'var(--color-text-primary, #0f172a)' }}>
+          <strong style={{ fontSize: '0.9375rem', color: 'var(--color-text-primary, #0f172a)' }}>
             내가 등록한 프로필 정보
           </strong>
           <span
             style={{
-              fontSize: '11px',
+              fontSize: '0.6875rem',
               fontWeight: 700,
               padding: '2px 8px',
               borderRadius: '4px',
@@ -96,7 +96,7 @@ export default function PendingApprovalPage({
           </span>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '80px 1fr', rowGap: '10px', fontSize: '13px', lineHeight: 1.5 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '80px 1fr', rowGap: '10px', fontSize: '0.8125rem', lineHeight: 1.5 }}>
           <span style={{ color: 'var(--color-text-muted, #64748b)' }}>활동 닉네임:</span>
           <span style={{ fontWeight: 700, color: 'var(--color-text-primary, #0f172a)' }}>
             {currentUser?.realName || '-'} {currentUser?.legalName ? `(${currentUser.legalName})` : ''}
@@ -128,7 +128,7 @@ export default function PendingApprovalPage({
           )}
 
           <span style={{ color: 'var(--color-text-muted, #64748b)' }}>고유 식별자:</span>
-          <code style={{ fontSize: '11px', color: '#64748b', wordBreak: 'break-all' }}>
+          <code style={{ fontSize: '0.6875rem', color: '#64748b', wordBreak: 'break-all' }}>
             {currentUser?.uid}
           </code>
         </div>
@@ -147,10 +147,10 @@ export default function PendingApprovalPage({
           gap: '10px'
         }}
       >
-        <strong style={{ fontSize: '14px', color: 'var(--color-text-primary, #0f172a)' }}>
+        <strong style={{ fontSize: '0.875rem', color: 'var(--color-text-primary, #0f172a)' }}>
           빠른 승인이 필요하신가요?
         </strong>
-        <p style={{ fontSize: '12.5px', color: 'var(--color-text-secondary, #475569)', margin: 0, lineHeight: 1.5 }}>
+        <p style={{ fontSize: '0.7812rem', color: 'var(--color-text-secondary, #475569)', margin: 0, lineHeight: 1.5 }}>
           당일 급벙 참석이나 빠른 이용을 원하시면 카카오톡 오픈채팅방 또는 운영진에게 가입 승인을 요청해 주세요.
         </p>
 
@@ -187,7 +187,7 @@ export default function PendingApprovalPage({
         </div>
 
         {copyFeedback && (
-          <div style={{ fontSize: '12px', color: '#10b981', textAlign: 'center', marginTop: '4px' }}>
+          <div style={{ fontSize: '0.75rem', color: '#10b981', textAlign: 'center', marginTop: '4px' }}>
             {copyFeedback}
           </div>
         )}
@@ -198,7 +198,7 @@ export default function PendingApprovalPage({
           <button
             type="button"
             className="btn btn-outline btn-sm"
-            style={{ color: '#64748b', fontSize: '12px' }}
+            style={{ color: '#64748b', fontSize: '0.75rem' }}
             onClick={onLogout}
           >
             다른 카카오 계정으로 로그인 / 로그아웃
@@ -210,7 +210,7 @@ export default function PendingApprovalPage({
             <button
               type="button"
               className="btn btn-outline btn-sm"
-              style={{ fontSize: '12.5px' }}
+              style={{ fontSize: '0.7812rem' }}
               onClick={onNavigateMyHub}
             >
               내 모임 · 초대 모임 이동

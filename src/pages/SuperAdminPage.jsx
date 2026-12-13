@@ -746,7 +746,7 @@ export default function SuperAdminPage({
                   color: '#fff',
                   borderRadius: '10px',
                   padding: '1px 6px',
-                  fontSize: '11px',
+                  fontSize: '0.6875rem',
                   fontWeight: 700
                 }}
               >
@@ -798,20 +798,20 @@ export default function SuperAdminPage({
         {/* 1. 요약 메트릭 카드 3개 */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '8px', marginBottom: '12px' }}>
           <div style={{ padding: '10px', background: '#ffffff', border: '1px solid #dcfce7', borderRadius: '8px', textAlign: 'center' }}>
-            <div style={{ fontSize: '11px', color: '#64748b' }}>마감 벙 기록</div>
-            <strong style={{ fontSize: '16px', color: '#0f172a' }}>
+            <div style={{ fontSize: '0.6875rem', color: '#64748b' }}>마감 벙 기록</div>
+            <strong style={{ fontSize: '1rem', color: '#0f172a' }}>
               {meetings.filter((m) => m.status === 'settled').length}건
             </strong>
           </div>
           <div style={{ padding: '10px', background: '#ffffff', border: '1px solid #dcfce7', borderRadius: '8px', textAlign: 'center' }}>
-            <div style={{ fontSize: '11px', color: '#64748b' }}>등록 회원 수</div>
-            <strong style={{ fontSize: '16px', color: '#0f172a' }}>
+            <div style={{ fontSize: '0.6875rem', color: '#64748b' }}>등록 회원 수</div>
+            <strong style={{ fontSize: '1rem', color: '#0f172a' }}>
               {members.length}명
             </strong>
           </div>
           <div style={{ padding: '10px', background: '#ffffff', border: '1px solid #dcfce7', borderRadius: '8px', textAlign: 'center' }}>
-            <div style={{ fontSize: '11px', color: '#64748b' }}>탐지된 불일치(Drift)</div>
-            <strong style={{ fontSize: '16px', color: auditResult ? (auditResult.drifts.length > 0 ? '#ef4444' : '#16a34a') : '#64748b' }}>
+            <div style={{ fontSize: '0.6875rem', color: '#64748b' }}>탐지된 불일치(Drift)</div>
+            <strong style={{ fontSize: '1rem', color: auditResult ? (auditResult.drifts.length > 0 ? '#ef4444' : '#16a34a') : '#64748b' }}>
               {auditResult ? `${auditResult.drifts.length}명` : '검사 전'}
             </strong>
           </div>
@@ -833,7 +833,7 @@ export default function SuperAdminPage({
             <button
               type="button"
               className="btn btn-outline btn-sm"
-              style={{ fontSize: '12px', background: '#ffffff' }}
+              style={{ fontSize: '0.75rem', background: '#ffffff' }}
               onClick={() => setShowAnomalies((prev) => !prev)}
             >
               {showAnomalies
@@ -866,7 +866,7 @@ export default function SuperAdminPage({
 
         {/* 3. 원천 데이터 이상치(Anomaly) 세부 리포트 (토글) */}
         {showAnomalies && auditResult && (
-          <div style={{ padding: '12px', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '8px', marginBottom: '12px', fontSize: '12px' }}>
+          <div style={{ padding: '12px', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '8px', marginBottom: '12px', fontSize: '0.75rem' }}>
             <strong style={{ color: '#b45309' }}>⚠️ 원천 데이터 이상치 검사 결과</strong>
             <div style={{ marginTop: '6px', display: 'flex', flexDirection: 'column', gap: '4px', color: '#78350f' }}>
               <div>· 권역 미감지 마감 벙: {auditResult.anomalies.unrecognizedRegionMeetings.length}건 {auditResult.anomalies.unrecognizedRegionMeetings.map(m => `[#${m.id} ${m.title}]`).join(', ')}</div>
@@ -888,13 +888,13 @@ export default function SuperAdminPage({
         {auditResult && (
           <div style={{ background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '8px', overflow: 'hidden' }}>
             <div style={{ padding: '10px 12px', background: '#f8fafc', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#1e293b' }}>
+              <span style={{ fontSize: '0.7812rem', fontWeight: 700, color: '#1e293b' }}>
                 {auditResult.drifts.length === 0
                   ? '🎉 완벽합니다! 모든 참가자의 벙점수가 원천 벙기록과 100% 일치합니다.'
                   : `⚠️ 불일치 감지 회원 (${auditResult.drifts.length}명)`}
               </span>
               {auditResult.drifts.length > 0 && (
-                <span className="sub-meta" style={{ fontSize: '11px' }}>
+                <span className="sub-meta" style={{ fontSize: '0.6875rem' }}>
                   재동기화 시 아래 계산값으로 자동 보정됩니다
                 </span>
               )}
@@ -902,7 +902,7 @@ export default function SuperAdminPage({
 
             {auditResult.drifts.length > 0 && (
               <div style={{ maxHeight: '280px', overflowY: 'auto' }}>
-                <table className="settle-data-table" style={{ margin: 0, fontSize: '12px' }}>
+                <table className="settle-data-table" style={{ margin: 0, fontSize: '0.75rem' }}>
                   <thead>
                     <tr style={{ background: '#f1f5f9' }}>
                       <th style={{ width: '25%' }}>회원명</th>
@@ -916,19 +916,19 @@ export default function SuperAdminPage({
                       <tr key={d.uid} style={{ borderBottom: '1px solid #f1f5f9' }}>
                         <td>
                           <strong>{d.realName}</strong> {d.nickname ? `(${d.nickname})` : ''}
-                          <div className="sub-meta" style={{ fontSize: '10.5px' }}>
+                          <div className="sub-meta" style={{ fontSize: '0.6562rem' }}>
                             출석 {d.current.attendance}회 → {d.calculated.attendance}회
                           </div>
                         </td>
                         <td style={{ textAlign: 'center', color: '#64748b' }}>
                           {d.current.total}점
-                          <div style={{ fontSize: '10px', color: '#94a3b8' }}>
+                          <div style={{ fontSize: '0.625rem', color: '#94a3b8' }}>
                             (기본 {d.current.base} / 원정 {d.current.expedition})
                           </div>
                         </td>
                         <td style={{ textAlign: 'center', fontWeight: 700, color: '#0f172a' }}>
                           {d.calculated.total}점
-                          <div style={{ fontSize: '10px', color: '#0284c7' }}>
+                          <div style={{ fontSize: '0.625rem', color: '#0284c7' }}>
                             (기본 {d.calculated.base} / 원정 {d.calculated.expedition})
                           </div>
                         </td>
@@ -936,7 +936,7 @@ export default function SuperAdminPage({
                           <span
                             className="platform-badge"
                             style={{
-                              fontSize: '11px',
+                              fontSize: '0.6875rem',
                               fontWeight: 700,
                               background: d.diffTotal > 0 ? '#dcfce7' : d.diffTotal < 0 ? '#fee2e2' : '#f1f5f9',
                               color: d.diffTotal > 0 ? '#15803d' : d.diffTotal < 0 ? '#b91c1c' : '#475569',
@@ -966,8 +966,8 @@ export default function SuperAdminPage({
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-            <span style={{ fontSize: '15px' }}>👤</span>
-            <strong style={{ fontSize: '13.5px', color: '#1e293b' }}>
+            <span style={{ fontSize: '0.9375rem' }}>👤</span>
+            <strong style={{ fontSize: '0.8438rem', color: '#1e293b' }}>
               특정 회원 1인 벙점수 단독 재계산 (개별 복원)
             </strong>
           </div>
@@ -979,7 +979,7 @@ export default function SuperAdminPage({
               style={{
                 flex: '1 1 260px',
                 padding: '8px 12px',
-                fontSize: '13px',
+                fontSize: '0.8125rem',
                 border: '1px solid #cbd5e1',
                 borderRadius: '6px',
                 background: '#ffffff'
@@ -1011,7 +1011,7 @@ export default function SuperAdminPage({
                 color: '#166534',
                 border: '1px solid #bbf7d0',
                 borderRadius: '6px',
-                fontSize: '12.5px',
+                fontSize: '0.7812rem',
                 fontWeight: 600
               }}
             >
@@ -1031,8 +1031,8 @@ export default function SuperAdminPage({
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-            <span style={{ fontSize: '15px' }}>📍</span>
-            <strong style={{ fontSize: '13.5px', color: '#1e293b' }}>
+            <span style={{ fontSize: '0.9375rem' }}>📍</span>
+            <strong style={{ fontSize: '0.8438rem', color: '#1e293b' }}>
               마감 모임 권역 검색 및 수동 교정 / 즉시 재정산
             </strong>
           </div>
@@ -1048,7 +1048,7 @@ export default function SuperAdminPage({
               style={{
                 width: '100%',
                 padding: '8px 12px',
-                fontSize: '13px',
+                fontSize: '0.8125rem',
                 border: '1px solid #cbd5e1',
                 borderRadius: '6px'
               }}
@@ -1063,7 +1063,7 @@ export default function SuperAdminPage({
                 color: '#166534',
                 border: '1px solid #bbf7d0',
                 borderRadius: '6px',
-                fontSize: '12.5px',
+                fontSize: '0.7812rem',
                 marginBottom: '10px',
                 fontWeight: 600
               }}
@@ -1073,7 +1073,7 @@ export default function SuperAdminPage({
           )}
 
           <div style={{ maxHeight: '340px', overflowY: 'auto', border: '1px solid #e2e8f0', borderRadius: '6px' }}>
-            <table className="settle-data-table" style={{ margin: 0, fontSize: '12px' }}>
+            <table className="settle-data-table" style={{ margin: 0, fontSize: '0.75rem' }}>
               <thead>
                 <tr style={{ background: '#f8fafc' }}>
                   <th style={{ width: '40%' }}>모임 정보</th>
@@ -1095,7 +1095,7 @@ export default function SuperAdminPage({
                         <div style={{ fontWeight: 600, color: '#0f172a' }}>
                           #{mtg.id} {mtg.title}
                         </div>
-                        <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
+                        <div style={{ fontSize: '0.6875rem', color: '#64748b', marginTop: '2px' }}>
                           {mtg.date} · 장소: {mtg.location || mtg.placeDetail || '미기재'}
                         </div>
                       </td>
@@ -1120,7 +1120,7 @@ export default function SuperAdminPage({
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                           <select
                             style={{
-                              fontSize: '11.5px',
+                              fontSize: '0.7188rem',
                               padding: '3px 6px',
                               borderRadius: '4px',
                               border: '1px solid #cbd5e1',
@@ -1143,7 +1143,7 @@ export default function SuperAdminPage({
                           <button
                             type="button"
                             className="btn btn-outline btn-xs"
-                            style={{ fontSize: '11px', padding: '3px 6px', background: '#ffffff' }}
+                            style={{ fontSize: '0.6875rem', padding: '3px 6px', background: '#ffffff' }}
                             disabled={isProcessing}
                             onClick={() => handleSaveMeetingRegionOnly(mtg.id, currentSelected)}
                             title="권역명만 저장합니다 (추후 전체 재동기화 시 반영)"
@@ -1153,7 +1153,7 @@ export default function SuperAdminPage({
                           <button
                             type="button"
                             className="btn btn-primary btn-xs"
-                            style={{ fontSize: '11px', padding: '3px 6px', background: '#0284c7', borderColor: '#0369a1' }}
+                            style={{ fontSize: '0.6875rem', padding: '3px 6px', background: '#0284c7', borderColor: '#0369a1' }}
                             disabled={isProcessing}
                             onClick={() => handleResettleMeetingRegionAction(mtg.id, currentSelected)}
                             title="이 모임 참가자들의 점수를 즉시 재정산합니다"
@@ -1182,8 +1182,8 @@ export default function SuperAdminPage({
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', marginBottom: '8px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontSize: '15px' }}>🏙️</span>
-              <strong style={{ fontSize: '13.5px', color: '#1e293b' }}>
+              <span style={{ fontSize: '0.9375rem' }}>🏙️</span>
+              <strong style={{ fontSize: '0.8438rem', color: '#1e293b' }}>
                 거주지 권역 미인식 · 미기재 회원 및 지역명 관리
               </strong>
             </div>
@@ -1208,7 +1208,7 @@ export default function SuperAdminPage({
                 color: cityFixNotice.startsWith('❌') ? '#991b1b' : '#166534',
                 border: `1px solid ${cityFixNotice.startsWith('❌') ? '#fca5a5' : '#bbf7d0'}`,
                 borderRadius: '6px',
-                fontSize: '12.5px',
+                fontSize: '0.7812rem',
                 marginBottom: '10px',
                 fontWeight: 600
               }}
@@ -1220,7 +1220,7 @@ export default function SuperAdminPage({
           {/* 7-1. 추출 불가 지역명 리스트 & 일괄 권역 연결 */}
           {memberCityIssues.terms.length > 0 && (
             <div style={{ marginBottom: '12px', padding: '10px 12px', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '6px' }}>
-              <div style={{ fontSize: '12px', fontWeight: 700, color: '#92400e', marginBottom: '8px' }}>
+              <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#92400e', marginBottom: '8px' }}>
                 ⚠️ 권역 추출 실패 지역명 ({memberCityIssues.terms.length}종) — 권역 연결로 일괄 해결
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
@@ -1240,7 +1240,7 @@ export default function SuperAdminPage({
                         background: '#ffffff',
                         border: '1px solid #fde68a',
                         borderRadius: '6px',
-                        fontSize: '12px'
+                        fontSize: '0.75rem'
                       }}
                     >
                       <div>
@@ -1253,7 +1253,7 @@ export default function SuperAdminPage({
                       <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                         <select
                           style={{
-                            fontSize: '11.5px',
+                            fontSize: '0.7188rem',
                             padding: '3px 6px',
                             borderRadius: '4px',
                             border: '1px solid #cbd5e1',
@@ -1276,7 +1276,7 @@ export default function SuperAdminPage({
                         <button
                           type="button"
                           className="btn btn-primary btn-xs"
-                          style={{ fontSize: '11px', padding: '3px 8px', background: '#d97706', borderColor: '#b45309' }}
+                          style={{ fontSize: '0.6875rem', padding: '3px 8px', background: '#d97706', borderColor: '#b45309' }}
                           disabled={busy}
                           onClick={() => handleSaveRegionAlias(item.term, selectedGroupId)}
                         >
@@ -1292,7 +1292,7 @@ export default function SuperAdminPage({
 
           {/* 7-2. 현재 등록된 동적 지역 별칭 목록 */}
           {Object.keys(regionAliases).length > 0 && (
-            <div style={{ marginBottom: '12px', padding: '8px 10px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '6px', fontSize: '11.5px' }}>
+            <div style={{ marginBottom: '12px', padding: '8px 10px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '6px', fontSize: '0.7188rem' }}>
               <div style={{ fontWeight: 700, color: '#334155', marginBottom: '6px' }}>
                 🔗 등록된 커스텀 지역 별칭 ({Object.keys(regionAliases).length}건)
               </div>
@@ -1309,7 +1309,7 @@ export default function SuperAdminPage({
                       <button
                         type="button"
                         onClick={() => handleRemoveRegionAlias(term)}
-                        style={{ border: 'none', background: 'transparent', color: '#0369a1', cursor: 'pointer', fontWeight: 700, padding: 0, fontSize: '12px' }}
+                        style={{ border: 'none', background: 'transparent', color: '#0369a1', cursor: 'pointer', fontWeight: 700, padding: 0, fontSize: '0.75rem' }}
                         title="별칭 연결 해제"
                       >
                         ×
@@ -1332,7 +1332,7 @@ export default function SuperAdminPage({
                 key={tab.key}
                 type="button"
                 className={`btn btn-xs ${cityIssueFilter === tab.key ? 'btn-primary' : 'btn-outline'}`}
-                style={{ fontSize: '11.5px', padding: '4px 10px' }}
+                style={{ fontSize: '0.7188rem', padding: '4px 10px' }}
                 onClick={() => setCityIssueFilter(tab.key)}
               >
                 {tab.label}
@@ -1341,12 +1341,12 @@ export default function SuperAdminPage({
           </div>
 
           {memberCityIssues.filtered.length === 0 ? (
-            <div style={{ padding: '14px', textAlign: 'center', fontSize: '12.5px', color: '#166534', background: '#f0fdf4', borderRadius: '6px', border: '1px solid #bbf7d0' }}>
+            <div style={{ padding: '14px', textAlign: 'center', fontSize: '0.7812rem', color: '#166534', background: '#f0fdf4', borderRadius: '6px', border: '1px solid #bbf7d0' }}>
               🎉 모든 활동 회원의 거주 지역이 정상적으로 권역에 매칭되었습니다!
             </div>
           ) : (
             <div style={{ maxHeight: '320px', overflowY: 'auto', border: '1px solid #e2e8f0', borderRadius: '6px' }}>
-              <table className="settle-data-table" style={{ margin: 0, fontSize: '12px' }}>
+              <table className="settle-data-table" style={{ margin: 0, fontSize: '0.75rem' }}>
                 <thead>
                   <tr style={{ background: '#f8fafc' }}>
                     <th style={{ width: '32%' }}>회원</th>
@@ -1364,7 +1364,7 @@ export default function SuperAdminPage({
                           <div style={{ fontWeight: 600, color: '#0f172a' }}>
                             {item.realName} {item.nickname ? `(${item.nickname})` : ''}
                           </div>
-                          <div style={{ fontSize: '10.5px', color: '#64748b' }}>
+                          <div style={{ fontSize: '0.6562rem', color: '#64748b' }}>
                             {ROLE_META[item.role]?.label || item.role}
                           </div>
                         </td>
@@ -1397,7 +1397,7 @@ export default function SuperAdminPage({
                             <button
                               type="button"
                               className="btn btn-primary btn-xs"
-                              style={{ fontSize: '11px', padding: '6px 10px', whiteSpace: 'nowrap' }}
+                              style={{ fontSize: '0.6875rem', padding: '6px 10px', whiteSpace: 'nowrap' }}
                               disabled={busy}
                               onClick={() => handleSaveMemberCity(item)}
                             >
@@ -1457,7 +1457,7 @@ export default function SuperAdminPage({
                         background: getAvatarBg(m.uid),
                         color: '#fff',
                         fontWeight: 700,
-                        fontSize: '12px',
+                        fontSize: '0.75rem',
                         marginRight: '6px'
                       }}
                     >
@@ -1492,7 +1492,7 @@ export default function SuperAdminPage({
                       <button
                         type="button"
                         className="btn btn-outline btn-sm"
-                        style={{ fontSize: '11px', padding: '4px 8px' }}
+                        style={{ fontSize: '0.6875rem', padding: '4px 8px' }}
                         onClick={() => onImpersonateUser(m.uid)}
                         title="해당 회원의 시점으로 화면을 열람합니다."
                       >
@@ -1505,7 +1505,7 @@ export default function SuperAdminPage({
                       <button
                         type="button"
                         className="btn btn-outline btn-sm"
-                        style={{ fontSize: '11px', padding: '4px 8px', color: '#f59e0b' }}
+                        style={{ fontSize: '0.6875rem', padding: '4px 8px', color: '#f59e0b' }}
                         onClick={() =>
                           runArmed(`assign-leader:${m.uid}`, () =>
                             handleAssignLeader(m.uid)
@@ -1543,12 +1543,12 @@ export default function SuperAdminPage({
                           placeholder="커스텀 뱃지..."
                           value={badgeInput}
                           onChange={(e) => setBadgeInput(e.target.value)}
-                          style={{ width: '100px', padding: '2px 6px', fontSize: '12px' }}
+                          style={{ width: '100px', padding: '2px 6px', fontSize: '0.75rem' }}
                         />
                         <button
                           type="button"
                           className="btn btn-primary btn-sm"
-                          style={{ padding: '2px 6px', fontSize: '11px' }}
+                          style={{ padding: '2px 6px', fontSize: '0.6875rem' }}
                           onClick={() => handleSaveBadge(m.uid)}
                         >
                           저장
@@ -1556,7 +1556,7 @@ export default function SuperAdminPage({
                         <button
                           type="button"
                           className="btn btn-outline btn-sm"
-                          style={{ padding: '2px 6px', fontSize: '11px' }}
+                          style={{ padding: '2px 6px', fontSize: '0.6875rem' }}
                           onClick={() => setEditingBadgeUid(null)}
                         >
                           취소
@@ -1566,7 +1566,7 @@ export default function SuperAdminPage({
                       <button
                         type="button"
                         className="btn btn-outline btn-sm"
-                        style={{ fontSize: '11px', padding: '4px 8px' }}
+                        style={{ fontSize: '0.6875rem', padding: '4px 8px' }}
                         onClick={() => {
                           setEditingBadgeUid(m.uid);
                           setBadgeInput(m.customBadge || '');
@@ -1600,13 +1600,13 @@ export default function SuperAdminPage({
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '12px' }}>
             {/* Step 1: Source */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <label style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text-primary, #1e293b)' }}>
+              <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-text-primary, #1e293b)' }}>
                 1️⃣ 원본 계정 (점수/이력을 가져올 이전 계정)
               </label>
               <select
                 value={reassignSourceUid}
                 onChange={(e) => setReassignSourceUid(e.target.value)}
-                style={{ padding: '8px 10px', fontSize: '13px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+                style={{ padding: '8px 10px', fontSize: '0.8125rem', borderRadius: '6px', border: '1px solid #cbd5e1' }}
               >
                 <option value="">-- 이전할 원본 계정 선택 --</option>
                 {members.map((m) => (
@@ -1620,7 +1620,7 @@ export default function SuperAdminPage({
             {/* Step 2: Destination */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <label style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text-primary, #1e293b)' }}>
+                <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-text-primary, #1e293b)' }}>
                   2️⃣ 대상 계정 (이전받을 실제 로그인 새 계정)
                 </label>
                 <button
@@ -1629,7 +1629,7 @@ export default function SuperAdminPage({
                   style={{
                     border: 'none',
                     background: 'transparent',
-                    fontSize: '11px',
+                    fontSize: '0.6875rem',
                     color: '#6366f1',
                     cursor: 'pointer',
                     textDecoration: 'underline'
@@ -1645,13 +1645,13 @@ export default function SuperAdminPage({
                   placeholder="예: kakao:3948572910"
                   value={reassignNewUid}
                   onChange={(e) => setReassignNewUid(e.target.value)}
-                  style={{ padding: '8px 10px', fontSize: '13px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+                  style={{ padding: '8px 10px', fontSize: '0.8125rem', borderRadius: '6px', border: '1px solid #cbd5e1' }}
                 />
               ) : (
                 <select
                   value={reassignNewUid}
                   onChange={(e) => setReassignNewUid(e.target.value)}
-                  style={{ padding: '8px 10px', fontSize: '13px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+                  style={{ padding: '8px 10px', fontSize: '0.8125rem', borderRadius: '6px', border: '1px solid #cbd5e1' }}
                 >
                   <option value="">-- 이전받을 새 계정 선택 --</option>
                   {members
@@ -1677,7 +1677,7 @@ export default function SuperAdminPage({
                 borderRadius: '8px',
                 background: 'var(--color-bg-secondary, #f8fafc)',
                 border: '1px solid var(--color-border, #e2e8f0)',
-                fontSize: '13px',
+                fontSize: '0.8125rem',
                 lineHeight: '1.6'
               }}
             >
@@ -1692,7 +1692,7 @@ export default function SuperAdminPage({
                   <div>📊 점수: <strong>{sourceMember.totalScore || 0}점</strong> (출석 {sourceMember.attendanceCount || 0}회 / 주최 {sourceMember.hostCount || 0}회)</div>
                   <div>📅 최초 가입일: <strong>{sourceMember.joinedAt || '2024-01-26'}</strong> (뱃지: {sourceMember.entryBadge || '-'})</div>
                   <div>🏷️ 등급: {sourceMember.role}</div>
-                  <div style={{ fontFamily: 'monospace', fontSize: '11px', color: '#64748b', marginTop: '4px' }}>UID: {sourceMember.uid}</div>
+                  <div style={{ fontFamily: 'monospace', fontSize: '0.6875rem', color: '#64748b', marginTop: '4px' }}>UID: {sourceMember.uid}</div>
                 </div>
 
                 <div style={{ background: '#eef2ff', border: '1px solid #c7d2fe', padding: '10px', borderRadius: '6px' }}>
@@ -1701,10 +1701,10 @@ export default function SuperAdminPage({
                   </div>
                   <div>📊 현재 점수: <strong>{destMember?.totalScore || 0}점</strong></div>
                   <div>👑 슈퍼어드민 여부: {destMember && superAdminUids.includes(destMember.uid) ? '✅ 최고관리자 계정 유지됨' : '일반/운영진'}</div>
-                  <div style={{ fontFamily: 'monospace', fontSize: '11px', color: '#64748b', marginTop: '4px' }}>UID: {reassignNewUid || '미선택'}</div>
+                  <div style={{ fontFamily: 'monospace', fontSize: '0.6875rem', color: '#64748b', marginTop: '4px' }}>UID: {reassignNewUid || '미선택'}</div>
                 </div>
               </div>
-              <div style={{ marginTop: '10px', color: '#047857', fontSize: '12px', fontWeight: 500 }}>
+              <div style={{ marginTop: '10px', color: '#047857', fontSize: '0.75rem', fontWeight: 500 }}>
                 💡 [실행 시] 원본 계정의 모든 점수, 출석기록, 주최기록, 가입일, 뱃지가 새 계정으로 합쳐집니다.
                 새 계정의 슈퍼관리자 권한은 완벽히 유지되며, 이전 원본 계정은 DB에서 안전하게 삭제됩니다.
               </div>
@@ -1736,7 +1736,7 @@ export default function SuperAdminPage({
             placeholder="검색할 이름 입력 (예: 쭈, 초롱, 뚠뚠)..."
             value={duplicateQuery}
             onChange={(e) => setDuplicateQuery(e.target.value)}
-            style={{ flex: 1, padding: '7px 10px', fontSize: '13px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+            style={{ flex: 1, padding: '7px 10px', fontSize: '0.8125rem', borderRadius: '6px', border: '1px solid #cbd5e1' }}
           />
         </div>
 
@@ -1756,10 +1756,10 @@ export default function SuperAdminPage({
                 }}
               >
                 <div>
-                  <span style={{ fontWeight: 700, fontSize: '14px', marginRight: '6px' }}>
+                  <span style={{ fontWeight: 700, fontSize: '0.875rem', marginRight: '6px' }}>
                     {formatMemberNickname(cand)}
                   </span>
-                  <span style={{ fontSize: '12px', color: '#64748b' }}>
+                  <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
                     (점수 {cand.totalScore || 0}점 / 참석 {cand.attendanceCount || 0}회 / UID: {cand.uid})
                   </span>
                 </div>
@@ -1767,7 +1767,7 @@ export default function SuperAdminPage({
                 <button
                   type="button"
                   className="btn btn-outline btn-sm"
-                  style={{ color: '#ef4444', borderColor: '#fca5a5', fontSize: '11px', padding: '3px 8px' }}
+                  style={{ color: '#ef4444', borderColor: '#fca5a5', fontSize: '0.6875rem', padding: '3px 8px' }}
                   onClick={() =>
                     runArmed(`delete-dup:${cand.uid}`, () => handleDeleteDuplicate(cand.uid))
                   }
@@ -1818,14 +1818,14 @@ export default function SuperAdminPage({
               >
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <strong style={{ fontFamily: 'monospace', fontSize: '13px' }}>{uid}</strong>
+                    <strong style={{ fontFamily: 'monospace', fontSize: '0.8125rem' }}>{uid}</strong>
                     {isMe && (
-                      <span className="role-pill" style={{ background: '#7c3aed', color: '#fff', fontSize: '10px' }}>
+                      <span className="role-pill" style={{ background: '#7c3aed', color: '#fff', fontSize: '0.625rem' }}>
                         내 계정
                       </span>
                     )}
                   </div>
-                  <div className="sub-meta" style={{ fontSize: '12px', marginTop: '2px' }}>
+                  <div className="sub-meta" style={{ fontSize: '0.75rem', marginTop: '2px' }}>
                     {matchedMember
                       ? `${formatMemberNickname(matchedMember)} (${matchedMember.realName} / ${matchedMember.role})`
                       : '등록된 회원 프로필 없음 (UID 단독 등록)'}
@@ -1836,7 +1836,7 @@ export default function SuperAdminPage({
                   <button
                     type="button"
                     className="btn btn-outline btn-sm"
-                    style={{ fontSize: '11px', padding: '3px 8px' }}
+                    style={{ fontSize: '0.6875rem', padding: '3px 8px' }}
                     onClick={() => handleCopyUid(uid)}
                   >
                     복사
@@ -1844,7 +1844,7 @@ export default function SuperAdminPage({
                   <button
                     type="button"
                     className="btn btn-outline btn-sm"
-                    style={{ fontSize: '11px', padding: '3px 8px', color: '#ef4444' }}
+                    style={{ fontSize: '0.6875rem', padding: '3px 8px', color: '#ef4444' }}
                     onClick={() =>
                       runArmed(`remove-super:${uid}`, () => handleRemoveSuperUid(uid))
                     }
@@ -1900,14 +1900,14 @@ export default function SuperAdminPage({
             target="_blank"
             rel="noreferrer"
             className="btn btn-outline btn-sm"
-            style={{ fontSize: '12px', color: '#15803d', borderColor: '#86efac', textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}
+            style={{ fontSize: '0.75rem', color: '#15803d', borderColor: '#86efac', textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}
           >
             🔗 새 창에서 온보딩 테스트 열기 (?debug=onboarding)
           </a>
           <button
             type="button"
             className="btn btn-outline btn-sm"
-            style={{ fontSize: '12px', color: '#64748b' }}
+            style={{ fontSize: '0.75rem', color: '#64748b' }}
             onClick={() =>
               runArmed('cleanup-simulations', () => handleCleanupSimulations())
             }
@@ -1917,7 +1917,7 @@ export default function SuperAdminPage({
           <button
             type="button"
             className="btn btn-outline btn-sm"
-            style={{ fontSize: '12px', color: '#dc2626', borderColor: '#fca5a5' }}
+            style={{ fontSize: '0.75rem', color: '#dc2626', borderColor: '#fca5a5' }}
             onClick={() =>
               runArmed('cleanup-orphan-attendees', () => handleCleanOrphanAttendees())
             }
@@ -1982,8 +1982,8 @@ export default function SuperAdminPage({
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
             <div>
-              <div style={{ fontSize: '13px', color: '#64748b' }}>현재 접속 마스터 UID:</div>
-              <div style={{ fontFamily: 'monospace', fontSize: '14px', fontWeight: 600, color: '#0f172a' }}>
+              <div style={{ fontSize: '0.8125rem', color: '#64748b' }}>현재 접속 마스터 UID:</div>
+              <div style={{ fontFamily: 'monospace', fontSize: '0.875rem', fontWeight: 600, color: '#0f172a' }}>
                 {currentUser?.uid || '미확인'}
               </div>
             </div>
@@ -2067,7 +2067,7 @@ export default function SuperAdminPage({
             marginBottom: '14px'
           }}
         >
-          <div style={{ fontSize: '13px', fontWeight: 600, marginBottom: '8px', color: '#334155' }}>
+          <div style={{ fontSize: '0.8125rem', fontWeight: 600, marginBottom: '8px', color: '#334155' }}>
             🏷️ 공식 마일스톤 뱃지 체계 규격 (500점 단위 별 추가 순환)
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
@@ -2080,7 +2080,7 @@ export default function SuperAdminPage({
                   gap: '4px',
                   padding: '3px 8px',
                   borderRadius: '6px',
-                  fontSize: '12px',
+                  fontSize: '0.75rem',
                   background: '#fff',
                   border: '1px solid #cbd5e1',
                   color: '#1e293b'
@@ -2088,7 +2088,7 @@ export default function SuperAdminPage({
               >
                 <span>{b.badge}</span>
                 <span style={{ fontWeight: 600 }}>{b.minScore}점</span>
-                <span style={{ color: '#64748b', fontSize: '11px' }}>({b.label})</span>
+                <span style={{ color: '#64748b', fontSize: '0.6875rem' }}>({b.label})</span>
               </span>
             ))}
           </div>
@@ -2134,7 +2134,7 @@ export default function SuperAdminPage({
               gap: '8px'
             }}
           >
-            <div style={{ fontSize: '12px', color: '#475569' }}>
+            <div style={{ fontSize: '0.75rem', color: '#475569' }}>
               카카오톡/노션 등에 보관된 벙기록 텍스트(예: <code>1️⃣ 개인별 벙기록</code>, <code>360 🥇🐴: 쭈(311)</code> 등)를 붙여넣으시면 실시간으로 점수와 뱃지를 파싱하여 회원 DB에 즉시 업데이트합니다.
             </div>
             <textarea
@@ -2146,7 +2146,7 @@ export default function SuperAdminPage({
                 width: '100%',
                 padding: '8px',
                 fontFamily: 'monospace',
-                fontSize: '12px',
+                fontSize: '0.75rem',
                 borderRadius: '6px',
                 border: '1px solid #cbd5e1'
               }}
