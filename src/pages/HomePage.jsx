@@ -124,13 +124,18 @@ export default function HomePage({
   const [expandedNoticeId, setExpandedNoticeId] = useState(null);
   const [editingNoticeId, setEditingNoticeId] = useState(null);
   const [noticeForm, setNoticeForm] = useState({ title: '', body: '' });
+  const lastHandledNoticeNonceRef = useRef(expandNoticeNonce);
 
   useEffect(() => {
     setFeedFilter('ALL');
   }, [isHealing78Member]);
 
   useEffect(() => {
-    if (expandNoticeNonce > 0) {
+    if (
+      expandNoticeNonce > 0 &&
+      expandNoticeNonce !== lastHandledNoticeNonceRef.current
+    ) {
+      lastHandledNoticeNonceRef.current = expandNoticeNonce;
       setHomeTab('messages');
       setShowAllNotices(true);
       if (noticeList[0]?.id) {
