@@ -1,7 +1,12 @@
 import { initializeApp } from 'firebase/app';
 import { getAnalytics } from 'firebase/analytics';
 import { getAuth } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
+import {
+  getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager
+} from 'firebase/firestore';
 import { getFunctions } from 'firebase/functions';
 
 const firebaseConfig = {
@@ -30,7 +35,19 @@ if (isFirebaseConfigured) {
     if (typeof window !== 'undefined' && firebaseConfig.measurementId) {
       analytics = getAnalytics(app);
     }
-    db = getFirestore(app);
+    try {
+      db = initializeFirestore(app, {
+        localCache: persistentLocalCache({
+          tabManager: persistentMultipleTabManager()
+        })
+      });
+    } catch (cacheErr) {
+      console.warn(
+        'Firestore persistentLocalCache unavailable, falling back to default:',
+        cacheErr?.code || cacheErr?.message
+      );
+      db = getFirestore(app);
+    }
     auth = getAuth(app);
     functions = getFunctions(app);
   } catch (err) {

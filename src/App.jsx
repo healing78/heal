@@ -576,14 +576,11 @@ export default function App() {
     const ids = new Set();
     if (isHealing78Member) ids.add(HEALING78_SPACE_ID);
     mySpaceIds.forEach((id) => ids.add(id));
-    otherManagedSpaces.forEach((sp) => {
-      if (sp?.id) ids.add(String(sp.id));
-    });
     if (activeTab === 'space' && selectedSpaceId) {
       ids.add(String(selectedSpaceId));
     }
     return Array.from(ids);
-  }, [isHealing78Member, mySpaceIds, otherManagedSpaces, activeTab, selectedSpaceId]);
+  }, [isHealing78Member, mySpaceIds, activeTab, selectedSpaceId]);
   const visibleSpaceIdsKey = visibleSpaceIds.join(',');
 
   useEffect(() => {

@@ -317,24 +317,23 @@ export const subscribeCommunityData = (onUpdate) => {
     handleSnapshotError
   );
 
-  const unsubLogs = onSnapshot(
-    collection(db, 'scoreLogs'),
-    (snap) => {
-      if (!snap.empty) {
-        currentData = {
-          ...currentData,
-          scoreLogs: snap.docs.map((d) => d.data())
-        };
-        writeLocalJson(STORAGE_KEYS.scoreLogs, currentData.scoreLogs);
-        onUpdate(currentData);
-      }
-    },
-    handleSnapshotError
-  );
+  let isCancelled = false;
 
-  const unsubLoginLogs = onSnapshot(
-    collection(db, 'loginLogs'),
-    (snap) => {
+  getDocs(collection(db, 'scoreLogs'))
+    .then((snap) => {
+      if (isCancelled || snap.empty) return;
+      currentData = {
+        ...currentData,
+        scoreLogs: snap.docs.map((d) => d.data())
+      };
+      writeLocalJson(STORAGE_KEYS.scoreLogs, currentData.scoreLogs);
+      onUpdate(currentData);
+    })
+    .catch(handleSnapshotError);
+
+  getDocs(collection(db, 'loginLogs'))
+    .then((snap) => {
+      if (isCancelled) return;
       currentData = {
         ...currentData,
         loginLogs: snap.docs.map((d) => {
@@ -347,9 +346,8 @@ export const subscribeCommunityData = (onUpdate) => {
       };
       writeLocalJson(STORAGE_KEYS.loginLogs, currentData.loginLogs);
       onUpdate(currentData);
-    },
-    handleSnapshotError
-  );
+    })
+    .catch(handleSnapshotError);
 
   const unsubConfig = onSnapshot(
     doc(db, 'settings', 'community'),
@@ -367,11 +365,10 @@ export const subscribeCommunityData = (onUpdate) => {
   );
 
   return () => {
+    isCancelled = true;
     localListeners.delete(onUpdate);
     unsubMembers();
     unsubMeetings();
-    unsubLogs();
-    unsubLoginLogs();
     unsubConfig();
   };
 };

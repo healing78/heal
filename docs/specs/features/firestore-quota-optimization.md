@@ -80,10 +80,12 @@
 | Case | 일자 | 대상 | 문제/변경 내용 | 상태 |
 | :---: | --- | --- | --- | :---: |
 | **#1** | 2026-12-14 | `loginLogs` (`recordSiteVisit`) | 재방문 로깅을 `addDoc` 누적 대신 UID당 1문서 `merge` + 1시간 `sessionStorage` 쿨다운으로 구현 (`dd1e1a7`, TDZ 수정 `5f0fb34`) | **적용 완료** |
-| **#2** | 2026-12-14 | 전체 `Quota exceeded.` | Spark 플랜 일일 한도 초과 확인. 초기 전량 `onSnapshot`(약 1,200~1,500 Reads/접속)이 주원인 | **문서화 완료 / 최적화 예정** |
-| **#3** | 예정 | `meetings` (875건+) | 과거 마감 모임 로컬 캐시 + 증분 조회 전환 | 계획 |
-| **#4** | 예정 | `scoreLogs` / `loginLogs` | 초기 전량 `onSnapshot` 제거 → 탭 진입 시 온디맨드 `getDocs` 전환 | 계획 |
-| **#5** | 예정 | `posts` / `activityEvents` | `limit()` 기반 초기 조회 + 무한 스크롤 추가 조회 | 계획 |
+| **#2** | 2026-12-14 | 전체 `Quota exceeded.` | Spark 플랜 일일 한도 초과 확인. 초기 전량 `onSnapshot`(약 1,200~1,500 Reads/접속)이 주원인 | **문서화 완료** |
+| **#3** | 2026-12-14 | Firestore SDK (`firebase.js`) | `persistentLocalCache` + `persistentMultipleTabManager` 활성화(미지원 브라우저 fallback). 새로고침 시 변경 없는 문서 재조회 대폭 감소 | **적용 완료** |
+| **#4** | 2026-12-14 | `scoreLogs` / `loginLogs` | 실시간 불필요 로그 컬렉션을 `onSnapshot` → `getDocs` 1회 조회로 전환 | **적용 완료** |
+| **#5** | 2026-12-14 | `otherManagedSpaces` (`App.jsx`) | 방장·마스터 접속 시 전체 비가입 공간 즉시 구독 제거 → 공간 선택 시 온디맨드 구독으로 전환 | **적용 완료** |
+| **#6** | 예정 | `meetings` (875건+) | 과거 마감 모임 로컬 캐시 + `updatedAt` 증분 조회 전환 | 계획 |
+| **#7** | 예정 | `posts` / `activityEvents` | `limit()` 기반 초기 조회 + 무한 스크롤 추가 조회 | 계획 |
 
 ---
 
