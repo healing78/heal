@@ -29,12 +29,8 @@ import {
   isSpaceMember
 } from './core/spaceRules';
 import { buildUserMentionsInbox } from './core/mentionRules';
-import {
-  getSavedLargeScale,
-  getSavedTheme,
-  saveAndApplyLargeScale,
-  saveAndApplyTheme
-} from './core/theme';
+import { getPlatformInfo } from './core/platform';
+import { getSavedLargeScale, getSavedTheme, saveAndApplyLargeScale, saveAndApplyTheme } from './core/theme';
 import {
   adminAdjustEventScore,
   adminApproveNewMember,
@@ -56,6 +52,7 @@ import {
   recalculateAndApplyAllBungScores,
   recalculateSingleMemberScore,
   recordKakaoLogin,
+  recordSiteVisit,
   recordLoungeVisitor,
   regenerateSecretMeetingToken,
   registerOnboardingMember,
@@ -344,6 +341,20 @@ export default function App() {
   useEffect(() => {
     saveAndApplyTheme(theme, largeScale);
   }, [theme, largeScale]);
+
+  useEffect(() => {
+    if (!canonicalUid) return;
+    if (!isHealing78Member && !globalUser) return;
+    const pInfo = getPlatformInfo();
+    const platformLabel = pInfo.isNativeApp
+      ? `${pInfo.platform.toUpperCase()} APP`
+      : pInfo.isMobileViewport
+        ? 'MOBILE'
+        : 'PC';
+    const shortName =
+      String(healingMember?.realName || globalUser?.displayName || '').trim() || '';
+    void recordSiteVisit(canonicalUid, shortName, platformLabel);
+  }, [canonicalUid, isHealing78Member, healingMember?.realName, globalUser?.displayName]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Fast single-doc Healing78 membership check whenever effectiveUid changes
   useEffect(() => {

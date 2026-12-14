@@ -991,8 +991,12 @@ export function buildActivityLogItems({
   const maxLogins = adminUser ? 100 : 30;
   const sortedLogins = [...safeLoginLogs].sort(
     (a, b) =>
-      toSortTimestampMs(b?.timestamp || b?.createdAt || b?.loginAt) -
-      toSortTimestampMs(a?.timestamp || a?.createdAt || a?.loginAt)
+      toSortTimestampMs(
+        b?.lastVisitedAt || b?.lastLoginAt || b?.timestamp || b?.createdAt || b?.loginAt
+      ) -
+      toSortTimestampMs(
+        a?.lastVisitedAt || a?.lastLoginAt || a?.timestamp || a?.createdAt || a?.loginAt
+      )
   );
   for (const log of sortedLogins) {
     if (loginCount >= maxLogins) break;
@@ -1000,7 +1004,17 @@ export function buildActivityLogItems({
     const logUid = String(log.uid || log.userUid || '');
     if (!adminUser && (!actorUid || logUid !== actorUid)) continue;
 
-    const rawTs = log.timestamp || log.createdAt || log.loginAt || '';
+    const visitMs = toSortTimestampMs(log.lastVisitedAt);
+    const loginMs = toSortTimestampMs(
+      log.lastLoginAt || log.timestamp || log.createdAt || log.loginAt
+    );
+    const isAccess =
+      log.type === 'access' ||
+      log.action === 'visit' ||
+      (visitMs > 0 && visitMs >= loginMs);
+    const rawTs = isAccess
+      ? log.lastVisitedAt || log.lastLoginAt || log.timestamp || ''
+      : log.lastLoginAt || log.timestamp || log.createdAt || log.loginAt || '';
     const ms = toSortTimestampMs(rawTs);
     if (!ms) continue;
 
@@ -1009,8 +1023,8 @@ export function buildActivityLogItems({
       (matchedMember && formatMemberNickname(matchedMember)) ||
       log.realName ||
       log.displayName ||
+      log.kakaoNickname ||
       '회원';
-    const isAccess = log.type === 'access' || log.action === 'visit';
     const badgeLabel = isAccess ? '접속' : '로그인';
 
     items.push({

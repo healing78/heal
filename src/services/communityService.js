@@ -426,6 +426,76 @@ export const recordKakaoLogin = async (uid, kakaoNickname = '') => {
   return updatedLog;
 };
 
+const VISIT_COOLDOWN_MS = 60 * 60 * 1000; // 1 hour
+
+/**
+ * Records a returning site visit by merging into the user's single `loginLogs/{uid}` document
+ * with a 1-hour sessionStorage cooldown to avoid bloating Firestore writes/docs.
+ */
+export const recordSiteVisit = async (uid, displayName = '', platform = '') => {
+  if (!uid) return null;
+  const cleanUid = String(uid).trim();
+  const storageKey = `heal_last_visit_${cleanUid}`;
+  const nowMs = Date.now();
+
+  if (typeof sessionStorage !== 'undefined') {
+    try {
+      const prevMs = Number(sessionStorage.getItem(storageKey) || 0);
+      if (prevMs && nowMs - prevMs < VISIT_COOLDOWN_MS) {
+        return null;
+      }
+      sessionStorage.setItem(storageKey, String(nowMs));
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  const nowIso = new Date(nowMs).toISOString();
+  const { loginLogs = [] } = getLocalState();
+  const logsCopy = [...loginLogs];
+  const existingIndex = logsCopy.findIndex((log) => log.uid === cleanUid);
+  let updatedLog;
+
+  if (existingIndex >= 0) {
+    const existing = logsCopy[existingIndex];
+    updatedLog = {
+      ...existing,
+      uid: cleanUid,
+      realName: displayName || existing.realName || '',
+      platform: platform || existing.platform || '',
+      lastVisitedAt: nowIso,
+      visitCount: (Number(existing.visitCount) || 0) + 1
+    };
+    logsCopy[existingIndex] = updatedLog;
+  } else {
+    updatedLog = {
+      uid: cleanUid,
+      realName: displayName || '',
+      platform: platform || '',
+      firstLoginAt: nowIso,
+      lastLoginAt: nowIso,
+      lastVisitedAt: nowIso,
+      loginCount: 0,
+      visitCount: 1
+    };
+    logsCopy.unshift(updatedLog);
+  }
+
+  writeLocalJson(STORAGE_KEYS.loginLogs, logsCopy);
+  notifyLocalListeners();
+
+  if (isFirebaseConfigured && db) {
+    try {
+      const docId = cleanUid.replace(/[/\\#?]/g, '_');
+      await setDoc(doc(db, 'loginLogs', docId), updatedLog, { merge: true });
+    } catch (err) {
+      console.warn('Failed to record site visit in Firestore:', err);
+    }
+  }
+
+  return updatedLog;
+};
+
 /**
  * Registers a new member from Onboarding and returns the created member object.
  * @param {Object} form - Onboarding form values
