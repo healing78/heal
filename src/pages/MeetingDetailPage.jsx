@@ -24,6 +24,7 @@ import {
 } from '../utils/mediaCompressor';
 import { useArmedAction } from '../utils/useArmedAction';
 import {
+  buildDriveFolderPath,
   getGoogleDriveBridgeUrl,
   uploadMediaToGoogleDrive
 } from '../services/googleDriveBridge';
@@ -1821,7 +1822,20 @@ export default function MeetingDetailPage({
     setUploadError('');
     setUploadStatus(`총 ${files.length}개 파일 준비 중...`);
 
-    const bridgeUrl = isHealing78Scope ? getGoogleDriveBridgeUrl(communityConfig) : '';
+    const bridgeUrl = getGoogleDriveBridgeUrl(communityConfig);
+    const meetingFolderPath = buildDriveFolderPath({
+      scopeKind: isHealing78Scope
+        ? 'healing78'
+        : meeting.scopeType === 'space' || meeting.spaceId
+          ? 'space'
+          : 'standalone',
+      spaceId: meeting.spaceId || '',
+      spaceName: effectiveScope?.spaceName || '',
+      area: 'meetings',
+      meetingId: meeting.id,
+      meetingTitle: meeting.title,
+      dateStr: meeting.dateOnly || meeting.date || ''
+    });
     const uploaderLabel = isHealing78Scope
       ? currentUser.realName || '회원'
       : currentUser.displayName || currentUser.realName || currentUser.nickname || '참석자';
@@ -1852,7 +1866,8 @@ export default function MeetingDetailPage({
               meetingTitle: meeting.title,
               uploaderName: uploaderLabel,
               mimeType: file.type,
-              base64Data
+              base64Data,
+              folderPath: meetingFolderPath
             });
           }
 
@@ -1882,7 +1897,8 @@ export default function MeetingDetailPage({
               meetingTitle: meeting.title,
               uploaderName: uploaderLabel,
               mimeType: compressed.mimeType,
-              base64Data: compressed.dataUrl
+              base64Data: compressed.dataUrl,
+              folderPath: meetingFolderPath
             });
           }
 

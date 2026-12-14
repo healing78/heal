@@ -6,6 +6,7 @@ import {
 import { extractMentionsFromText } from '../../core/mentionRules';
 import MentionTextInput from './MentionTextInput';
 import {
+  buildDriveFolderPath,
   getGoogleDriveBridgeUrl,
   uploadMediaToGoogleDrive
 } from '../../services/googleDriveBridge';
@@ -264,7 +265,16 @@ export default function TweetComposer({
 
     try {
       const bridgeUrl = getGoogleDriveBridgeUrl(communityConfig);
-      const canUseDrive = Boolean(bridgeUrl && activeSpaceId === HEALING78_SPACE_ID);
+      const canUseDrive = Boolean(bridgeUrl);
+      const targetSpaceMeta = (targetSpaces || []).find(
+        (s) => s && String(s.id) === String(activeSpaceId)
+      );
+      const feedFolderPath = buildDriveFolderPath({
+        scopeKind: activeSpaceId === HEALING78_SPACE_ID ? 'healing78' : 'space',
+        spaceId: activeSpaceId,
+        spaceName: targetSpaceMeta?.label || '',
+        area: 'feed'
+      });
 
       const finalImages = [];
       for (const img of images) {
@@ -279,7 +289,8 @@ export default function TweetComposer({
             meetingTitle: '커뮤니티 피드',
             uploaderName: authorName || '회원',
             mimeType: img.mimeType || 'image/jpeg',
-            base64Data: nextUrl
+            base64Data: nextUrl,
+            folderPath: feedFolderPath
           });
           if (driveRes?.ok && (driveRes.fileId || driveRes.viewUrl)) {
             driveFileId = driveRes.fileId || '';

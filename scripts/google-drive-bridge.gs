@@ -14,26 +14,66 @@
 
 const ROOT_FOLDER_ID = '여기에_구글드라이브_폴더_ID를_붙여넣으세요';
 
+function sanitizeFolderSegment(name, fallback) {
+  const cleaned = String(name || '')
+    .replace(/[\\/:*?"<>|]/g, '_')
+    .trim()
+    .slice(0, 80);
+  return cleaned || fallback;
+}
+
 function getOrCreateSubFolder(parentFolder, folderName) {
-  const iter = parentFolder.getFoldersByName(folderName);
+  const safeName = sanitizeFolderSegment(folderName, 'general');
+  const iter = parentFolder.getFoldersByName(safeName);
   if (iter.hasNext()) {
     return iter.next();
   }
-  return parentFolder.createFolder(folderName);
+  return parentFolder.createFolder(safeName);
+}
+
+function resolveTargetFolder(rootFolder, payload) {
+  if (Array.isArray(payload.folderPath) && payload.folderPath.length > 0) {
+    let current = rootFolder;
+    const appliedNames = [];
+    for (let i = 0; i < payload.folderPath.length; i += 1) {
+      const seg = sanitizeFolderSegment(payload.folderPath[i], '');
+      if (!seg) continue;
+      current = getOrCreateSubFolder(current, seg);
+      appliedNames.push(seg);
+    }
+    if (appliedNames.length > 0) {
+      return {
+        folder: current,
+        folderName: appliedNames.join('/')
+      };
+    }
+  }
+
+  // Legacy fallback: single-level folder
+  const meetingId = String(payload.meetingId || 'general').trim();
+  const meetingTitle = String(payload.meetingTitle || '일정').trim();
+  const subFolderName = sanitizeFolderSegment(
+    `[${meetingId}] ${meetingTitle}`,
+    'general'
+  );
+  return {
+    folder: getOrCreateSubFolder(rootFolder, subFolderName),
+    folderName: subFolderName
+  };
 }
 
 function doPost(e) {
   try {
     const payload = JSON.parse(e.postData.contents);
-    const meetingId = String(payload.meetingId || 'general').trim();
-    const meetingTitle = String(payload.meetingTitle || '일정').trim();
-    const uploaderName = String(payload.uploaderName || '회원').trim();
+    const meetingId = sanitizeFolderSegment(payload.meetingId, 'general');
+    const uploaderName = sanitizeFolderSegment(payload.uploaderName, '회원');
     const mimeType = String(payload.mimeType || 'image/jpeg').trim();
     const base64Data = String(payload.base64Data || '').replace(/^data:[^;]+;base64,/, '');
 
     const rootFolder = DriveApp.getFolderById(ROOT_FOLDER_ID);
-    const subFolderName = `[${meetingId}] ${meetingTitle}`;
-    const targetFolder = getOrCreateSubFolder(rootFolder, subFolderName);
+    const resolved = resolveTargetFolder(rootFolder, payload);
+    const targetFolder = resolved.folder;
+    const subFolderName = resolved.folderName;
 
     const ext = mimeType.includes('video')
       ? 'mp4'

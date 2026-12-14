@@ -2993,7 +2993,11 @@ export default function App() {
             currentUser={actorProfile}
             members={[]}
             meetings={[]}
-            communityConfig={{}}
+            communityConfig={
+              communityConfig?.googleDriveBridgeUrl
+                ? { googleDriveBridgeUrl: communityConfig.googleDriveBridgeUrl }
+                : {}
+            }
             isHealing78Member={false}
             globalUser={actorProfile}
             canonicalUid={canonicalUid}
@@ -3268,7 +3272,11 @@ export default function App() {
           allMeetings={allPrivateMeetings}
           currentUser={standaloneUserRecord}
           members={scopedMembers}
-          communityConfig={{}}
+          communityConfig={
+            communityConfig?.googleDriveBridgeUrl
+              ? { googleDriveBridgeUrl: communityConfig.googleDriveBridgeUrl }
+              : {}
+          }
           meetingScope={standaloneScope}
           initialSubView={selectedMeetingSubView}
           initialLoungeTab={meetingNavIntent.loungeTab}

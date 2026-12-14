@@ -17,6 +17,7 @@ import {
   toggleReplyLike
 } from '../services/feedService';
 import {
+  buildDriveFolderPath,
   getGoogleDriveBridgeUrl,
   uploadMediaToGoogleDrive
 } from '../services/googleDriveBridge';
@@ -406,9 +407,16 @@ export default function AlbumsPage({
           '멤버';
 
     const bridgeUrl = getGoogleDriveBridgeUrl(communityConfig);
-    const canUseDrive = Boolean(
-      bridgeUrl && targetSpaceId === HEALING78_SPACE_ID
+    const canUseDrive = Boolean(bridgeUrl);
+    const targetSpaceMeta = (spaces || []).find(
+      (s) => s && String(s.id) === String(targetSpaceId)
     );
+    const albumFolderPath = buildDriveFolderPath({
+      scopeKind: targetSpaceId === HEALING78_SPACE_ID ? 'healing78' : 'space',
+      spaceId: targetSpaceId,
+      spaceName: targetSpaceMeta?.name || '',
+      area: 'albums'
+    });
 
     setUploadingMedia(true);
     setUploadError('');
@@ -433,7 +441,8 @@ export default function AlbumsPage({
             meetingTitle: '커뮤니티 앨범',
             uploaderName,
             mimeType: compressed.mimeType || 'image/jpeg',
-            base64Data: compressed.dataUrl
+            base64Data: compressed.dataUrl,
+            folderPath: albumFolderPath
           });
           if (driveRes?.ok && (driveRes.fileId || driveRes.viewUrl)) {
             driveFileId = driveRes.fileId || '';

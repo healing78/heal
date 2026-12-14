@@ -7,6 +7,7 @@ import {
 import { extractMentionsFromText } from '../../core/mentionRules';
 import { ACTIVITY_CATEGORIES } from '../../core/messageStreamAggregator';
 import {
+  buildDriveFolderPath,
   getGoogleDriveBridgeUrl,
   uploadMediaToGoogleDrive
 } from '../../services/googleDriveBridge';
@@ -525,18 +526,21 @@ export default function TweetFeed({
       const finalThumbUrl = draft.thumbUrl || finalImageUrl;
 
       const bridgeUrl = getGoogleDriveBridgeUrl(communityConfig);
-      if (
-        bridgeUrl &&
-        post.spaceId === HEALING78_SPACE_ID &&
-        finalImageUrl.startsWith('data:')
-      ) {
+      if (bridgeUrl && finalImageUrl.startsWith('data:')) {
+        const replyFolderPath = buildDriveFolderPath({
+          scopeKind: post.spaceId === HEALING78_SPACE_ID ? 'healing78' : 'space',
+          spaceId: post.spaceId,
+          spaceName: spaceNamesMap?.[post.spaceId] || '',
+          area: 'feed-replies'
+        });
         const driveRes = await uploadMediaToGoogleDrive({
           bridgeUrl,
           meetingId: 'community-feed-reply',
           meetingTitle: '커뮤니티 답글',
           uploaderName: authorName || '회원',
           mimeType: draft.mimeType || 'image/jpeg',
-          base64Data: finalImageUrl
+          base64Data: finalImageUrl,
+          folderPath: replyFolderPath
         });
         if (driveRes?.ok && (driveRes.fileId || driveRes.viewUrl)) {
           const fileId = driveRes.fileId || '';
