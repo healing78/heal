@@ -342,20 +342,6 @@ export default function App() {
     saveAndApplyTheme(theme, largeScale);
   }, [theme, largeScale]);
 
-  useEffect(() => {
-    if (!canonicalUid) return;
-    if (!isHealing78Member && !globalUser) return;
-    const pInfo = getPlatformInfo();
-    const platformLabel = pInfo.isNativeApp
-      ? `${pInfo.platform.toUpperCase()} APP`
-      : pInfo.isMobileViewport
-        ? 'MOBILE'
-        : 'PC';
-    const shortName =
-      String(healingMember?.realName || globalUser?.displayName || '').trim() || '';
-    void recordSiteVisit(canonicalUid, shortName, platformLabel);
-  }, [canonicalUid, isHealing78Member, healingMember?.realName, globalUser?.displayName]); // eslint-disable-line react-hooks/exhaustive-deps
-
   // Fast single-doc Healing78 membership check whenever effectiveUid changes
   useEffect(() => {
     let cancelled = false;
@@ -446,6 +432,20 @@ export default function App() {
   }, [isHealingLeaderOrMaster, allSpaces, mySpaces]);
 
   const canonicalUid = healingMember?.uid || effectiveUid || '';
+
+  useEffect(() => {
+    if (!canonicalUid) return;
+    if (!isHealing78Member && !globalUser) return;
+    const pInfo = getPlatformInfo();
+    const platformLabel = pInfo.isNativeApp
+      ? `${pInfo.platform.toUpperCase()} APP`
+      : pInfo.isMobileViewport
+        ? 'MOBILE'
+        : 'PC';
+    const shortName =
+      String(healingMember?.realName || globalUser?.displayName || '').trim() || '';
+    void recordSiteVisit(canonicalUid, shortName, platformLabel);
+  }, [canonicalUid, isHealing78Member, healingMember?.realName, globalUser?.displayName]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!canonicalUid) {
